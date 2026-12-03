@@ -40,22 +40,232 @@ function save() {
     if (!cache()) alert('Device storage is unavailable or full. Export a full backup before closing.');
 }
 
-function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}function today(){let d=new Date();return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)}function monday(){let d=new Date();d.setDate(d.getDate()-(d.getDay()+6)%7);return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)}if(!data.plans.length){data.plans.push({id:uid(),week:monday(),title:'Chord fluency and musical accompaniment',description:'Build accurate, economical transitions and independent inversion recall. Start at 60 BPM.',sections:[0,1,2,4,5,7].map(i=>({...data.library[i]}))});cache()}let tab='Practice',active=null,idx=0,remaining=0,clock=null,deadline=0,rec=null,stream=null,chunks=[],recordings=[];const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const btn=(s,fn,alt=false)=>`<button class="${alt?'alt':''}" onclick="${fn}">${s}</button>`;function plan(){return data.plans[data.plans.length-1]}function card(e){return `<article><h3>${esc(e.title)} · ${esc(e.duration)} min</h3><pre>${esc(exerciseText(e))}</pre><small>${esc(e.variations)}</small>${voicingPicker(e.id)}</article>`}function go(t){if(active&&t!=='Practice'){alert('Finish or cancel your current session first.');return}tab=t;render()}function render(){stopAudio(); $('nav').innerHTML=['Practice','Weekly plans','Exercise library','History','Data & review'].map(t=>btn(t,`go('${t}')`,tab!==t)).join('');let v=$('view');if(tab==='Practice'){if(active){let e=active.sections[idx];v.innerHTML=`<h2>${esc(active.title)}</h2><p>Section ${idx+1} of ${active.sections.length}</p>${card(e)}${audioPanel(e)}<div class="timer" id="timer"></div><div class="row">${btn('Start / resume','startTimer()')}${btn('Pause','pauseTimer()',true)}${btn('Reset','resetTimer()',true)}${btn('Previous','move(-1)',true)}${btn('Next','move(1)',true)}</div><label>Section notes</label><textarea id="sectionNotes" oninput="active.notes[idx]=this.value">${esc(active.notes[idx]||'')}</textarea><label>How did it go?</label><select onchange="active.ratings[idx]=this.value"><option value="">Not rated</option>${['Difficult','Developing','Fluent'].map(x=>`<option ${active.ratings[idx]===x?'selected':''}>${x}</option>`).join('')}</select><article><h3>Optional audio</h3><div class="row">${btn('Record','record()')}${btn('Stop recording','stopRecording()',true)}</div><p id="recStatus">${rec&&rec.state==='recording'?'Recording…':recordings.length+' recording(s) this session'}</p></article><label>Overall session notes</label><textarea oninput="active.overall=this.value">${esc(active.overall||'')}</textarea><div class="row">${btn('Save session','finish()')}${btn('Cancel session','cancelSession()',true)}</div>`;tick()}else{let p=plan();v.innerHTML=`<h2>${esc(p.title)}</h2><p>Week of ${esc(p.week)} · ${p.sections.reduce((a,e)=>a+e.duration,0)} minutes</p><p>${esc(p.description)}</p>${btn('Start practice session','begin()')}${p.sections.map(card).join('')}`}}else if(tab==='Exercise library'){v.innerHTML=`<h2>Exercise library</h2>${btn('New exercise','editExercise(-1)')}${data.library.map((e,i)=>card(e)+btn('Edit',`editExercise(${i})`,true)).join('')}`}else if(tab==='Weekly plans'){v.innerHTML=`<h2>Weekly plans</h2>${btn('Create next plan','editPlan(-1)')}${data.plans.slice().reverse().map(p=>`<article><h3>${esc(p.week)} · ${esc(p.title)}</h3><p>${esc(p.description)}</p><p>${p.sections.map(e=>esc(e.title)+' ('+e.duration+' min)').join(' · ')}</p>${btn('Edit plan',`editPlan(${data.plans.indexOf(p)})`,true)}</article>`).join('')}`}else if(tab==='History'){v.innerHTML='<h2>Practice history</h2>'+ (data.history.length?data.history.slice().reverse().map(h=>`<article><h3>${esc(h.date)} · ${esc(h.title)}</h3><p>${Math.round(h.elapsed/60)} minutes elapsed</p><pre>${esc(h.overall)}</pre>${h.sections.map((e,i)=>`<p><b>${esc(e.title)}</b> · ${esc(h.ratings[i]||'Not rated')}<br>${esc(h.notes[i]||'')}</p>`).join('')}${(h.audio||[]).map(a=>`<audio controls src="${esc(a)}"></audio>`).join('')}</article>`).join(''):'<p>No sessions yet.</p>')}else{v.innerHTML=`<h2>Data & weekly review</h2><p>Practice data is saved on this device. To move it, export a full backup here and import it on the other device. Full backups include available recordings.</p>${btn('Export full backup','exportData()')}${btn('Export review text','exportReview()',true)}<label for="backupFile">Import full backup (JSON, replaces data on this device)</label><input id="backupFile" type="file" accept=".json,application/json" onchange="restore(this.files[0]); this.value = ''"><p class="muted">Export a backup before importing if you want to keep any practice already saved here.</p>`}}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}function today(){let d=new Date();return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)}function monday(){let d=new Date();d.setDate(d.getDate()-(d.getDay()+6)%7);return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)}if(!data.plans.length){data.plans.push({id:uid(),week:monday(),title:'Chord fluency and musical accompaniment',description:'Build accurate, economical transitions and independent inversion recall. Start at 60 BPM.',sections:[0,1,2,4,5,7].map(i=>({...data.library[i]}))});cache()}let tab='Practice',active=null,idx=0,remaining=0,clock=null,deadline=0;
+let reviewingSession = false;
+let endedAt = 0;
+let capture = null;
+const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const btn=(s,fn,alt=false)=>`<button class="${alt?'alt':''}" onclick="${fn}">${s}</button>`;function plan(){return data.plans[data.plans.length-1]}function card(e){return `<article><h3>${esc(e.title)} · ${esc(e.duration)} min</h3><pre>${esc(exerciseText(e))}</pre><small>${esc(e.variations)}</small>${voicingPicker(e.id)}</article>`}function go(t){
+    if (active) {
+        if (t !== 'Practice') alert('Save or discard your current session first.');
+        return;
+    }
+    tab = t;
+    render();
+}function render(){stopAudio(); $('nav').innerHTML=['Practice','Weekly plans','Exercise library','History','Data & review'].map(t=>btn(t,`go('${t}')`,tab!==t)).join('');let v=$('view');if(tab==='Practice'){if(active){
+    v.innerHTML = reviewingSession ? sessionReview() : practiceSection();
+    if (!reviewingSession) tick();
+}else{let p=plan();v.innerHTML=`<h2>${esc(p.title)}</h2><p>Week of ${esc(p.week)} · ${p.sections.reduce((a,e)=>a+e.duration,0)} minutes</p><p>${esc(p.description)}</p>${btn('Start practice session','begin()')}${p.sections.map(card).join('')}`}}else if(tab==='Exercise library'){v.innerHTML=`<h2>Exercise library</h2>${btn('New exercise','editExercise(-1)')}${data.library.map((e,i)=>card(e)+btn('Edit',`editExercise(${i})`,true)).join('')}`}else if(tab==='Weekly plans'){v.innerHTML=`<h2>Weekly plans</h2>${btn('Create next plan','editPlan(-1)')}${data.plans.slice().reverse().map(p=>`<article><h3>${esc(p.week)} · ${esc(p.title)}</h3><p>${esc(p.description)}</p><p>${p.sections.map(e=>esc(e.title)+' ('+e.duration+' min)').join(' · ')}</p>${btn('Edit plan',`editPlan(${data.plans.indexOf(p)})`,true)}</article>`).join('')}`}else if(tab==='History'){v.innerHTML = '<h2>Practice history</h2>' +
+    (data.history.length ? data.history.slice().reverse().map(historyEntry).join('') : '<p>No sessions yet.</p>')}else{v.innerHTML=`<h2>Data & weekly review</h2><p>Practice data is saved on this device. To move it, export a full backup here and import it on the other device. Full backups include available recordings.</p>${btn('Export full backup','exportData()')}${btn('Export review text','exportReview()',true)}<label for="backupFile">Import full backup (JSON, replaces data on this device)</label><input id="backupFile" type="file" accept=".json,application/json" onchange="restore(this.files[0]); this.value = ''"><p class="muted">Export a backup before importing if you want to keep any practice already saved here.</p>`}}
 function editExercise(i){let e=data.library[i]||{title:'',duration:5,exercise:'',variations:''};$('view').innerHTML=`<h2>${i<0?'New':'Edit'} exercise</h2><label>Title</label><input id="et" value="${esc(e.title)}"><label>Minutes</label><input id="ed" type="number" min="1" value="${esc(e.duration)}"><label>Exercise</label><textarea id="ee">${esc(e.exercise)}</textarea><label>Considerations / variations</label><textarea id="ev">${esc(e.variations)}</textarea>${btn('Save',`saveExercise(${i})`)} ${btn('Cancel','render()',true)}`}function saveExercise(i){let e={id:i<0?uid():data.library[i].id,title:$('et').value.trim(),duration:Number($('ed').value),exercise:$('ee').value,variations:$('ev').value};if(!e.title||!e.exercise||!(e.duration>0))return alert('Enter a title, positive duration and exercise.');if(i<0)data.library.push(e);else data.library[i]=e;save();render()}
 let draft;function editPlan(i){let p=i<0?plan():data.plans[i];let d=new Date(p.week+'T12:00:00');d.setDate(d.getDate()+7);draft=JSON.parse(JSON.stringify(p));if(i<0){draft.id=uid();draft.week=d.toISOString().slice(0,10)}draft.index=i;drawDraft()}function readDraft(){draft.title=$('pt').value;draft.week=$('pw').value;draft.description=$('pd').value;draft.sections.forEach((e,i)=>{e.duration=Number($('dur'+i).value);e.variations=$('var'+i).value})}function drawDraft(){$('view').innerHTML=`<h2>Build weekly plan</h2><label>Week commencing</label><input type="date" id="pw" value="${esc(draft.week)}"><label>Title</label><input id="pt" value="${esc(draft.title)}"><label>Overall description</label><textarea id="pd">${esc(draft.description)}</textarea>${draft.sections.map((e,i)=>`<article><b>${esc(e.title)}</b><label>Minutes</label><input id="dur${i}" type="number" min="1" value="${esc(e.duration)}"><label>Variations for this week</label><textarea id="var${i}">${esc(e.variations)}</textarea><div class="row">${btn('↑',`reorder(${i},-1)`,true)}${btn('↓',`reorder(${i},1)`,true)}${btn('Remove',`removeSection(${i})`,true)}</div></article>`).join('')}<label>Add from library</label><select id="add">${data.library.map((e,i)=>`<option value="${i}">${esc(e.title)}</option>`).join('')}</select>${btn('Add exercise','addSection()',true)} ${btn('Save plan','savePlan()')} ${btn('Cancel','render()',true)}`}function reorder(i,n){readDraft();if(i+n>=0&&i+n<draft.sections.length)[draft.sections[i],draft.sections[i+n]]=[draft.sections[i+n],draft.sections[i]];drawDraft()}function removeSection(i){readDraft();draft.sections.splice(i,1);drawDraft()}function addSection(){readDraft();draft.sections.push({...data.library[Number($('add').value)]});drawDraft()}function savePlan(){readDraft();if(!draft.title||!draft.week||!draft.sections.length||draft.sections.some(e=>!(e.duration>0)))return alert('Complete plan fields and positive durations.');let i=draft.index;delete draft.index;if(i<0)data.plans.push(draft);else data.plans[i]=draft;save();render()}
-function begin(){active={...JSON.parse(JSON.stringify(plan())),date:today(),started:Date.now(),notes:[],ratings:[],overall:''};idx=0;recordings=[];remaining=active.sections[0].duration*60;render()}function tick(){if(clock)remaining=Math.max(0,Math.ceil((deadline-Date.now())/1000));if($('timer'))$('timer').textContent=Math.floor(remaining/60)+':'+String(remaining%60).padStart(2,'0');if(!remaining&&clock){clearInterval(clock);clock=null}}function startTimer(){if(clock||!remaining)return;deadline=Date.now()+remaining*1000;clock=setInterval(tick,200);tick()}function pauseTimer(){tick();clearInterval(clock);clock=null}function resetTimer(){pauseTimer();remaining=active.sections[idx].duration*60;tick()}function move(n){if(idx+n<0||idx+n>=active.sections.length)return;pauseTimer();idx+=n;remaining=active.sections[idx].duration*60;render()}async function record(){if(rec&&rec.state==='recording')return;try{if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)throw Error('Microphone recording requires a supported browser and secure context (HTTPS or localhost).');stream=await navigator.mediaDevices.getUserMedia({audio:true});chunks=[];rec=new MediaRecorder(stream);rec.ondataavailable=e=>chunks.push(e.data);rec.onstop=()=>{stream.getTracks().forEach(t=>t.stop());let blob=new Blob(chunks,{type:rec.mimeType});let reader=new FileReader();reader.onload=()=>{recordings.push(reader.result);if($('recStatus'))$('recStatus').textContent=recordings.length+' recording(s) ready';};reader.readAsDataURL(blob)};rec.start();$('recStatus').textContent='Recording…'}catch(e){alert(e.message)}}function stopRecording(){if(rec&&rec.state==='recording')rec.stop()}function finish(){if(rec&&rec.state==='recording')return alert('Stop recording first.');pauseTimer();data.history.push({...active,id:uid(),elapsed:(Date.now()-active.started)/1000,audio:recordings.slice()});save();active=null;tab='History';render()}function cancelSession(){if(!confirm('Discard this session?'))return;stopRecording();pauseTimer();active=null;render()}function download(name,content,type){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([content],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}function exportData(){download('piano-backup.json',JSON.stringify(data,null,2),'application/json')}function exportReview(){let h=data.history.map(({audio,...x})=>x);download('piano-weekly-review.txt','Review my piano practice history and propose next week’s plan using the exercise library. Prioritise difficult transitions, retain successful exercises with appropriate progression, and suggest new exercises if needed.\n\n'+JSON.stringify({library:data.library,plans:data.plans,history:h},null,2),'text/plain')}function validBackup(backup) {
+const ratingOptions = ['Difficult', 'Developing', 'Fluent'];
+
+function ratingsMarkup(value) {
+    return '<option value="">Not rated</option>' +
+        ratingOptions.map(rating => `<option ${value === rating ? 'selected' : ''}>${rating}</option>`).join('');
+}
+
+function recordingPlayer(recording, label) {
+    return recording ? `<audio controls preload="none" aria-label="${esc(label)}" src="${esc(recording)}"></audio>` : '';
+}
+
+function practiceSection() {
+    const section = active.sections[idx];
+    return `<h2>${esc(active.title)}</h2>
+<p>Section ${idx + 1} of ${active.sections.length}</p>
+${card(section)}${audioPanel(section)}
+<div class="timer" id="timer"></div>
+<div class="row">
+    ${btn('Start / resume', 'startTimer()')}${btn('Pause', 'pauseTimer()', true)}${btn('Reset', 'resetTimer()', true)}
+</div>
+<article>
+    <h3>Section recording (optional)</h3>
+    <div class="row">
+        <button id="recordSectionButton" onclick="recordSection()">${active.sectionAudio[idx] ? 'Re-record section' : 'Record section'}</button>
+        <button id="stopSectionRecordingButton" class="alt" onclick="stopSectionRecording()" disabled>Stop recording</button>
+    </div>
+    <p id="recStatus" role="status">${active.sectionAudio[idx] ? 'Listen to your take or re-record to replace it.' : ''}</p>
+    <div id="sectionPlayback">${recordingPlayer(active.sectionAudio[idx], 'Play section recording')}</div>
+</article>
+<label for="sectionRating">How did this section go?</label>
+<select id="sectionRating" onchange="active.ratings[idx]=this.value">${ratingsMarkup(active.ratings[idx])}</select>
+<label for="sectionNotes">Section comments</label>
+<textarea id="sectionNotes" oninput="active.notes[idx]=this.value">${esc(active.notes[idx])}</textarea>
+<div class="row">
+    ${idx > 0 ? btn('Previous section', 'move(-1)', true) : ''}
+    ${idx + 1 < active.sections.length ? btn('Next section', 'move(1)') : ''}
+    ${btn('End session', 'endSession()', idx + 1 < active.sections.length)}
+</div>`;
+}
+
+function sessionReview() {
+    return `<h2>Review session</h2>
+<p>${esc(active.title)}</p>
+<label for="overallRating">How did the whole session go?</label>
+<select id="overallRating" onchange="active.overallRating=this.value">${ratingsMarkup(active.overallRating)}</select>
+<label for="overallNotes">Overall comments</label>
+<textarea id="overallNotes" oninput="active.overall=this.value">${esc(active.overall)}</textarea>
+<p>Saving keeps the whole session, including each section’s rating, comments, and recording.</p>
+<div class="row">
+    ${btn('Save session', 'finish()')}${btn('Back to practice', 'backToPractice()', true)}
+    ${btn('Discard session', 'discardSession()', true)}
+</div>`;
+}
+
+function historyEntry(session) {
+    return `<article><h3>${esc(session.date)} · ${esc(session.title)}</h3>
+<p>${Math.round(session.elapsed / 60)} minutes elapsed</p>
+${session.overallRating ? `<p>Overall rating: ${esc(session.overallRating)}</p>` : ''}
+${session.overall ? `<pre>${esc(session.overall)}</pre>` : ''}
+${session.sections.map((section, i) => `<div><p><b>${esc(section.title)}</b> · ${esc(session.ratings[i] || 'Not rated')}
+${session.notes[i] ? `<br>${esc(session.notes[i])}` : ''}</p>
+${recordingPlayer(session.sectionAudio?.[i], 'Play recording for ' + section.title)}</div>`).join('')}
+${session.audio?.length ? `<h4>Session recordings</h4>
+${session.audio.map(recording => recordingPlayer(recording, 'Play session recording')).join('')}` : ''}
+</article>`;
+}
+
+function begin() {
+    active = {
+        ...JSON.parse(JSON.stringify(plan())),
+        date: today(), started: Date.now(), notes: [], ratings: [], sectionAudio: [],
+        overallRating: '', overall: ''
+    };
+    reviewingSession = false;
+    idx = 0;
+    remaining = active.sections[0].duration * 60;
+    render();
+}
+function tick(){if(clock)remaining=Math.max(0,Math.ceil((deadline-Date.now())/1000));if($('timer'))$('timer').textContent=Math.floor(remaining/60)+':'+String(remaining%60).padStart(2,'0');if(!remaining&&clock){clearInterval(clock);clock=null}}function startTimer(){if(clock||!remaining)return;deadline=Date.now()+remaining*1000;clock=setInterval(tick,200);tick()}function pauseTimer(){tick();clearInterval(clock);clock=null}function resetTimer(){pauseTimer();remaining=active.sections[idx].duration*60;tick()}function recordingInProgress() {
+    if (!capture) return false;
+    alert('Stop the recording and wait for it to finish first.');
+    return true;
+}
+
+function move(offset) {
+    const next = idx + offset;
+    if (next < 0 || next >= active.sections.length || recordingInProgress()) return;
+    pauseTimer();
+    idx = next;
+    remaining = active.sections[idx].duration * 60;
+    render();
+}
+
+function updateRecordingControls(message) {
+    const hasRecording = Boolean(active.sectionAudio[idx]);
+    const record = $('recordSectionButton');
+    record.textContent = hasRecording ? 'Re-record section' : 'Record section';
+    record.disabled = Boolean(capture);
+    $('stopSectionRecordingButton').disabled = capture?.recorder?.state !== 'recording';
+    $('recStatus').textContent = message;
+}
+
+async function recordSection() {
+    if (capture) return;
+    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+        alert('Microphone recording requires a supported browser and an HTTPS connection.');
+        return;
+    }
+
+    stopAudio();
+    $('sectionPlayback').querySelector('audio')?.pause();
+    const take = {recorder: null};
+    capture = take;
+    updateRecordingControls('Waiting for microphone…');
+
+    let stream;
+    function complete(message) {
+        stream?.getTracks().forEach(track => track.stop());
+        if (capture !== take) return;
+        capture = null;
+        updateRecordingControls(message);
+    }
+
+    try {
+        stream = await navigator.mediaDevices.getUserMedia({audio: true});
+        const recorder = new MediaRecorder(stream);
+        take.recorder = recorder;
+        const chunks = [];
+        recorder.ondataavailable = event => chunks.push(event.data);
+        recorder.onerror = () => complete('Recording failed. Any earlier take is still available.');
+        recorder.onstop = () => {
+            stream.getTracks().forEach(track => track.stop());
+            if (capture !== take) return;
+            const clip = new Blob(chunks, {type: recorder.mimeType});
+            if (!clip.size) {
+                complete('No audio was captured. Any earlier take is still available.');
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = () => {
+                if (capture !== take) return;
+                active.sectionAudio[idx] = reader.result;
+                $('sectionPlayback').innerHTML = recordingPlayer(reader.result, 'Play section recording');
+                complete('Listen to your take or re-record to replace it.');
+            };
+            reader.onerror = () => complete('Could not load the recording. Any earlier take is still available.');
+            reader.readAsDataURL(clip);
+        };
+        recorder.start();
+        updateRecordingControls('Recording…');
+    } catch (error) {
+        complete(error.message);
+    }
+}
+
+function stopSectionRecording() {
+    if (capture?.recorder?.state !== 'recording') return;
+    capture.recorder.stop();
+    updateRecordingControls('Preparing playback…');
+}
+
+function endSession() {
+    if (recordingInProgress()) return;
+    pauseTimer();
+    endedAt = Date.now();
+    reviewingSession = true;
+    render();
+}
+
+function backToPractice() {
+    reviewingSession = false;
+    render();
+}
+
+function finish() {
+    if (!reviewingSession || !active) return;
+    data.history.push({...active, id: uid(), elapsed: (endedAt - active.started) / 1000});
+    save();
+    active = null;
+    reviewingSession = false;
+    tab = 'History';
+    render();
+}
+
+function discardSession() {
+    if (!confirm('Discard this session? All of its ratings, comments, and recordings will be lost.')) return;
+    active = null;
+    reviewingSession = false;
+    render();
+}
+function download(name,content,type){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([content],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}function exportData(){download('piano-backup.json',JSON.stringify(data,null,2),'application/json')}function exportReview(){let h=data.history.map(({audio,sectionAudio,...x})=>x);download('piano-weekly-review.txt','Review my piano practice history and propose next week’s plan using the exercise library. Prioritise difficult transitions, retain successful exercises with appropriate progression, and suggest new exercises if needed.\n\n'+JSON.stringify({library:data.library,plans:data.plans,history:h},null,2),'text/plain')}function validBackup(backup) {
     const exercises = items => Array.isArray(items) && items.every(item =>
         item && typeof item === 'object' && Number.isFinite(item.duration) && item.duration >= 0
     );
     const plan = item => item && exercises(item.sections) && item.sections.length > 0;
 
+    const recording = value => typeof value === 'string' &&
+        /^data:(?:audio\/|video\/(?:webm|mp4)[;,]|application\/octet-stream[;,])/i.test(value);
+    const recordings = (items, check) => items === undefined ||
+        (Array.isArray(items) && items.every(check));
+
     return backup && exercises(backup.library) &&
         Array.isArray(backup.plans) && backup.plans.length > 0 && backup.plans.every(plan) &&
         Array.isArray(backup.history) && backup.history.every(session =>
             plan(session) && Array.isArray(session.notes) && Array.isArray(session.ratings) &&
-            (!session.audio || (Array.isArray(session.audio) && session.audio.every(recording =>
-                typeof recording === 'string' && /^data:(?:audio\/|video\/(?:webm|mp4)[;,]|application\/octet-stream[;,])/i.test(recording)
-            )))
+            recordings(session.audio, recording) &&
+            recordings(session.sectionAudio, value => value === null || recording(value))
         );
 }
 

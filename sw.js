@@ -1,6 +1,6 @@
 const scope = self.registration.scope;
 const cachePrefix = 'piano-studio:' + scope;
-const cacheName = cachePrefix + ':v2';
+const cacheName = cachePrefix + ':v3';
 const entry = new URL('index.html', scope).href;
 const assets = ['manifest.webmanifest', 'piano-192.png', 'piano-512.png']
     .map(path => new URL(path, scope).href);
