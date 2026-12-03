@@ -1,6 +1,6 @@
 const scope = self.registration.scope;
 const cachePrefix = 'piano-studio:' + scope;
-const cacheName = cachePrefix + ':v3';
+const cacheName = cachePrefix + ':v5';
 const entry = new URL('index.html', scope).href;
 const assets = ['manifest.webmanifest', 'piano-192.png', 'piano-512.png']
     .map(path => new URL(path, scope).href);
@@ -23,25 +23,53 @@ self.addEventListener('activate', event => {
     })());
 });
 
+let refreshingEntry;
+
+async function entryVersion(response) {
+    if (!response) return 0;
+    const html = await response.text();
+    return Number(html.match(/<meta name="piano-app-version" content="(\d+)">/)?.[1] || 0);
+}
+
+function refreshEntry() {
+    if (!refreshingEntry) {
+        refreshingEntry = (async () => {
+            const cache = await caches.open(cacheName);
+            const saved = await cache.match(entry);
+            const savedVersion = await entryVersion(saved);
+            try {
+                const response = await fetch(entry, {cache: 'no-cache'});
+                if (!response.ok || response.redirected) return savedVersion;
+                const version = await entryVersion(response.clone());
+                if (version <= savedVersion) return savedVersion;
+                await cache.put(entry, response);
+                return version;
+            } catch {
+                return savedVersion;
+            }
+        })().finally(() => { refreshingEntry = undefined; });
+    }
+    return refreshingEntry;
+}
+
+self.addEventListener('message', event => {
+    if (event.data?.type !== 'CHECK_APP_UPDATE' || !event.source) return;
+    event.waitUntil((async () => {
+        const version = await refreshEntry();
+        event.source.postMessage({type: 'APP_UPDATE_READY', version});
+    })());
+});
+
 self.addEventListener('fetch', event => {
     const request = event.request;
     if (request.method !== 'GET') return;
     const url = new URL(request.url);
     url.search = '';
     if (request.mode === 'navigate' && (url.href === scope || url.href === entry)) {
-        const cache = caches.open(cacheName);
-        const refresh = fetch(request, {cache: 'no-cache'}).then(async response => {
-            if (response.ok && !response.redirected) {
-                try { await (await cache).put(entry, response.clone()); } catch {}
-            }
-            return response;
-        });
-        event.waitUntil(refresh.catch(() => {}));
+        event.waitUntil(refreshEntry());
         event.respondWith((async () => {
-            const saved = await (await cache).match(entry);
-            if (saved) return saved;
-            try { return await refresh; }
-            catch { return Response.error(); }
+            const cache = await caches.open(cacheName);
+            return await cache.match(entry) || fetch(request);
         })());
     } else if (assets.includes(url.href)) {
         event.respondWith((async () => {

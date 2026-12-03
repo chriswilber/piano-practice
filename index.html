@@ -1,7 +1,11 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Piano Practice Studio</title>
+<meta name="piano-app-version" content="5">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./piano-192.png">
-<meta name="theme-color" content="#245c4c"><style>body{font:17px system-ui;background:#f5f3ee;color:#20332e;margin:0}main{max-width:960px;margin:auto;padding:24px}h1{font-size:32px;margin-bottom:4px}h2{font-size:23px}nav{display:flex;gap:8px;flex-wrap:wrap;margin:24px 0}button,input,textarea,select{font:inherit}button{background:#245c4c;color:white;border:0;border-radius:9px;padding:11px 16px;cursor:pointer}button.alt{background:#e3e9e3;color:#20332e}article{background:white;border:1px solid #d9dfd8;border-radius:14px;padding:20px;margin:12px 0}label{display:block;margin:12px 0 4px}input,textarea,select{box-sizing:border-box;width:100%;padding:10px;border:1px solid #aebdb4;border-radius:7px;background:white}textarea{min-height:85px}small,.muted{color:#52665d}pre{white-space:pre-wrap;font:inherit;line-height:1.6} .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.timer{font-size:48px;font-variant-numeric:tabular-nums}audio{max-width:100%}button:disabled{opacity:.45} @media print{nav,button{display:none}}</style><main><h1>Piano Practice Studio</h1><div class="muted">Practice deliberately. Play musically.</div><aside id="installBanner" hidden>
+<meta name="theme-color" content="#245c4c"><style>body{font:17px system-ui;background:#f5f3ee;color:#20332e;margin:0}main{max-width:960px;margin:auto;padding:24px}h1{font-size:32px;margin-bottom:4px}h2{font-size:23px}nav{display:flex;gap:8px;flex-wrap:wrap;margin:24px 0}button,input,textarea,select{font:inherit}button{background:#245c4c;color:white;border:0;border-radius:9px;padding:11px 16px;cursor:pointer}button.alt{background:#e3e9e3;color:#20332e}article{background:white;border:1px solid #d9dfd8;border-radius:14px;padding:20px;margin:12px 0}label{display:block;margin:12px 0 4px}input,textarea,select{box-sizing:border-box;width:100%;padding:10px;border:1px solid #aebdb4;border-radius:7px;background:white}textarea{min-height:85px}small,.muted{color:#52665d}pre{white-space:pre-wrap;font:inherit;line-height:1.6} .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.timer{font-size:48px;font-variant-numeric:tabular-nums}audio{max-width:100%}button:disabled{opacity:.45} @media print{nav,button{display:none}}</style><main><h1>Piano Practice Studio</h1><div class="muted">Practice deliberately. Play musically.</div><aside id="updateBanner" hidden>
+<p role="status">New version detected.</p>
+<button id="restartApp">Restart to complete the upgrade</button>
+</aside><aside id="installBanner" hidden>
 <p id="installHelp" class="muted"></p>
 <div class="row">
 <button id="installAction" hidden>Install app</button>
@@ -44,7 +48,7 @@ function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2
 let reviewingSession = false;
 let endedAt = 0;
 let capture = null;
-const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const btn=(s,fn,alt=false)=>`<button class="${alt?'alt':''}" onclick="${fn}">${s}</button>`;function plan(){return data.plans[data.plans.length-1]}function card(e){return `<article><h3>${esc(e.title)} · ${esc(e.duration)} min</h3><pre>${esc(exerciseText(e))}</pre><small>${esc(e.variations)}</small>${voicingPicker(e.id)}</article>`}function go(t){
+const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const btn=(s,fn,alt=false)=>`<button class="${alt?'alt':''}" onclick="${fn}">${s}</button>`;function plan(){return data.plans[data.plans.length-1]}function card(e){return `<article><h3>${esc(e.title)} · ${esc(e.duration)} min</h3><pre>${formatVoicings(exerciseText(e))}</pre><small>${formatVoicings(e.variations)}</small>${voicingPicker(e.id)}</article>`}function go(t){
     if (active) {
         if (t !== 'Practice') alert('Save or discard your current session first.');
         return;
@@ -56,7 +60,7 @@ const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,
     if (!reviewingSession) tick();
 }else{let p=plan();v.innerHTML=`<h2>${esc(p.title)}</h2><p>Week of ${esc(p.week)} · ${p.sections.reduce((a,e)=>a+e.duration,0)} minutes</p><p>${esc(p.description)}</p>${btn('Start practice session','begin()')}${p.sections.map(card).join('')}`}}else if(tab==='Exercise library'){v.innerHTML=`<h2>Exercise library</h2>${btn('New exercise','editExercise(-1)')}${data.library.map((e,i)=>card(e)+btn('Edit',`editExercise(${i})`,true)).join('')}`}else if(tab==='Weekly plans'){v.innerHTML=`<h2>Weekly plans</h2>${btn('Create next plan','editPlan(-1)')}${data.plans.slice().reverse().map(p=>`<article><h3>${esc(p.week)} · ${esc(p.title)}</h3><p>${esc(p.description)}</p><p>${p.sections.map(e=>esc(e.title)+' ('+e.duration+' min)').join(' · ')}</p>${btn('Edit plan',`editPlan(${data.plans.indexOf(p)})`,true)}</article>`).join('')}`}else if(tab==='History'){v.innerHTML = '<h2>Practice history</h2>' +
     (data.history.length ? data.history.slice().reverse().map(historyEntry).join('') : '<p>No sessions yet.</p>')}else{v.innerHTML=`<h2>Data & weekly review</h2><p>Practice data is saved on this device. To move it, export a full backup here and import it on the other device. Full backups include available recordings.</p>${btn('Export full backup','exportData()')}${btn('Export review text','exportReview()',true)}<label for="backupFile">Import full backup (JSON, replaces data on this device)</label><input id="backupFile" type="file" accept=".json,application/json" onchange="restore(this.files[0]); this.value = ''"><p class="muted">Export a backup before importing if you want to keep any practice already saved here.</p>`}}
-function editExercise(i){let e=data.library[i]||{title:'',duration:5,exercise:'',variations:''};$('view').innerHTML=`<h2>${i<0?'New':'Edit'} exercise</h2><label>Title</label><input id="et" value="${esc(e.title)}"><label>Minutes</label><input id="ed" type="number" min="1" value="${esc(e.duration)}"><label>Exercise</label><textarea id="ee">${esc(e.exercise)}</textarea><label>Considerations / variations</label><textarea id="ev">${esc(e.variations)}</textarea>${btn('Save',`saveExercise(${i})`)} ${btn('Cancel','render()',true)}`}function saveExercise(i){let e={id:i<0?uid():data.library[i].id,title:$('et').value.trim(),duration:Number($('ed').value),exercise:$('ee').value,variations:$('ev').value};if(!e.title||!e.exercise||!(e.duration>0))return alert('Enter a title, positive duration and exercise.');if(i<0)data.library.push(e);else data.library[i]=e;save();render()}
+function editExercise(i){let e=data.library[i]||{title:'',duration:5,exercise:'',variations:''};$('view').innerHTML=`<h2>${i<0?'New':'Edit'} exercise</h2><label>Title</label><input id="et" value="${esc(e.title)}"><label>Minutes</label><input id="ed" type="number" min="1" value="${esc(e.duration)}"><label for="ee">Exercise</label><small id="voicingHelp">Write voicings like G (B D G), or mark the root yourself with **G**.</small><textarea id="ee" aria-describedby="voicingHelp">${esc(e.exercise)}</textarea><label>Considerations / variations</label><textarea id="ev">${esc(e.variations)}</textarea>${btn('Save',`saveExercise(${i})`)} ${btn('Cancel','render()',true)}`}function saveExercise(i){let e={id:i<0?uid():data.library[i].id,title:$('et').value.trim(),duration:Number($('ed').value),exercise:$('ee').value,variations:$('ev').value};if(!e.title||!e.exercise||!(e.duration>0))return alert('Enter a title, positive duration and exercise.');if(i<0)data.library.push(e);else data.library[i]=e;save();render()}
 let draft;function editPlan(i){let p=i<0?plan():data.plans[i];let d=new Date(p.week+'T12:00:00');d.setDate(d.getDate()+7);draft=JSON.parse(JSON.stringify(p));if(i<0){draft.id=uid();draft.week=d.toISOString().slice(0,10)}draft.index=i;drawDraft()}function readDraft(){draft.title=$('pt').value;draft.week=$('pw').value;draft.description=$('pd').value;draft.sections.forEach((e,i)=>{e.duration=Number($('dur'+i).value);e.variations=$('var'+i).value})}function drawDraft(){$('view').innerHTML=`<h2>Build weekly plan</h2><label>Week commencing</label><input type="date" id="pw" value="${esc(draft.week)}"><label>Title</label><input id="pt" value="${esc(draft.title)}"><label>Overall description</label><textarea id="pd">${esc(draft.description)}</textarea>${draft.sections.map((e,i)=>`<article><b>${esc(e.title)}</b><label>Minutes</label><input id="dur${i}" type="number" min="1" value="${esc(e.duration)}"><label>Variations for this week</label><textarea id="var${i}">${esc(e.variations)}</textarea><div class="row">${btn('↑',`reorder(${i},-1)`,true)}${btn('↓',`reorder(${i},1)`,true)}${btn('Remove',`removeSection(${i})`,true)}</div></article>`).join('')}<label>Add from library</label><select id="add">${data.library.map((e,i)=>`<option value="${i}">${esc(e.title)}</option>`).join('')}</select>${btn('Add exercise','addSection()',true)} ${btn('Save plan','savePlan()')} ${btn('Cancel','render()',true)}`}function reorder(i,n){readDraft();if(i+n>=0&&i+n<draft.sections.length)[draft.sections[i],draft.sections[i+n]]=[draft.sections[i+n],draft.sections[i]];drawDraft()}function removeSection(i){readDraft();draft.sections.splice(i,1);drawDraft()}function addSection(){readDraft();draft.sections.push({...data.library[Number($('add').value)]});drawDraft()}function savePlan(){readDraft();if(!draft.title||!draft.week||!draft.sections.length||draft.sections.some(e=>!(e.duration>0)))return alert('Complete plan fields and positive durations.');let i=draft.index;delete draft.index;if(i<0)data.plans.push(draft);else data.plans[i]=draft;save();render()}
 const ratingOptions = ['Difficult', 'Developing', 'Fluent'];
 
@@ -313,6 +317,77 @@ demos.e5 = brokenChordOrder.map(index => {
     return progressionChords[index].join('–') + ': ' + voicings;
 });
 bass.e5 = brokenChordOrder.map(index => bass.e4[index]);
+
+const noteToken = '[A-G][#♯b♭]?(?:-?\\d+)?';
+const voicingTokens = noteToken + '(?:[ \\t]+' + noteToken + '){2,}';
+const namedVoicing = new RegExp(
+    '\\b([A-G][#♯b♭]?)(?:[a-zA-Z0-9+#♯♭°øΔ/-]*)[ \\t]*\\((' + voicingTokens + ')\\)', 'g'
+);
+const plainVoicing = new RegExp('^(\\s*)(' + voicingTokens + ')([.!?]?\\s*)$');
+const explicitRoot = new RegExp('\\*\\*(' + noteToken + ')\\*\\*', 'g');
+const chordIntervals = ['0,3,7', '0,4,7', '0,3,6,9', '0,3,6,10', '0,3,7,10',
+    '0,3,7,11', '0,4,7,9', '0,4,7,10', '0,4,7,11', '0,3,7,9'];
+
+function pitchClass(note) {
+    const natural = {C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11};
+    const accidental = {'#': 1, '♯': 1, b: -1, '♭': -1};
+    return (natural[note[0]] + (accidental[note[1]] || 0) + 12) % 12;
+}
+
+function inferredRoot(notes) {
+    const pitches = [...new Set(notes.split(/\s+/).map(pitchClass))];
+    const candidates = pitches.filter(root => {
+        const intervals = pitches.map(pitch => (pitch - root + 12) % 12).sort((a, b) => a - b);
+        return chordIntervals.includes(intervals.join(','));
+    });
+    return candidates.length === 1 ? candidates[0] : null;
+}
+
+function highlightVoicing(notes, root) {
+    return notes.split(/(\s+)/).map(note => {
+        const text = esc(note);
+        return pitchClass(note) === root ? `<strong>${text}</strong>` : text;
+    }).join('');
+}
+
+function formatVoicings(text) {
+    return String(text ?? '').split('\n').map(line => {
+        let bassRoot = null;
+        return line.split(/([↔→|]|;(?=\s*(?:then\s+)?LH\b))/).map(part => {
+            const leftHand = part.match(/\bLH[ \t]+([A-G][#♯b♭]?)(?=[,:])/);
+            if (leftHand) bassRoot = pitchClass(leftHand[1]);
+
+            if (part.includes('**')) {
+                return part.split(explicitRoot).map((piece, i) =>
+                    i % 2 ? `<strong>${esc(piece)}</strong>` : esc(piece)
+                ).join('');
+            }
+
+            let formatted = '';
+            let end = 0;
+            for (const match of part.matchAll(namedVoicing)) {
+                const [chord, root, notes] = match;
+                const noteStart = match.index + chord.indexOf('(') + 1;
+                formatted += esc(part.slice(end, noteStart)) + highlightVoicing(notes, pitchClass(root));
+                end = noteStart + notes.length;
+            }
+            if (end) return formatted + esc(part.slice(end));
+
+            const start = Math.max(part.lastIndexOf(':') + 1,
+                part.includes('RH ') ? part.lastIndexOf('RH ') + 3 : 0);
+            const voicing = part.slice(start).match(plainVoicing);
+            let prefix = esc(part.slice(0, start));
+            if (leftHand) {
+                const rootStart = leftHand.index + leftHand[0].length - leftHand[1].length;
+                prefix = esc(part.slice(0, rootStart)) + `<strong>${esc(leftHand[1])}</strong>` +
+                    esc(part.slice(rootStart + leftHand[1].length, start));
+            }
+            if (!voicing) return esc(part);
+            const [, space, notes, suffix] = voicing;
+            return prefix + esc(space) + highlightVoicing(notes, bassRoot ?? inferredRoot(notes)) + esc(suffix);
+        }).join('');
+    }).join('\n');
+}
 
 function boldRoot(notes, root) {
     return notes.map(note => {
@@ -631,7 +706,32 @@ function setupInstallBanner() {
 render();
 setupInstallBanner();
 if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js').catch(error => {
+    const version = Number(document.querySelector('meta[name="piano-app-version"]').content);
+    const worker = navigator.serviceWorker;
+
+    function checkForUpdate() {
+        if (!document.hidden) worker.controller?.postMessage({type: 'CHECK_APP_UPDATE'});
+    }
+
+    worker.addEventListener('message', event => {
+        if (event.source === worker.controller && event.data?.type === 'APP_UPDATE_READY' &&
+            event.data.version > version) {
+            $('updateBanner').hidden = false;
+        }
+    });
+    $('restartApp').onclick = () => {
+        if (active || $('ee') || $('pt')) {
+            alert('Finish or save your current work before restarting.');
+            return;
+        }
+        location.reload();
+    };
+
+    worker.addEventListener('controllerchange', checkForUpdate);
+    window.addEventListener('online', checkForUpdate);
+    document.addEventListener('visibilitychange', checkForUpdate);
+    setInterval(checkForUpdate, 60_000);
+    worker.register('./sw.js').then(checkForUpdate).catch(error => {
         console.warn('Offline setup failed:', error);
     });
 }
