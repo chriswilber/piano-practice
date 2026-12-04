@@ -16,3 +16,5 @@ Articulation changes key hold without changing onset timing. Later add velocity,
 5. Evaluate further pedal modes and authored expression after listening acceptance.
 
 Open decisions: sample pack, licence, cache technology, memory budget, pedal timing and default levels.
+
+Detailed development task: [Sampled acoustic piano implementation](sampled-piano-implementation.md).
