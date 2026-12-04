@@ -7,7 +7,7 @@ const Studio = (() => {
         ['considerations','Considerations'],['success','Success criteria'],['reference','Reference URL']];
     const hands = ['rh','lh'];
     let editor;
-    let imported;
+    let importRequest = 0;
     let player;
 
     function seed() {
@@ -151,8 +151,9 @@ const Studio = (() => {
         const titles = {lessons:'Lesson library',rhythms:'Rhythm library',plans:'Practice planner'};
         const items = current()[kind].filter(item => kind !== 'rhythms' || item.id !== 'lh-silence');
         const tool = kind === 'plans' ? 'plan' : kind === 'rhythms' ? 'rhythm' : 'lesson';
-        const legacy = kind === 'lessons' ? `<h3>Exercise library</h3><p>Your existing exercises and their original demos are available in the <button class="alt" onclick="go('Exercise library')">Exercise library</button>.</p>` :
-            kind === 'plans' ? `<p>Open <button class="alt" onclick="go('Weekly plans')">Weekly plans</button> for your original plans.</p>` : '';
+        const legacy = kind === 'plans'
+            ? `<p>Open <button class="alt" onclick="go('Weekly plans')">Weekly plans</button> for your original plans.</p>`
+            : '';
         $('view').innerHTML = `<section id="studioEditor"><h2>${titles[kind]}</h2>
             ${button('New ' + tool,'new')}${kind === 'plans' ? ' ' + button('Learning allowances','allowances',true) : ''}
             ${kind === 'lessons' ? input('filter','Filter by name, type or category','','search') : ''}
@@ -955,19 +956,44 @@ const Studio = (() => {
             <div id="studioImportPreview" role="status"></div></article>`;
     }
 
-    function mergeContent(bundle, replace) {
-        const next = M.copy(current());
+    function sameDefinition(a,b) {
+        if (a === b) return true;
+        if (!a || !b || typeof a !== 'object' || typeof b !== 'object' ||
+            Array.isArray(a) !== Array.isArray(b)) return false;
+        const keys = Object.keys(a);
+        return keys.length === Object.keys(b).length &&
+            keys.every(key => Object.hasOwn(b,key) && sameDefinition(a[key],b[key]));
+    }
+
+    function compareContent(bundle) {
+        const groups = {};
         for (const kind of ['rhythms','lessons','plans']) {
             const input = bundle[kind];
             M.need(Array.isArray(input), 'Missing ' + kind + ' list.');
             const seen = new Set();
-            for (const item of input) {
+            groups[kind] = input.map(item => {
                 M.need(item && typeof item.id === 'string' && item.id.trim() && !seen.has(item.id),
                     'Invalid or duplicate ' + kind + ' ID in this file.');
                 seen.add(item.id);
-                const i = next[kind].findIndex(existing => existing.id === item.id);
-                if (i < 0) next[kind].push(item);
-                else if (replace && item.id !== 'lh-silence') next[kind][i] = item;
+                const existing = M.get(current()[kind],item.id);
+                const protectedRhythm = kind === 'rhythms' && item.id === 'lh-silence';
+                const unchanged = existing && (protectedRhythm || sameDefinition(item,existing));
+                const status = !existing ? 'add' : unchanged ? 'same' : 'different';
+                return {item,status};
+            });
+        }
+        return groups;
+    }
+
+    function mergeContent(groups, replace) {
+        const next = M.copy(current());
+        for (const [kind,items] of Object.entries(groups)) {
+            for (const {item,status} of items) {
+                if (status === 'add') next[kind].push(item);
+                if (status === 'different' && replace) {
+                    const i = next[kind].findIndex(existing => existing.id === item.id);
+                    next[kind][i] = item;
+                }
             }
         }
         M.validateState(next);
@@ -977,49 +1003,60 @@ const Studio = (() => {
     async function previewImport(file) {
         if (!file) return;
         const host = $('studioImportPreview');
-        imported = undefined;
+        const request = ++importRequest;
+        host.textContent = 'Reading content file…';
         try {
             const bundle = JSON.parse(await file.text());
-            M.need(bundle?.format === 'piano-studio-content' && [1,2,M.version].includes(bundle.version),'Unsupported content file or version.');
-            for (const kind of ['rhythms','lessons','plans']) M.need(Array.isArray(bundle[kind]),'Missing ' + kind + ' list.');
-            if (!host.isConnected) return;
-            imported = bundle;
-            host.innerHTML = `<h4>Import preview</h4>${['rhythms','lessons','plans'].map(kind =>
-                bundle[kind].length ? `<p>${esc(kind)}: ${bundle[kind].map(item =>
-                    esc(item?.name) + (M.get(current()[kind],item?.id) ? ' (existing ID)' : '')).join(', ')}</p>` : ''
-            ).join('')}<label class="studio-check"><input type="checkbox" id="replaceStudioContent">
-                Replace definitions with matching IDs</label>
+            if (!host.isConnected || request !== importRequest) return;
+            M.need(bundle?.format === 'piano-studio-content' && [1,2,M.version].includes(bundle.version),
+                'Choose a supported Piano Practice Studio content file.');
+            const groups = compareContent(bundle);
+            const all = Object.values(groups).flat();
+            const additions = all.filter(entry => entry.status === 'add').length;
+            const differences = all.filter(entry => entry.status === 'different').length;
+            const titles = {rhythms:'Rhythms',lessons:'Lessons',plans:'Practice plans'};
+            const importStatus = {add:'New',same:'Already in your library',different:'Different version on this device'};
+            host.innerHTML = `<h4>Import preview</h4>${Object.entries(groups).map(([kind,entries]) =>
+                entries.length ? `<h5>${titles[kind]}</h5><ul>${entries.map(({item,status}) =>
+                    `<li>${esc(item.name)} · ${importStatus[status]}</li>`).join('')}</ul>` : ''
+            ).join('')}${differences ? `<p>Some items have a different version saved on this device. Keep those
+                versions unless you want to replace them with the ones from this file.</p>
+                <label class="studio-check"><input type="checkbox" id="replaceStudioContent">
+                Replace the differing items with the versions from this file</label>` : ''}
             <p id="studioImportError" role="status"></p>
             <button id="commitStudioContent">Import content</button>`;
+            const replacement = $('replaceStudioContent');
+            const status = $('studioImportError');
+            const commit = $('commitStudioContent');
             const verify = () => {
-                const error = $('studioImportError');
-                const commit = $('commitStudioContent');
                 try {
-                    mergeContent(bundle,$('replaceStudioContent').checked);
-                    error.textContent = $('replaceStudioContent').checked
-                        ? 'Matching IDs will be replaced.'
-                        : 'Existing IDs will be kept. Select replacement if a dependency should be updated.';
-                    commit.disabled = false;
+                    const replace = Boolean(replacement?.checked);
+                    mergeContent(groups,replace);
+                    commit.disabled = !additions && !replace;
+                    status.textContent = !all.length ? 'This file contains no items.' : replace ? 'Ready to replace the differing items' +
+                        (additions ? ' and add the new ones.' : '.') : additions ?
+                        'Ready to add ' + additions + (additions === 1 ? ' new item.' : ' new items.') :
+                        differences ? 'Your library stays as it is unless you choose to replace the differing items.' :
+                        all.length ? 'Everything in this file is already in your library.' : 'The file has no items to import.';
                 } catch (problem) {
-                    error.textContent = problem.message;
+                    status.textContent = problem.message;
                     commit.disabled = true;
                 }
             };
-            $('replaceStudioContent').onchange = verify;
+            if (replacement) replacement.onchange = verify;
             verify();
-            $('commitStudioContent').onclick = () => {
+            commit.onclick = () => {
                 try {
-                    const replace = $('replaceStudioContent').checked;
-                    if (replace && !confirm('Replace existing definitions with matching IDs? Saved history will keep its original definitions.')) return;
-                    write(mergeContent(imported,replace));
-                    imported = undefined;
-                    host.textContent = 'Content imported.';
+                    const replace = Boolean(replacement?.checked);
+                    if (replace && !confirm('Replace the differing items? Saved practice history will keep its original details.')) return;
+                    write(mergeContent(groups,replace));
+                    host.textContent = replace ? 'Content imported and the differing items replaced.' : 'New content added to your library.';
                 } catch (error) {
-                    $('studioImportError').textContent = error.message;
+                    status.textContent = error.message;
                 }
             };
         } catch (error) {
-            if (host.isConnected) host.textContent = error.message;
+            if (host.isConnected && request === importRequest) host.textContent = error.message;
         }
     }
 
