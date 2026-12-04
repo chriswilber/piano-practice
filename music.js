@@ -1,0 +1,377 @@
+'use strict';
+
+const Music = (() => {
+    const version = 2;
+    const metres = {
+        '4/4': {bar:384, beat:96, subdivision:2, count:1},
+        '3/4': {bar:288, beat:96, subdivision:2, count:1},
+        '2/4': {bar:192, beat:96, subdivision:2, count:2},
+        '6/8': {bar:288, beat:144, subdivision:3, count:1}
+    };
+    const units = {semibreve:384, minim:192, 'dotted crotchet':144, crotchet:96, quaver:48, semiquaver:24};
+    const qualities = {
+        '':[0,4,7], m:[0,3,7], dim:[0,3,6], aug:[0,4,8],
+        '7':[0,4,7,10], maj7:[0,4,7,11], m7:[0,3,7,10]
+    };
+    const naturals = {C:0,D:2,E:4,F:5,G:7,A:9,B:11};
+    const sharpNames = ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
+    const flatNames = ['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'];
+    const allowances = {prepare:20, transition:15, reset:10, reflect:30};
+    const copy = item => JSON.parse(JSON.stringify(item));
+    const mod = (number, divisor) => ((number % divisor) + divisor) % divisor;
+    const owns = (object, key) => Object.hasOwn(object, key);
+    const need = (condition, message) => { if (!condition) throw Error(message); };
+    const number = (value, min, max) => typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
+    const integer = (value, min, max) => Number.isInteger(value) && number(value, min, max);
+    const list = value => Array.isArray(value);
+    const object = value => value && typeof value === 'object' && !list(value);
+    const label = value => typeof value === 'string' && value.trim().length > 0;
+    const get = (items, id) => items.find(item => item.id === id);
+
+    function parseNote(text, withOctave = false) {
+        const match = String(text).trim().match(/^([A-Ga-g])([#♯b♭]?)(-?\d+)?$/);
+        need(match && (withOctave ? match[3] !== undefined : match[3] === undefined),
+            'Enter a note ' + (withOctave ? 'with an octave, for example F#4.' : 'such as C, F# or Bb.'));
+        const letter = match[1].toUpperCase();
+        const accidental = match[2].replace('♯','#').replace('♭','b');
+        const chromatic = naturals[letter] + (accidental === '#' ? 1 : accidental === 'b' ? -1 : 0);
+        return withOctave ? (Number(match[3]) + 1) * 12 + chromatic :
+            {name:letter + accidental, chromatic, pc:mod(chromatic, 12)};
+    }
+
+    function parseChord(text) {
+        const match = String(text).trim().match(/^([A-Ga-g][#♯b♭]?)(maj7|m7|dim|aug|m|7)?$/);
+        need(match, 'Unsupported chord: ' + text + '. Try C, Am, Bdim, Caug, G7, Cmaj7 or Am7.');
+        return {root:parseNote(match[1]).name, quality:match[2] || ''};
+    }
+
+    function parseChordSymbol(text, bass = '') {
+        const symbol = String(text).trim();
+        need(!/\s/.test(symbol) && symbol.split('/').length <= 2,
+            'Enter one chord symbol, such as G or G/B. Set its duration separately.');
+        const [name, slashBass] = symbol.split('/');
+        return {chord:parseChord(name), bass:slashBass !== undefined || String(bass).trim()
+            ? parseNote(slashBass ?? bass).name : ''};
+    }
+
+    function durationTicks(amount, unit, lesson) {
+        const size = unit === 'bars' ? metres[lesson.metre].bar :
+            unit === 'beats' ? units[lesson.beatUnit] : unit === 'ticks' ? 1 : units[unit];
+        const raw = amount * size;
+        const ticks = Math.round(raw);
+        need(integer(ticks,1,metres[lesson.metre].bar * 256) && Math.abs(raw-ticks) < 1e-6,
+            'Enter a positive duration that fits whole ticks (96 ticks per crotchet).');
+        return ticks;
+    }
+
+    function transpose(lesson, key) {
+        return mod(parseNote(key).pc - parseNote(lesson.key).pc + 5, 12) - 5;
+    }
+
+    function pitchName(midi, key) {
+        const flats = /b|♭/.test(key) || key === 'F';
+        return (flats ? flatNames : sharpNames)[mod(midi,12)];
+    }
+
+    function eventNotes(event, lesson, key) {
+        const shift = transpose(lesson, key);
+        const root = parseNote(event.chord.root);
+        const base = (event.octave + 1) * 12 + root.chromatic + shift;
+        const intervals = event.custom || qualities[event.chord.quality].map((_, i, sequence) => {
+            const offset = i + event.inversion;
+            return sequence[offset % sequence.length] + (offset >= sequence.length ? 12 : 0);
+        });
+        const rh = intervals.map(distance => base + distance);
+        const lhRoot = base - (event.octave - lesson.bassOctave) * 12;
+        const bass = event.bass ? parseNote(event.bass) : root;
+        const lhBass = (lesson.bassOctave + 1) * 12 + bass.chromatic + shift;
+        const display = (note, midi) => shift ? pitchName(midi,key) : note.name.replace('#','♯').replace('b','♭');
+        const name = display(root,base) + event.chord.quality + (bass.pc !== root.pc ? '/' + display(bass,lhBass) : '');
+        return {
+            rh, lhRoot, lhBass, bassName:display(bass,lhBass), rootPc:mod(base,12), name
+        };
+    }
+
+    function leftPitch(event, position) {
+        return {B:event.lhBass,R:event.lhRoot,F:event.lhRoot+7,O:event.lhBass+12}[position];
+    }
+
+    function parsePattern(notation, hand) {
+        const tokens = String(notation).trim().split(/\s+/);
+        need(tokens.length && tokens[0], 'Enter at least one rhythm event.');
+        return tokens.map(token => {
+            if (token === '.') return {kind:'rest'};
+            if (/^[-–—]$/.test(token)) return {kind:'hold'};
+            if (hand === 'LH') {
+                need(/^(?:[BRFO]|\([BRFO]+\))$/.test(token), 'Invalid left-hand event: ' + token + '. Use B, R, F, O, (BO), – or .');
+                return {kind:'play', positions:[...new Set(token.replace(/[()]/g,'').split(''))]};
+            }
+            need(/^(?:[LMH]|[1-9]\d*|\([LMH]+\)|\(\d+(?:\+\d+)+\))$/.test(token),
+                'Invalid right-hand event: ' + token + '. Use L, M, H, (MH), numbered positions such as (1+4), – or .');
+            const part = token.replace(/[()]/g,'');
+            const positions = /\d/.test(part) ? part.split('+').map(Number) : [...part];
+            return {kind:'play', positions:[...new Set(positions)]};
+        });
+    }
+
+    function rhythmEvents(rhythm) {
+        need(object(rhythm) && label(rhythm.id) && label(rhythm.name) && ['LH','RH'].includes(rhythm.hand), 'Give the rhythm a name and hand.');
+        if (rhythm.id === 'lh-silence') return [];
+        need(owns(metres,rhythm.metre) && owns(units,rhythm.unit) && integer(rhythm.bars,1,32),
+            rhythm.name + ': specify metre, subdivision and 1–32 bars.');
+        const events = parsePattern(rhythm.notation,rhythm.hand);
+        need(events.length * units[rhythm.unit] === metres[rhythm.metre].bar * rhythm.bars,
+            rhythm.name + ': the pattern must fill exactly ' + rhythm.bars + ' bar(s).');
+        need(list(rhythm.accents) && rhythm.accents.every(i => integer(i,1,events.length)), rhythm.name + ': accents must refer to existing events.');
+        need(list(rhythm.sizes) && rhythm.sizes.every(size => integer(size,1,16)), rhythm.name + ': invalid voicing sizes.');
+        if (rhythm.hand === 'RH') {
+            for (const size of rhythm.sizes) {
+                for (const event of events) if (event.kind === 'play') rightPositions(event, size, rhythm.name);
+            }
+        }
+        return events;
+    }
+
+    function rightPositions(event, size, name) {
+        return event.positions.map(position => {
+            if (position === 'M') need(size === 3, name + ': use numbered positions for voicings with other than three notes.');
+            const index = position === 'L' ? 0 : position === 'H' ? size - 1 : position === 'M' ? 1 : position - 1;
+            need(index >= 0 && index < size, name + ': a note position exceeds the voicing size.');
+            return index;
+        });
+    }
+
+    function compatible(rhythm, hand, metre, size) {
+        if (!rhythm || rhythm.id === 'lh-silence') return;
+        need(rhythm.hand === hand && rhythm.metre === metre, rhythm.name + ': incompatible ' + hand + ' rhythm or metre.');
+        const events = rhythmEvents(rhythm);
+        if (hand === 'RH') {
+            need(!rhythm.sizes.length || rhythm.sizes.includes(size), rhythm.name + ': incompatible voicing size.');
+            for (const event of events) if (event.kind === 'play') rightPositions(event, size, rhythm.name);
+        }
+    }
+
+    function stageDefaults(lesson) {
+        return {
+            id:'', name:lesson.name, variation:lesson.variations?.[0]?.id || '', section:'', firstChord:0, lastChord:0, key:lesson.key || '',
+            rh:lesson.rh || '', lh:lesson.lh || '', mode:'authored', tempo:lesson.tempo || 60,
+            count:lesson.count ?? 1, completion:lesson.type === 'unstructured' ? 'time' : 'reps',
+            reps:4, retries:1, minutes:lesson.minutes || 5, partial:0, instructions:'', success:''
+        };
+    }
+
+    function resolve(stage, lesson, rhythms) {
+        need(object(stage) && label(stage.name), 'Give the stage a name.');
+        need(['reps','time'].includes(stage.completion) && integer(stage.retries,0,10) &&
+            number(stage.partial ?? 0,0,1), stage.name + ': invalid completion or retry settings.');
+        if (stage.completion === 'time') need(number(stage.minutes,.1,120), stage.name + ': duration must be between 0.1 and 120 minutes.');
+        else need(integer(stage.reps,1,100), stage.name + ': choose 1–100 repetitions.');
+        if (lesson.type === 'unstructured') {
+            need(stage.completion === 'time', 'Use a timed stage for an unstructured lesson.');
+            return {events:[], ticks:0, secondsPerTick:0, countTicks:0};
+        }
+
+        const metre = metres[lesson.metre];
+        const beat = units[lesson.beatUnit];
+        need(lesson.keys.includes(stage.key) && number(stage.tempo,30,240) && integer(stage.count,0,2),
+            stage.name + ': select a permitted key, tempo between 30 and 240 and count-in of 0–2 bars.');
+        need(['authored','block'].includes(stage.mode), stage.name + ': invalid rhythm mode.');
+        const variation = get(lesson.variations,stage.variation);
+        need(variation, stage.name + ': select a voicing variation.');
+        const section = stage.section ? get(variation.sections,stage.section) : null;
+        need(!stage.section || section, stage.name + ': the selected song section does not exist.');
+        for (const hand of ['rh','lh']) {
+            const permitted = variation[hand + 'Allowed'].length ? variation[hand + 'Allowed'] : lesson[hand + 'Allowed'];
+            need(!stage[hand] || permitted.includes(stage[hand]), stage.name + ': select a permitted ' + hand.toUpperCase() + ' rhythm.');
+        }
+
+        const sequence = (section ? [section] : variation.sections)
+            .flatMap(part => part.events.map(event => ({part,event})));
+        const first = stage.firstChord === 0 || stage.firstChord === undefined ? 1 : stage.firstChord;
+        const last = stage.lastChord === 0 || stage.lastChord === undefined ? sequence.length : stage.lastChord;
+        need(integer(first,1,sequence.length) && integer(last,first,sequence.length),
+            stage.name + ': choose a chord range within the selected progression or section.');
+        let ticks = 0;
+        const events = [];
+        for (const {part,event} of sequence.slice(first-1,last)) {
+            const notes = eventNotes(event,lesson,stage.key);
+            const patterns = {};
+            for (const hand of ['rh','lh']) {
+                const rhythmId = stage.mode === 'block' ? '' : event[hand] || part[hand] || stage[hand] ||
+                    (stage.variation && variation[hand + 'Allowed'].length && !variation[hand + 'Allowed'].includes(lesson[hand])
+                        ? variation[hand + 'Allowed'][0] : lesson[hand]);
+                const rhythm = rhythmId ? get(rhythms,rhythmId) : null;
+                need(!rhythmId || rhythm, 'Missing rhythm: ' + rhythmId);
+                compatible(rhythm, hand.toUpperCase(), lesson.metre, notes.rh.length);
+                patterns[hand] = rhythm;
+            }
+            events.push({...event,...notes,section:part.name,sectionInstructions:part.instructions,
+                start:ticks,end:ticks + event.ticks,patterns});
+            ticks += event.ticks;
+        }
+        need(events.length && ticks <= metre.bar * 256, stage.name + ': enter between 1 and 256 bars of music.');
+        return {events,ticks,secondsPerTick:60 / stage.tempo / beat,countTicks:stage.count * metre.bar,metre,metreName:lesson.metre};
+    }
+
+    function checkList(items, title) {
+        need(list(items) && items.every(item => object(item) && label(item.id) && label(item.name)), 'Invalid ' + title + ' list.');
+        need(new Set(items.map(item => item.id)).size === items.length, 'Duplicate IDs in ' + title + '.');
+    }
+
+    function validateLesson(lesson, rhythms, checkStages = true) {
+        need(label(lesson.id) && label(lesson.name) && ['structured','song','unstructured'].includes(lesson.type), 'Choose a lesson name and type.');
+        need(!lesson.reference || (typeof lesson.reference === 'string' && /^https?:\/\/[^\s]+$/i.test(lesson.reference)), lesson.name + ': reference must be an HTTP or HTTPS link.');
+        if (lesson.type === 'unstructured') {
+            need(number(lesson.minutes,.1,120), lesson.name + ': enter an estimated duration.');
+        } else {
+            const metre = metres[lesson.metre];
+            need(owns(metres,lesson.metre) && owns(units,lesson.beatUnit) &&
+                metre.bar % units[lesson.beatUnit] === 0, lesson.name + ': invalid metre or tempo beat unit.');
+            need(integer(lesson.bassOctave,0,6) && integer(lesson.octave,0,8) &&
+                number(lesson.tempo,30,240) && (!lesson.targetTempo || number(lesson.targetTempo,30,240)) &&
+                integer(lesson.count,0,2), lesson.name + ': invalid octave, tempo or count-in.');
+            const key = parseNote(lesson.key).name;
+            need(list(lesson.keys) && new Set(lesson.keys).size === lesson.keys.length && lesson.keys.includes(key), lesson.name + ': include the default key among the permitted keys.');
+            lesson.keys.forEach(item => need(parseNote(item).name === item, 'Use canonical key names such as F# or Bb.'));
+            function validateChoices(owner, hand, allowed) {
+                const choices = owner[hand + 'Allowed'];
+                need(list(choices) && choices.every(id => {
+                    const r = get(rhythms,id);
+                    return r && r.hand === hand.toUpperCase() && (r.id === 'lh-silence' || r.metre === lesson.metre) &&
+                        (!allowed || allowed.includes(id));
+                }), lesson.name + ': check the permitted ' + hand.toUpperCase() + ' rhythms.');
+                need(!owner[hand] || choices.includes(owner[hand]), lesson.name + ': default rhythm must be permitted.');
+            }
+            for (const hand of ['rh','lh']) validateChoices(lesson,hand);
+            checkList(lesson.variations,'variations');
+            need(lesson.variations.length, lesson.name + ': add a voicing variation.');
+            for (const variation of lesson.variations) {
+                for (const hand of ['rh','lh']) validateChoices(variation,hand,lesson[hand + 'Allowed']);
+                need(!variation.tempo || number(variation.tempo,30,240), 'Invalid variation tempo.');
+                checkList(variation.sections,'sections');
+                need(variation.sections.length, variation.name + ': add a section.');
+                for (const part of variation.sections) {
+                    need(list(part.events) && part.events.length > 0, part.name + ': add at least one chord.');
+                    for (const event of part.events) {
+                        const chord = event.chord;
+                        need(object(chord) && parseNote(chord.root).name === chord.root &&
+                            owns(qualities,chord.quality), 'Invalid chord in ' + part.name + '.');
+                        need(event.bass === undefined || event.bass === '' ||
+                            (typeof event.bass === 'string' && parseNote(event.bass).name === event.bass),
+                            'Invalid prescribed bass in ' + part.name + '.');
+                        const legalInversion = integer(event.inversion,0,qualities[chord.quality].length - 1);
+                        need(integer(event.octave,0,8) && integer(event.ticks,1,metre.bar * 256) &&
+                            (event.custom ? list(event.custom) && event.custom.length > 0 && event.custom.length <= 16 &&
+                                event.custom.every((note,i) => integer(note,-96,96) && (!i || note > event.custom[i-1])) : legalInversion),
+                            part.name + ': invalid inversion, voicing, register or duration.');
+                        need(['restart','continue'].includes(event.phase), part.name + ': invalid rhythm phase.');
+                        for (const permittedKey of lesson.keys) {
+                            const notes = eventNotes(event,lesson,permittedKey);
+                            need(notes.rh.every(note => integer(note,21,108)) && integer(notes.lhRoot,21,96) && integer(notes.lhBass,21,96),
+                                notes.name + ': voicing or bass falls outside the keyboard in ' + permittedKey + '.');
+                        }
+                        const size = eventNotes(event,lesson,key).rh.length;
+                        for (const hand of ['rh','lh']) {
+                            const allowed = variation[hand + 'Allowed'].length ? variation[hand + 'Allowed'] : lesson[hand + 'Allowed'];
+                            for (const id of new Set([part[hand],event[hand]].filter(Boolean))) {
+                                need(allowed.includes(id), part.name + ': event and section rhythms must be permitted.');
+                            }
+                            const forced = event[hand] || part[hand];
+                            const candidates = forced ? [forced] : allowed;
+                            for (const id of candidates) compatible(get(rhythms,id),hand.toUpperCase(),lesson.metre,size);
+                        }
+                    }
+                }
+            }
+        }
+        if (checkStages) {
+            checkList(lesson.stages,'default stages');
+            need(lesson.stages.length, lesson.name + ': add a default practice stage.');
+            for (const stage of lesson.stages) resolve(stage,lesson,rhythms);
+        }
+    }
+
+    function estimate(stages, settings = allowances) {
+        let playing = 0, counting = 0, resets = 0;
+        for (const {lesson,stage,rhythms} of stages) {
+            const score = resolve(stage,lesson,rhythms);
+            const cycle = score.ticks * score.secondsPerTick;
+            const specified = stage.completion === 'time' ? stage.minutes * 60 : stage.reps * cycle;
+            const attempt = stage.completion === 'time' && cycle ? Math.ceil(specified / cycle) * cycle : specified;
+            const attempts = 1 + stage.retries;
+            playing += attempt * (attempts + (stage.partial || 0));
+            counting += score.countTicks * score.secondsPerTick * (attempts + Number(Boolean(stage.partial)));
+            resets += (stage.retries + Number(Boolean(stage.partial))) * settings.reset;
+        }
+        const overhead = stages.length ? settings.prepare + settings.reflect +
+            (stages.length - 1) * settings.transition + resets : 0;
+        return {playing,counting,overhead,total:playing + counting + overhead};
+    }
+
+    function planStages(plan, state) {
+        need(label(plan.id) && label(plan.name) && number(plan.target,0,720), 'Give the plan a name and a valid target duration.');
+        checkList(plan.activities,'activities');
+        need(plan.activities.length, 'Add at least one activity.');
+        return plan.activities.flatMap(activity => {
+            const lesson = get(state.lessons,activity.lesson);
+            need(lesson, activity.name + ': missing lesson reference.');
+            checkList(activity.stages,'practice stages');
+            need(activity.stages.length, activity.name + ': add at least one stage.');
+            return activity.stages.map(stage => ({lesson,stage,rhythms:state.rhythms}));
+        });
+    }
+
+    function validateState(state) {
+        need(object(state) && state.version === version, 'Unsupported lesson data version.');
+        checkList(state.rhythms,'rhythms');
+        checkList(state.lessons,'lessons');
+        checkList(state.plans,'plans');
+        need(['prepare','transition','reset','reflect'].every(name => number(state.allowances?.[name],0,600)), 'Invalid practice allowances.');
+        for (const rhythm of state.rhythms) rhythmEvents(rhythm);
+        need(get(state.rhythms,'lh-silence')?.hand === 'LH', 'The No accompaniment rhythm is required.');
+        for (const lesson of state.lessons) validateLesson(lesson,state.rhythms);
+        for (const plan of state.plans) estimate(planStages(plan,state),state.allowances);
+    }
+
+    function hits(score) {
+        const output = [];
+        const phase = {rh:0,lh:0};
+        const last = {rh:null,lh:null};
+        const emit = (tick,end,notes,hand,accent = false) => output.push({tick,end,notes,hand,accent});
+
+        score.events.forEach((event, index) => {
+            for (const hand of ['rh','lh']) {
+                const rhythm = event.patterns[hand];
+                if (!rhythm) {
+                    emit(event.start,event.end,hand === 'rh' ? event.rh : [event.lhBass],hand);
+                } else if (rhythm.id !== 'lh-silence') {
+                    const events = rhythmEvents(rhythm);
+                    const unit = units[rhythm.unit];
+                    const length = events.length * unit;
+                    const offset = event.phase === 'continue' && last[hand] === rhythm.id ? phase[hand] : 0;
+                    const first = Math.ceil(offset / unit) * unit - offset;
+                    for (let elapsed = first; elapsed < event.ticks; elapsed += unit) {
+                        const position = mod((elapsed + offset) / unit,events.length);
+                        const item = events[position];
+                        if (item.kind !== 'play') continue;
+                        let duration = unit;
+                        while (duration < length && events[(position + duration / unit) % events.length].kind === 'hold') duration += unit;
+                        const next = score.events[index+1];
+                        const uninterrupted = event.carry && next?.phase === 'continue' && next.patterns[hand]?.id === rhythm.id;
+                        const end = Math.min(event.start + elapsed + duration, uninterrupted ? score.ticks : event.end);
+                        const notes = hand === 'rh' ?
+                            rightPositions(item,event.rh.length,rhythm.name).map(i => event.rh[i]) :
+                            item.positions.map(position => leftPitch(event,position));
+                        emit(event.start + elapsed,end,notes,hand,rhythm.accents.includes(position+1));
+                    }
+                    phase[hand] = mod(offset + event.ticks,length);
+                }
+                last[hand] = rhythm?.id || null;
+            }
+        });
+        return output.sort((a,b) => a.tick - b.tick);
+    }
+
+    return {version,metres,units,qualities,allowances,copy,need,number,integer,get,parseNote,parseChord,parseChordSymbol,durationTicks,leftPitch,
+        pitchName,eventNotes,parsePattern,rhythmEvents,stageDefaults,resolve,estimate,planStages,validateState,hits};
+})();

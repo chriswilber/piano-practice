@@ -1,14 +1,16 @@
 const scope = self.registration.scope;
 const cachePrefix = 'piano-studio:' + scope;
-const cacheName = cachePrefix + ':v5';
+const release = 7;
+const cacheName = cachePrefix + ':v' + release;
 const entry = new URL('index.html', scope).href;
-const assets = ['manifest.webmanifest', 'piano-192.png', 'piano-512.png']
+const assets = ['manifest.webmanifest', 'piano-192.png', 'piano-512.png', 'music.js', 'lessons.js']
     .map(path => new URL(path, scope).href);
 
 self.addEventListener('install', event => {
     event.waitUntil((async () => {
         const cache = await caches.open(cacheName);
         await cache.addAll([entry, ...assets].map(url => new Request(url, {cache: 'reload'})));
+        if (await entryVersion(await cache.match(entry)) !== release) throw Error('Release files are not yet available together.');
         await self.skipWaiting();
     })());
 });
@@ -41,7 +43,7 @@ function refreshEntry() {
                 const response = await fetch(entry, {cache: 'no-cache'});
                 if (!response.ok || response.redirected) return savedVersion;
                 const version = await entryVersion(response.clone());
-                if (version <= savedVersion) return savedVersion;
+                if (version !== release || version <= savedVersion) return savedVersion;
                 await cache.put(entry, response);
                 return version;
             } catch {

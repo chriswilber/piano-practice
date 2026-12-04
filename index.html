@@ -1,8 +1,8 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Piano Practice Studio</title>
-<meta name="piano-app-version" content="5">
+<meta name="piano-app-version" content="7">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./piano-192.png">
-<meta name="theme-color" content="#245c4c"><style>body{font:17px system-ui;background:#f5f3ee;color:#20332e;margin:0}main{max-width:960px;margin:auto;padding:24px}h1{font-size:32px;margin-bottom:4px}h2{font-size:23px}nav{display:flex;gap:8px;flex-wrap:wrap;margin:24px 0}button,input,textarea,select{font:inherit}button{background:#245c4c;color:white;border:0;border-radius:9px;padding:11px 16px;cursor:pointer}button.alt{background:#e3e9e3;color:#20332e}article{background:white;border:1px solid #d9dfd8;border-radius:14px;padding:20px;margin:12px 0}label{display:block;margin:12px 0 4px}input,textarea,select{box-sizing:border-box;width:100%;padding:10px;border:1px solid #aebdb4;border-radius:7px;background:white}textarea{min-height:85px}small,.muted{color:#52665d}pre{white-space:pre-wrap;font:inherit;line-height:1.6} .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.timer{font-size:48px;font-variant-numeric:tabular-nums}audio{max-width:100%}button:disabled{opacity:.45} @media print{nav,button{display:none}}</style><main><h1>Piano Practice Studio</h1><div class="muted">Practice deliberately. Play musically.</div><aside id="updateBanner" hidden>
+<meta name="theme-color" content="#245c4c"><style>body{font:17px system-ui;background:#f5f3ee;color:#20332e;margin:0}main{max-width:960px;margin:auto;padding:24px}h1{font-size:32px;margin-bottom:4px}h2{font-size:23px}nav{display:flex;gap:8px;flex-wrap:wrap;margin:24px 0}button,input,textarea,select{font:inherit}button{background:#245c4c;color:white;border:0;border-radius:9px;padding:11px 16px;cursor:pointer}button.alt{background:#e3e9e3;color:#20332e}article{background:white;border:1px solid #d9dfd8;border-radius:14px;padding:20px;margin:12px 0}label{display:block;margin:12px 0 4px}input,textarea,select{box-sizing:border-box;width:100%;padding:10px;border:1px solid #aebdb4;border-radius:7px;background:white}textarea{min-height:85px}small,.muted{color:#52665d}pre{white-space:pre-wrap;font:inherit;line-height:1.6} .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.timer{font-size:48px;font-variant-numeric:tabular-nums}audio{max-width:100%}button:disabled{opacity:.45} .studio-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:8px 16px}.studio-check input{width:auto}.studio-chord{font-size:28px;margin:12px 0}fieldset{border:1px solid #d9dfd8;border-radius:10px;margin:14px 0;padding:12px}#studioEditor button,#studioPlayer button{margin-block:3px} .studio-bar-beats{display:grid;color:#52665d;text-align:center}.studio-beat-active{font-weight:700;background:#e3e9e3}.studio-bar-track{position:relative;height:2.3rem;margin-bottom:8px;background:#edf0e9;border-radius:6px;overflow:hidden}.studio-bar-chord{position:absolute;top:0;bottom:0;box-sizing:border-box;border-right:1px solid #f5f3ee;background:#d9e8df;padding:6px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.studio-beat-marker{position:absolute;top:0;bottom:0;width:3px;background:#245c4c;pointer-events:none} @media print{nav,button{display:none}}</style><main><h1>Piano Practice Studio</h1><div class="muted">Practice deliberately. Play musically.</div><aside id="updateBanner" hidden>
 <p role="status">New version detected.</p>
 <button id="restartApp">Restart to complete the upgrade</button>
 </aside><aside id="installBanner" hidden>
@@ -11,7 +11,7 @@
 <button id="installAction" hidden>Install app</button>
 <button id="installDismiss" class="alt">Dismiss</button>
 </div>
-</aside><nav id="nav"></nav><section id="view"></section></main><script>
+</aside><nav id="nav"></nav><section id="view"></section></main><script src="./music.js"></script><script src="./lessons.js"></script><script>
 const brokenChordPatternInstruction = 'Select a broken chord pattern from the dropdown. Notes grouped in parentheses should be played together.';
 const brokenChordInstruction = 'Choose a progression in Listen & practise and apply the same right-hand pattern to each chord in order. Start with C–Am–F–G, then try another progression.';
 const seed=[
@@ -55,11 +55,17 @@ const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,
     }
     tab = t;
     render();
-}function render(){stopAudio(); $('nav').innerHTML=['Practice','Weekly plans','Exercise library','History','Data & review'].map(t=>btn(t,`go('${t}')`,tab!==t)).join('');let v=$('view');if(tab==='Practice'){if(active){
+}function render(){Studio.stopTransport();stopAudio(); $('nav').innerHTML=['Practice','Practice planner','Lesson library','Rhythm library','History','Data & review'].map(t=>btn(t,`go('${t}')`,tab!==t)).join('');let v=$('view');
+const newViews = {'Lesson library':'lessons','Rhythm library':'rhythms','Practice planner':'plans'};
+if (newViews[tab]) return Studio.show(newViews[tab]);
+if(tab==='Practice'){if(active){
     v.innerHTML = reviewingSession ? sessionReview() : practiceSection();
-    if (!reviewingSession) tick();
-}else{let p=plan();v.innerHTML=`<h2>${esc(p.title)}</h2><p>Week of ${esc(p.week)} · ${p.sections.reduce((a,e)=>a+e.duration,0)} minutes</p><p>${esc(p.description)}</p>${btn('Start practice session','begin()')}${p.sections.map(card).join('')}`}}else if(tab==='Exercise library'){v.innerHTML=`<h2>Exercise library</h2>${btn('New exercise','editExercise(-1)')}${data.library.map((e,i)=>card(e)+btn('Edit',`editExercise(${i})`,true)).join('')}`}else if(tab==='Weekly plans'){v.innerHTML=`<h2>Weekly plans</h2>${btn('Create next plan','editPlan(-1)')}${data.plans.slice().reverse().map(p=>`<article><h3>${esc(p.week)} · ${esc(p.title)}</h3><p>${esc(p.description)}</p><p>${p.sections.map(e=>esc(e.title)+' ('+e.duration+' min)').join(' · ')}</p>${btn('Edit plan',`editPlan(${data.plans.indexOf(p)})`,true)}</article>`).join('')}`}else if(tab==='History'){v.innerHTML = '<h2>Practice history</h2>' +
-    (data.history.length ? data.history.slice().reverse().map(historyEntry).join('') : '<p>No sessions yet.</p>')}else{v.innerHTML=`<h2>Data & weekly review</h2><p>Practice data is saved on this device. To move it, export a full backup here and import it on the other device. Full backups include available recordings.</p>${btn('Export full backup','exportData()')}${btn('Export review text','exportReview()',true)}<label for="backupFile">Import full backup (JSON, replaces data on this device)</label><input id="backupFile" type="file" accept=".json,application/json" onchange="restore(this.files[0]); this.value = ''"><p class="muted">Export a backup before importing if you want to keep any practice already saved here.</p>`}}
+    if (!reviewingSession) {
+        tick();
+        Studio.connectPlayer();
+    }
+}else{let p=plan();v.innerHTML=`<h2>${esc(p.title)}</h2><p>Week of ${esc(p.week)} · ${p.sections.reduce((a,e)=>a+e.duration,0)} minutes</p><p>${esc(p.description)}</p>${btn('Start practice session','begin()')} ${btn('Choose a practice plan',`go('Practice planner')`,true)}${p.sections.map(card).join('')}`}}else if(tab==='Exercise library'){v.innerHTML=`<h2>Exercise library</h2>${btn('New exercise','editExercise(-1)')}${data.library.map((e,i)=>card(e)+btn('Edit',`editExercise(${i})`,true)).join('')}`}else if(tab==='Weekly plans'){v.innerHTML=`<h2>Weekly plans</h2>${btn('Create next plan','editPlan(-1)')}${data.plans.slice().reverse().map(p=>`<article><h3>${esc(p.week)} · ${esc(p.title)}</h3><p>${esc(p.description)}</p><p>${p.sections.map(e=>esc(e.title)+' ('+e.duration+' min)').join(' · ')}</p>${btn('Edit plan',`editPlan(${data.plans.indexOf(p)})`,true)}</article>`).join('')}`}else if(tab==='History'){v.innerHTML = '<h2>Practice history</h2>' +
+    (data.history.length ? data.history.slice().reverse().map(historyEntry).join('') : '<p>No sessions yet.</p>')}else{v.innerHTML=`<h2>Data & weekly review</h2><p>Practice data is saved on this device. To move it, export a full backup here and import it on the other device. Full backups include available recordings.</p>${btn('Export full backup','exportData()')}${btn('Export review text','exportReview()',true)}<label for="backupFile">Import full backup (JSON, replaces data on this device)</label><input id="backupFile" type="file" accept=".json,application/json" onchange="restore(this.files[0]); this.value = ''"><p class="muted">Export a backup before importing if you want to keep any practice already saved here.</p>${Studio.importMarkup()}`}}
 function editExercise(i){let e=data.library[i]||{title:'',duration:5,exercise:'',variations:''};$('view').innerHTML=`<h2>${i<0?'New':'Edit'} exercise</h2><label>Title</label><input id="et" value="${esc(e.title)}"><label>Minutes</label><input id="ed" type="number" min="1" value="${esc(e.duration)}"><label for="ee">Exercise</label><small id="voicingHelp">Write voicings like G (B D G), or mark the root yourself with **G**.</small><textarea id="ee" aria-describedby="voicingHelp">${esc(e.exercise)}</textarea><label>Considerations / variations</label><textarea id="ev">${esc(e.variations)}</textarea>${btn('Save',`saveExercise(${i})`)} ${btn('Cancel','render()',true)}`}function saveExercise(i){let e={id:i<0?uid():data.library[i].id,title:$('et').value.trim(),duration:Number($('ed').value),exercise:$('ee').value,variations:$('ev').value};if(!e.title||!e.exercise||!(e.duration>0))return alert('Enter a title, positive duration and exercise.');if(i<0)data.library.push(e);else data.library[i]=e;save();render()}
 let draft;function editPlan(i){let p=i<0?plan():data.plans[i];let d=new Date(p.week+'T12:00:00');d.setDate(d.getDate()+7);draft=JSON.parse(JSON.stringify(p));if(i<0){draft.id=uid();draft.week=d.toISOString().slice(0,10)}draft.index=i;drawDraft()}function readDraft(){draft.title=$('pt').value;draft.week=$('pw').value;draft.description=$('pd').value;draft.sections.forEach((e,i)=>{e.duration=Number($('dur'+i).value);e.variations=$('var'+i).value})}function drawDraft(){$('view').innerHTML=`<h2>Build weekly plan</h2><label>Week commencing</label><input type="date" id="pw" value="${esc(draft.week)}"><label>Title</label><input id="pt" value="${esc(draft.title)}"><label>Overall description</label><textarea id="pd">${esc(draft.description)}</textarea>${draft.sections.map((e,i)=>`<article><b>${esc(e.title)}</b><label>Minutes</label><input id="dur${i}" type="number" min="1" value="${esc(e.duration)}"><label>Variations for this week</label><textarea id="var${i}">${esc(e.variations)}</textarea><div class="row">${btn('↑',`reorder(${i},-1)`,true)}${btn('↓',`reorder(${i},1)`,true)}${btn('Remove',`removeSection(${i})`,true)}</div></article>`).join('')}<label>Add from library</label><select id="add">${data.library.map((e,i)=>`<option value="${i}">${esc(e.title)}</option>`).join('')}</select>${btn('Add exercise','addSection()',true)} ${btn('Save plan','savePlan()')} ${btn('Cancel','render()',true)}`}function reorder(i,n){readDraft();if(i+n>=0&&i+n<draft.sections.length)[draft.sections[i],draft.sections[i+n]]=[draft.sections[i+n],draft.sections[i]];drawDraft()}function removeSection(i){readDraft();draft.sections.splice(i,1);drawDraft()}function addSection(){readDraft();draft.sections.push({...data.library[Number($('add').value)]});drawDraft()}function savePlan(){readDraft();if(!draft.title||!draft.week||!draft.sections.length||draft.sections.some(e=>!(e.duration>0)))return alert('Complete plan fields and positive durations.');let i=draft.index;delete draft.index;if(i<0)data.plans.push(draft);else data.plans[i]=draft;save();render()}
 const ratingOptions = ['Difficult', 'Developing', 'Fluent'];
@@ -76,12 +82,12 @@ function recordingPlayer(recording, label) {
 function practiceSection() {
     const section = active.sections[idx];
     return `<h2>${esc(active.title)}</h2>
-<p>Section ${idx + 1} of ${active.sections.length}</p>
-${card(section)}${audioPanel(section)}
+<p>${section.studio ? 'Stage' : 'Section'} ${idx + 1} of ${active.sections.length}</p>
+${card(section)}${section.studio ? Studio.playerMarkup(section) : `${audioPanel(section)}
 <div class="timer" id="timer"></div>
 <div class="row">
     ${btn('Start / resume', 'startTimer()')}${btn('Pause', 'pauseTimer()', true)}${btn('Reset', 'resetTimer()', true)}
-</div>
+</div>`}
 <article>
     <h3>Section recording (optional)</h3>
     <div class="row">
@@ -96,8 +102,8 @@ ${card(section)}${audioPanel(section)}
 <label for="sectionNotes">Section comments</label>
 <textarea id="sectionNotes" oninput="active.notes[idx]=this.value">${esc(active.notes[idx])}</textarea>
 <div class="row">
-    ${idx > 0 ? btn('Previous section', 'move(-1)', true) : ''}
-    ${idx + 1 < active.sections.length ? btn('Next section', 'move(1)') : ''}
+    ${idx > 0 ? btn(section.studio ? 'Previous stage' : 'Previous section', 'move(-1)', true) : ''}
+    ${idx + 1 < active.sections.length ? btn(section.studio ? 'Next stage' : 'Next section', 'move(1)') : ''}
     ${btn('End session', 'endSession()', idx + 1 < active.sections.length)}
 </div>`;
 }
@@ -117,21 +123,21 @@ function sessionReview() {
 }
 
 function historyEntry(session) {
-    return `<article><h3>${esc(session.date)} · ${esc(session.title)}</h3>
-<p>${Math.round(session.elapsed / 60)} minutes elapsed</p>
+    return `<article><h3>${esc(session.date)}${session.started ? ' ' + esc(new Date(session.started).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})) : ''} · ${esc(session.title)}</h3>
+<p>${Math.round(session.elapsed / 60)} minutes elapsed${session.studioPlan ? ` · ${Math.ceil(session.studioPlan.estimated / 60)} minutes estimated` : ''}</p>
 ${session.overallRating ? `<p>Overall rating: ${esc(session.overallRating)}</p>` : ''}
 ${session.overall ? `<pre>${esc(session.overall)}</pre>` : ''}
 ${session.sections.map((section, i) => `<div><p><b>${esc(section.title)}</b> · ${esc(session.ratings[i] || 'Not rated')}
 ${session.notes[i] ? `<br>${esc(session.notes[i])}` : ''}</p>
-${recordingPlayer(session.sectionAudio?.[i], 'Play recording for ' + section.title)}</div>`).join('')}
+${Studio.historyMarkup(session,i)}${recordingPlayer(session.sectionAudio?.[i], 'Play recording for ' + section.title)}</div>`).join('')}
 ${session.audio?.length ? `<h4>Session recordings</h4>
 ${session.audio.map(recording => recordingPlayer(recording, 'Play session recording')).join('')}` : ''}
 </article>`;
 }
 
-function begin() {
+function begin(selectedPlan = plan()) {
     active = {
-        ...JSON.parse(JSON.stringify(plan())),
+        ...JSON.parse(JSON.stringify(selectedPlan)),
         date: today(), started: Date.now(), notes: [], ratings: [], sectionAudio: [],
         overallRating: '', overall: ''
     };
@@ -149,6 +155,7 @@ function tick(){if(clock)remaining=Math.max(0,Math.ceil((deadline-Date.now())/10
 function move(offset) {
     const next = idx + offset;
     if (next < 0 || next >= active.sections.length || recordingInProgress()) return;
+    Studio.pause(true);
     pauseTimer();
     idx = next;
     remaining = active.sections[idx].duration * 60;
@@ -171,6 +178,7 @@ async function recordSection() {
         return;
     }
 
+    Studio.pause();
     stopAudio();
     $('sectionPlayback').querySelector('audio')?.pause();
     const take = {recorder: null};
@@ -226,6 +234,7 @@ function stopSectionRecording() {
 
 function endSession() {
     if (recordingInProgress()) return;
+    Studio.pause(true);
     pauseTimer();
     endedAt = Date.now();
     reviewingSession = true;
@@ -277,10 +286,19 @@ async function restore(file) {
     if (!file) return;
     try {
         const backup = JSON.parse(await file.text());
+        if (active) throw new Error('Finish your session before importing a backup.');
+        if (backup?.schemaVersion !== undefined && ![2,3].includes(backup.schemaVersion)) {
+            throw new Error('This full backup uses an unsupported version.');
+        }
+        if (backup?.music !== undefined) {
+            backup.music = Studio.upgradeMusic(backup.music);
+            Music.validateState(backup.music);
+        }
         if (!validBackup(backup)) throw new Error('Choose a full Piano Practice Studio JSON backup.');
         if (!confirm('Replace all practice data on this device with this backup?')) return;
         if (!cache(backup)) throw new Error('This backup could not be saved. Check available browser storage.');
         data = backup;
+        Studio.load();
         render();
         alert('Backup imported on this device.');
     } catch (error) {
@@ -494,8 +512,9 @@ function stopAudio(message = 'Playback stopped') {
 function strike(frequency, start, end, level, decay) {
     const oscillator = ac.createOscillator();
     const gain = ac.createGain();
-    const attackEnd = start + .008;
-    const releaseStart = end - .02;
+    const duration = end - start;
+    const attackEnd = start + Math.min(.008,duration/4);
+    const releaseStart = end - Math.min(.02,duration/3);
     const floor = .0001;
 
     oscillator.frequency.value = frequency;
@@ -520,7 +539,7 @@ function strike(frequency, start, end, level, decay) {
 }
 
 function pianoNote(note, start, pedalUp, level) {
-    const fundamental = freq(note);
+    const fundamental = typeof note === 'number' ? 440 * 2 ** ((note - 69) / 12) : freq(note);
     strike(fundamental, start, pedalUp, level, 1.8);
     strike(fundamental * 2.002, start, pedalUp, level * .42, .55);
     strike(fundamental * 3.009, start, pedalUp, level * .19, .20);
@@ -703,14 +722,21 @@ function setupInstallBanner() {
     window.addEventListener('appinstalled', () => { banner.hidden = true; });
 }
 
+Studio.load();
 render();
 setupInstallBanner();
 if ('serviceWorker' in navigator) {
     const version = Number(document.querySelector('meta[name="piano-app-version"]').content);
     const worker = navigator.serviceWorker;
 
+    let nextWorkerCheck = 0;
     function checkForUpdate() {
-        if (!document.hidden) worker.controller?.postMessage({type: 'CHECK_APP_UPDATE'});
+        if (document.hidden) return;
+        worker.controller?.postMessage({type: 'CHECK_APP_UPDATE'});
+        if (navigator.onLine && Date.now() >= nextWorkerCheck) {
+            nextWorkerCheck = Date.now() + 60_000;
+            worker.getRegistration().then(registration => registration?.update()).catch(() => {});
+        }
     }
 
     worker.addEventListener('message', event => {
@@ -720,7 +746,7 @@ if ('serviceWorker' in navigator) {
         }
     });
     $('restartApp').onclick = () => {
-        if (active || $('ee') || $('pt')) {
+        if (active || $('ee') || $('pt') || Studio.editing()) {
             alert('Finish or save your current work before restarting.');
             return;
         }

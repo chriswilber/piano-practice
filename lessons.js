@@ -1,0 +1,1281 @@
+'use strict';
+
+const Studio = (() => {
+    const M = Music;
+    const typeNames = {structured:'Structured exercise', song:'Song', unstructured:'Unstructured exercise'};
+    const descriptionFields = [['category','Category'],['preamble','Learning objective'],['instructions','Instructions'],
+        ['considerations','Considerations'],['success','Success criteria'],['reference','Reference URL']];
+    const hands = ['rh','lh'];
+    let editor;
+    let imported;
+    let player;
+
+    function seed() {
+        const rhythms = [
+            ['rh-block','Sustained block','RH','4/4','crotchet','(LMH) – – –'],
+            ['rh-roll','Rolling ballad','RH','4/4','quaver','L M H M L M H M'],
+            ['rh-rise','Ascending arpeggio','RH','4/4','crotchet','L M H (LMH)'],
+            ['rh-pop','Pop accompaniment','RH','4/4','crotchet','(LMH) M H M'],
+            ['rh-upper','Alternating upper notes','RH','4/4','crotchet','(MH) L (MH) L'],
+            ['rh-alternate','Alternating bass note','RH','4/4','crotchet','L (MH) L (MH)'],
+            ['rh-rise-roll','Ascending rolling arpeggio','RH','4/4','quaver','L M H L M H L M'],
+            ['rh-waltz','Waltz','RH','3/4','crotchet','L (MH) (MH)'],
+            ['rh-flow','Flowing arpeggio','RH','6/8','quaver','L M H M H M'],
+            ['lh-silence','No accompaniment','LH','','','.'],
+            ['lh-root','Sustained root','LH','4/4','crotchet','R – – –'],
+            ['lh-13','Root on beats 1 and 3','LH','4/4','crotchet','R – R –'],
+            ['lh-fifth','Root and fifth','LH','4/4','crotchet','R F R F'],
+            ['lh-octave','Sustained octave','LH','4/4','crotchet','(RO) – – –'],
+            ['lh-waltz','Waltz accompaniment','LH','3/4','crotchet','R F O']
+        ].map(([id,name,hand,metre,unit,notation]) => ({
+            id,name,hand,metre,unit,notation,bars:1,description:'',accents:[],sizes:hand === 'RH' ? [3] : [],archived:false
+        }));
+        const event = (chord,inversion=0,rh='',ticks=384,custom=null) => ({
+            chord:M.parseChord(chord),inversion,octave:4,ticks,custom,rh,lh:'',phase:'restart',carry:false,instructions:''
+        });
+        const part = (id,name,events) => ({id,name,events,rh:'',lh:'',instructions:''});
+        const variation = (id,name,sections) => ({id,name,sections,description:'',objective:'',considerations:'',
+            tempo:0,rhAllowed:[],lhAllowed:[]});
+        const common = {type:'structured',category:'Chord fluency',preamble:'Change voicings with a steady pulse.',
+            instructions:'Read the chord names and keep the notes close together.',considerations:'Relax between changes.',
+            success:'Keep the pulse steady through a complete cycle.',reference:'',key:'C',keys:['C','G','F'],
+            metre:'4/4',beatUnit:'crotchet',tempo:60,targetTempo:90,count:1,octave:4,bassOctave:3,
+            rh:'rh-block',lh:'lh-root',rhAllowed:['rh-block','rh-roll','rh-upper','rh-rise-roll'],
+            lhAllowed:['lh-root','lh-13','lh-silence'],minutes:5,archived:false};
+        const ballad = {...common,id:'lesson-ballad',name:'Classic Ballad Progression',variations:[
+            variation('smooth-a','Smooth transitions A',[part('verse-a','Progression',
+                [event('C'),event('Am',1),event('F',2),event('G',1)])]),
+            variation('smooth-b','Smooth transitions B',[part('verse-b','Progression',
+                [event('C',1),event('Am',2),event('F'),event('G',2)])])
+        ]};
+        const song = {...common,id:'song-changing-rhythms',name:'Ballad with a changing accompaniment',type:'song',
+            variations:[variation('arrangement','Authored arrangement',[
+                part('opening','Opening',[event('C',0,'rh-upper'),event('Am',1,'rh-upper'),
+                    event('F',2,'rh-upper'),event('G',1,'rh-upper')]),
+                part('ending','Arpeggio and resolution',[event('D',0,'rh-rise-roll',1536),
+                    event('D7',0,'rh-rise-roll',384,[4,7,10]),event('G',1,'rh-block')])
+            ])]};
+        const compound = {...common,id:'lesson-six-eight',name:'Flowing chords in 6/8',metre:'6/8',
+            beatUnit:'dotted crotchet',rh:'rh-flow',rhAllowed:['rh-flow'],lh:'lh-silence',lhAllowed:['lh-silence'],
+            variations:[variation('flowing','Flowing voicings',[part('flow','Progression',
+                [event('C',0,'',288),event('Am',1,'',288),event('F',2,'',288),event('G',1,'',288)])])]};
+        const legacy = data.library.map(exercise => ({
+            id:'legacy-' + exercise.id,name:exercise.title,type:'unstructured',category:'Existing exercises',
+            instructions:exercise.exercise,considerations:exercise.variations,minutes:exercise.duration,
+            reference:'',archived:false,variations:[]
+        })).filter(exercise => M.number(exercise.minutes,.1,120));
+        const lessons = [ballad,song,compound,...legacy];
+        for (const lesson of lessons) lesson.stages = [{...M.stageDefaults(lesson),id:uid()}];
+        ballad.stages.push({...ballad.stages[0],id:uid(),name:'Develop rhythmic fluency',rh:'rh-roll'});
+        return {version:M.version,rhythms,lessons,plans:[{
+            id:'plan-chord-fluency',name:'Chord fluency practice',description:'Develop even changes, then follow a changing accompaniment.',
+            instructions:'Take a moment to listen back and reflect after each stage.',week:'',target:15,activities:[
+                {id:'activity-ballad',name:ballad.name,lesson:ballad.id,stages:M.copy(ballad.stages)},
+                {id:'activity-song',name:song.name,lesson:song.id,stages:[{...song.stages[0],
+                    id:uid(),name:'Practise the resolution',section:'ending',reps:2}]}
+            ]
+        }],allowances:{...M.allowances}};
+    }
+
+    const bassRhythms = [{
+        id:'lh-bass-13', name:'Bass on beats 1 and 3', hand:'LH', metre:'4/4',
+        unit:'crotchet', notation:'B – B –', bars:1, description:'Play the prescribed bass on beats 1 and 3.',
+        accents:[], sizes:[], archived:false
+    }];
+
+    function upgradeMusic(state) {
+        if (state?.version !== 1 && state?.version !== M.version) return state;
+        if (!Array.isArray(state.rhythms)) return state;
+        const additions = bassRhythms.filter(rhythm => !state.rhythms.some(item => item?.id === rhythm.id));
+        if (state.version === M.version && !additions.length) return state;
+        return {...state, version:M.version, rhythms:[...state.rhythms,...M.copy(additions)]};
+    }
+
+    function load() {
+        const music = upgradeMusic(data.music === undefined ? seed() : data.music);
+        if (data.music !== music || data.schemaVersion !== 3) {
+            data = {...data,music,schemaVersion:3};
+            cache();
+        }
+    }
+
+    const current = () => data.music;
+    const rhythm = id => M.get(current().rhythms,id);
+    const lesson = id => M.get(current().lessons,id);
+    const nameList = (items, selected) => items.map(item =>
+        `<option value="${esc(item.id)}" ${item.id === selected ? 'selected' : ''}>${esc(item.name)}${item.archived ? ' (archived)' : ''}</option>`
+    ).join('');
+    const options = (pairs, selected) => pairs.map(([id,label]) =>
+        `<option value="${esc(id)}" ${String(id) === String(selected) ? 'selected' : ''}>${esc(label)}</option>`
+    ).join('');
+    const sel = (field, title, pairs, value, redraw = false) =>
+        `<label>${esc(title)}<select data-field="${field}" ${redraw ? 'data-redraw' : ''}>${options(pairs,value)}</select></label>`;
+    const input = (field, title, value='', type='text', extra='') =>
+        `<label>${esc(title)}<input type="${type}" data-field="${field}" value="${esc(value)}" ${extra}></label>`;
+    const area = (field,title,value='') =>
+        `<label>${esc(title)}<textarea data-field="${field}">${esc(value)}</textarea></label>`;
+    const check = (field,title,value) =>
+        `<label class="studio-check"><input type="checkbox" data-field="${field}" ${value ? 'checked' : ''}> ${esc(title)}</label>`;
+    const button = (name, action, alt=false) =>
+        `<button data-action="${esc(action)}" ${alt ? 'class="alt"' : ''}>${esc(name)}</button>`;
+    const unitPairs = Object.keys(M.units).map(unit => [unit,unit]);
+    const metrePairs = Object.keys(M.metres).map(metre => [metre,metre]);
+    const empty = (pairs, text='Use inherited setting') => [['',text],...pairs];
+    const pairs = items => items.map(item => [item.id,item.name + (item.archived ? ' (archived)' : '')]);
+    const beatText = beats => String(Math.round(beats * 100) / 100);
+    const timeText = seconds => {
+        const rounded = Math.round(seconds);
+        return Math.floor(rounded/60) + 'm ' + String(rounded%60).padStart(2,'0') + 's';
+    };
+    const notesText = (notes, rootPc, key) => notes.map(note => {
+        const name = M.pitchName(note,key) + (Math.floor(note/12)-1);
+        return note % 12 === rootPc ? `<strong>${name}</strong>` : name;
+    }).join(' ');
+    const durationText = (ticks, metre) => {
+        const bar = M.metres[metre].bar;
+        if (ticks % bar === 0) return ticks / bar + (ticks === bar ? ' bar' : ' bars');
+        return ticks + ' ticks';
+    };
+    const msg = error => { const target = $('studioMessage'); if (target) target.textContent = error?.message || error; };
+    const readInts = value => String(value).split(/[ ,]+/).filter(Boolean).map(Number);
+
+    function write(next) {
+        M.validateState(next);
+        const snapshot = {...data,music:next};
+        M.need(cache(snapshot), 'Device storage is full. Export a full backup before closing.');
+        data = snapshot;
+    }
+
+    function listView(kind) {
+        editor = undefined;
+        const titles = {lessons:'Lesson library',rhythms:'Rhythm library',plans:'Practice planner'};
+        const items = current()[kind].filter(item => kind !== 'rhythms' || item.id !== 'lh-silence');
+        const tool = kind === 'plans' ? 'plan' : kind === 'rhythms' ? 'rhythm' : 'lesson';
+        const legacy = kind === 'lessons' ? `<h3>Exercise library</h3><p>Your existing exercises and their original demos are available in the <button class="alt" onclick="go('Exercise library')">Exercise library</button>.</p>` :
+            kind === 'plans' ? `<p>Open <button class="alt" onclick="go('Weekly plans')">Weekly plans</button> for your original plans.</p>` : '';
+        $('view').innerHTML = `<section id="studioEditor"><h2>${titles[kind]}</h2>
+            ${button('New ' + tool,'new')}${kind === 'plans' ? ' ' + button('Learning allowances','allowances',true) : ''}
+            ${kind === 'lessons' ? input('filter','Filter by name, type or category','','search') : ''}
+            <p id="studioMessage" role="status"></p>
+            ${items.map((item,index) => `<article data-list-item="${index}" ${item.archived ? 'hidden' : ''}>
+                <h3>${esc(item.name)}${item.archived ? ' · archived' : ''}</h3>
+                <p>${esc(kind === 'lessons' ? [typeNames[item.type],item.category,item.preamble].filter(Boolean).join(' · ') :
+                    kind === 'rhythms' ? [item.hand,item.metre,item.notation].join(' · ') : item.description)}</p>
+                ${kind === 'plans' ? button('Start practice session','start:' + index) + ' ' : ''}
+                ${button('Edit','edit:' + index,true)} ${button('Duplicate','duplicate:' + index,true)}
+                ${kind !== 'plans' ? button(item.archived ? 'Restore' : 'Archive', 'archive:' + index,true) : ''}
+                ${button('Export JSON','export:' + index,true)}
+            </article>`).join('')}
+            ${kind !== 'plans' ? check('archived','Show archived',false) + ' ' + button('Export library','export-all',true) : ''}
+            ${legacy}</section>`;
+        const host = $('studioEditor');
+        host.oninput = () => {
+            const query = host.querySelector('[data-field="filter"]')?.value.toLowerCase() || '';
+            const archived = host.querySelector('[data-field="archived"]')?.checked;
+            items.forEach((item,i) => {
+                const text = [item.name,item.category,typeNames[item.type]].join(' ').toLowerCase();
+                host.querySelector('[data-list-item="' + i + '"]').hidden = (item.archived && !archived) || !text.includes(query);
+            });
+        };
+        host.onclick = event => {
+            const action = event.target.closest('button[data-action]')?.dataset.action;
+            if (!action) return;
+            try {
+                const [command,index] = action.split(':');
+                const item = items[Number(index)];
+                if (command === 'new') return openEditor(kind,newItem(kind));
+                if (command === 'edit') return openEditor(kind,M.copy(item));
+                if (command === 'duplicate') return openEditor(kind,{...M.copy(item),id:uid(),name:item.name + ' (copy)',archived:false});
+                if (command === 'start') return startPlan(item);
+                if (command === 'export') return exportContent(kind,[item]);
+                if (command === 'export-all') return exportContent(kind,items);
+                if (command === 'allowances') return openEditor('allowances',M.copy(current().allowances));
+                if (command === 'archive') {
+                    const next = M.copy(current());
+                    M.get(next[kind],item.id).archived = !item.archived;
+                    write(next);
+                    listView(kind);
+                }
+            } catch (error) { msg(error); }
+        };
+    }
+
+    function newItem(kind) {
+        if (kind === 'rhythms') return {id:uid(),name:'',description:'',hand:'RH',metre:'4/4',unit:'crotchet',
+            notation:'(LMH) – – –',bars:1,accents:[],sizes:[3],archived:false};
+        if (kind === 'plans') return {id:uid(),name:'',description:'',instructions:'',week:'',target:20,activities:[]};
+        const item = {id:uid(),name:'',type:'structured',category:'',preamble:'',instructions:'',considerations:'',
+            success:'',reference:'',key:'C',keys:['C'],metre:'4/4',beatUnit:'crotchet',tempo:60,targetTempo:0,
+            count:1,octave:4,bassOctave:3,rh:'',lh:'',rhAllowed:[],lhAllowed:[],minutes:5,archived:false,variations:[]};
+        item.variations = [newVariation(item)];
+        item.stages = [{...M.stageDefaults(item),id:uid(),name:'Practise'}];
+        return item;
+    }
+
+    function newEvent(item) {
+        return {chord:M.parseChord(item.key),inversion:0,custom:null,octave:item.octave,ticks:M.metres[item.metre].bar,
+            rh:'',lh:'',phase:'restart',carry:false,instructions:''};
+    }
+
+    const newPart = item => ({id:uid(),name:'Section',rh:'',lh:'',instructions:'',events:[newEvent(item)]});
+    const newVariation = item => ({id:uid(),name:'Voicing variation',description:'',objective:'',considerations:'',
+        tempo:0,rhAllowed:[],lhAllowed:[],sections:[newPart(item)]});
+
+    function editRhythms(item) {
+        return `<div class="studio-grid">${input('name','Name',item.name)}
+            ${sel('hand','Hand',[['RH','Right hand'],['LH','Left hand']],item.hand,true)}
+            ${sel('metre','Metre',metrePairs,item.metre)}
+            ${sel('unit','Subdivision',unitPairs,item.unit)}
+            ${input('bars','Pattern length (bars)',item.bars,'number','min="1" max="32"')}
+            ${input('accents','Accented events (numbers, optional)',item.accents.join(' '))}
+            ${item.hand === 'RH' ? input('sizes','Compatible voicing sizes (blank for any)',item.sizes.join(' ')) : ''}
+            </div>${area('description','Playing instructions',item.description)}
+            ${area('notation','Pattern',item.notation)}
+            <p class="muted">One event per space. ${item.hand === 'RH' ? 'Use L, M and H for a triad, (MH) for simultaneous notes, or numbered positions such as (1+4).' :
+            'Use B for the prescribed bass, R for the harmonic root, F for its fifth, and O for the octave above the bass. (BO) plays together.'} Use – to sustain and . to rest.</p>
+            ${input('previewChord','Preview chord','C')}
+            ${button('Preview rhythm','preview',true)} <div id="studioPreview"></div>`;
+    }
+
+    function fieldReader(host, key, fallback='') {
+        const field = host.querySelector(':scope > [data-field="' + key + '"], :scope > label > [data-field="' + key + '"], :scope > .studio-grid > label > [data-field="' + key + '"]');
+        if (!field) return fallback;
+        if (field.type === 'checkbox') return field.checked;
+        if (field.multiple) return [...field.selectedOptions].map(option => option.value);
+        if (field.type === 'number') return field.value === '' ? 0 : Number(field.value);
+        return field.value;
+    }
+
+    function take(host, item, fields) {
+        for (const field of fields) item[field] = fieldReader(host,field,item[field]);
+    }
+
+    function multi(field, title, items, selected) {
+        return `<label>${esc(title)}<select data-field="${field}" data-redraw multiple size="${Math.min(5,Math.max(2,items.length))}">
+            ${items.map(item => `<option value="${esc(item.id)}" ${selected.includes(item.id) ? 'selected' : ''}>${esc(item.name)}${item.archived ? ' (archived)' : ''}</option>`).join('')}
+            </select></label>`;
+    }
+
+    function optionsFor(item, hand, ids) {
+        return current().rhythms.filter(r => r.hand === hand.toUpperCase() && (r.metre === item.metre || r.id === 'lh-silence') &&
+            (!ids || ids.includes(r.id)) && (!r.archived || (ids || item[hand + 'Allowed']).includes(r.id)));
+    }
+
+    const timingFields = ['key','metre','beatUnit','tempo','targetTempo','count','octave','bassOctave'];
+
+    function lessonForm(item) {
+        const variation = item.variations[editor.variation];
+        const part = variation?.sections[editor.part];
+        const estimate = estimated(() => {
+            const lesson = cleanLesson(item);
+            return M.estimate(lesson.stages.map(stage => ({stage,lesson,rhythms:current().rhythms})),current().allowances);
+        });
+        return `<div class="studio-grid">${input('name','Lesson name',item.name)}
+            ${sel('type','Lesson type',Object.entries(typeNames),item.type,true)}</div>
+            ${descriptionFields.map(([key,title]) => ['category','reference'].includes(key) ? input(key,title,item[key]) : area(key,title,item[key])).join('')}
+            ${item.type === 'unstructured' ? input('minutes','Default time (minutes)',item.minutes,'number','min=".1" max="120" step=".1"') :
+            `<h3>Musical settings</h3><div class="studio-grid">
+            ${input('key','Default key',item.key)}${input('keys','Permitted keys (e.g. C G Bb)',item.keys.join(' '))}
+            ${sel('metre','Metre',metrePairs,item.metre,true)}${sel('beatUnit','Tempo beat unit',unitPairs,item.beatUnit,true)}
+            ${input('tempo','Default tempo (BPM)',item.tempo,'number','min="30" max="240"')}
+            ${input('targetTempo','Target tempo (optional)',item.targetTempo || '','number','min="30" max="240"')}
+            ${sel('count','Count-in bars',[[0,0],[1,1],[2,2]],item.count)}
+            ${input('octave','Default right-hand octave',item.octave,'number','min="0" max="8"')}
+            ${input('bassOctave','Left-hand root octave',item.bassOctave,'number','min="0" max="6"')}
+            ${hands.map(hand => multi(hand + 'Allowed','Permitted ' + hand.toUpperCase() + ' rhythms',optionsFor(item,hand),item[hand + 'Allowed']) +
+                sel(hand,'Default ' + hand.toUpperCase(),empty(pairs(optionsFor(item,hand,item[hand + 'Allowed'])),'Built-in ' + (hand === 'rh' ? 'block chord' : 'root')),item[hand])).join('')}
+            </div>
+            <h3>Voicing variations</h3>
+            <div class="row">${item.variations.map((choice,i) => button(choice.name,'variation:' + i,i !== editor.variation)).join('')}
+            ${button('Add variation','add-variation',true)}
+            ${variation ? button('Duplicate variation','copy-variation',true) : ''}</div>
+            ${variation ? variationForm(item,variation,part) : ''}`}
+            <h3>Default practice stages</h3><p id="studioEstimate">${esc(estimate)}</p>
+            ${stageList(item,item.stages)}
+            ${button('Add practice stage','add-stage')}
+            <div id="studioPreview"></div>`;
+    }
+
+    function variationForm(item, variation, part) {
+        return `<article id="variationForm">
+            ${input('name','Variation name',variation.name)}
+            ${area('description','Description',variation.description)}
+            ${area('objective','Learning objective',variation.objective)}
+            ${area('considerations','Technical considerations',variation.considerations)}
+            ${input('tempo','Recommended BPM (optional)',variation.tempo || '','number','min="30" max="240"')}
+            <div class="studio-grid">${hands.map(hand => multi(hand + 'Allowed','Restrict ' + hand.toUpperCase() + ' rhythms (optional)',
+                optionsFor(item,hand,item[hand + 'Allowed']),variation[hand + 'Allowed'])).join('')}</div>
+            <h4>Sections</h4>
+            <div class="row">${variation.sections.map((choice,i) => button(choice.name,'part:' + i,i !== editor.part)).join('')}
+            ${button('Add section','add-part',true)} ${button('Remove variation','remove-variation',true)}</div>
+            ${part ? partForm(item,variation,part) : ''}
+            </article>`;
+    }
+
+    function partForm(item, variation, part) {
+        const allowed = hand => variation[hand + 'Allowed'].length ? variation[hand + 'Allowed'] : item[hand + 'Allowed'];
+        const rhythmFields = (target, title) => hands.map(hand =>
+            sel(hand,title + ' ' + hand.toUpperCase(),empty(pairs(optionsFor(item,hand,allowed(hand)))),target[hand])).join('');
+        const durations = [['bars','Bars'],['beats','Tempo beats (' + item.beatUnit + ')'],...unitPairs,['ticks','Ticks']];
+        return `<div id="partForm">
+            ${input('name','Section name',part.name)}${area('instructions','Section instructions',part.instructions)}
+            <p id="chordDurationSummary" class="muted"></p>
+            <div class="studio-grid">${rhythmFields(part,'Section')}</div>
+            ${part.events.map((event,i) => {
+                const bar = M.metres[item.metre].bar;
+                const unit = event.durationUnit || (event.ticks % bar === 0 ? 'bars' : 'beats');
+                const amount = event.durationAmount ?? event.ticks / (unit === 'bars' ? bar : unit === 'beats' ? M.units[item.beatUnit] : M.units[unit] || 1);
+                const base = (event.octave+1)*12 + M.parseNote(event.chord.root).chromatic;
+                const pitches = event.custom?.map(distance => M.pitchName(base+distance,item.key) + (Math.floor((base+distance)/12)-1)).join(' ');
+                return `<fieldset data-event="${i}"><legend>Chord ${i+1}</legend><div class="studio-grid">
+                    ${input('chord','Chord symbol (e.g. G or G/B)',event.rawChord ?? (event.chord.root + event.chord.quality))}
+                    ${input('bass','Bass note (blank uses chord root)',event.bass)}
+                    ${sel('inversion','Right-hand voicing',[[0,'Root position'],[1,'First inversion'],[2,'Second inversion'],[3,'Third inversion'],['custom','Custom notes']],event.rawInversion ?? (event.custom ? 'custom' : event.inversion))}
+                    ${input('pitches','Custom notes (e.g. F#4 A4 C5)',event.rawPitches ?? pitches)}
+                    ${input('octave','Chord-root octave',event.octave,'number','min="0" max="8"')}
+                    ${input('amount','Duration',amount,'number','min=".001" step="any"')}
+                    ${sel('unit','Duration unit',durations,unit)}
+                    ${rhythmFields(event,'Chord override')}
+                    ${sel('phase','Rhythm phase',[['restart','Restart at chord change'],['continue','Continue active pattern']],event.phase)}
+                    </div><p data-chord-preview class="muted"></p>${check('carry','Let a sustained note cross into the next chord',event.carry)}
+                    ${area('instructions','Chord instructions',event.instructions)}
+                    ${button('Move up','event-up:' + i,true)} ${button('Move down','event-down:' + i,true)}
+                    ${button('Duplicate chord','event-copy:' + i,true)} ${button('Remove chord','event-remove:' + i,true)}
+                    </fieldset>`;
+            }).join('')}
+            ${button('Add chord','add-event')}
+            ${editor.part > 0 ? button('Move section up','part-up',true) : ''}
+            ${editor.part + 1 < variation.sections.length ? button('Move section down','part-down',true) : ''}
+            ${variation.sections.length > 1 ? button('Remove section','remove-part',true) : ''}
+            </div>`;
+    }
+
+    function stageList(item, stages, activityIndex) {
+        return stages.map((stage,i) => {
+            const suffix = activityIndex === undefined ? String(i) : activityIndex + ':' + i;
+            const variation = M.get(item.variations || [],stage.variation);
+            const rhythmChoices = hand => variation?.[hand + 'Allowed']?.length ? variation[hand + 'Allowed'] : item[hand + 'Allowed'];
+            return `<fieldset data-stage="${i}"><legend>Stage ${i+1}</legend><div class="studio-grid">
+                ${input('name','Stage name',stage.name)}
+                ${item.type === 'unstructured' ? '' : `
+                ${sel('variation','Voicing variation',pairs(item.variations),stage.variation,true)}
+                ${sel('section','Song section or progression',empty(pairs(variation?.sections || []),'Entire progression'),stage.section,true)}
+                ${input('firstChord','First chord (optional)',stage.firstChord || '','number','min="1" step="1"')}
+                ${input('lastChord','Last chord (optional)',stage.lastChord || '','number','min="1" step="1"')}
+                ${sel('key','Practice key',item.keys.map(key => [key,key]),stage.key)}
+                ${sel('rh','Right-hand rhythm',empty(pairs(optionsFor(item,'rh',rhythmChoices('rh'))),'Lesson default'),stage.rh)}
+                ${sel('lh','Left-hand rhythm',empty(pairs(optionsFor(item,'lh',rhythmChoices('lh'))),'Lesson default'),stage.lh)}
+                ${sel('mode','Rhythm mode',[['authored','Authored arrangement'],['block','Simplified block chords']],stage.mode)}
+                ${input('tempo','Tempo (BPM)',stage.tempo,'number','min="30" max="240"')}
+                ${sel('count','Count-in bars',[[0,0],[1,1],[2,2]],stage.count)}
+                ${sel('completion','Target',[['reps','Repetitions'],['time','Time']],stage.completion,true)}`}
+                ${stage.completion === 'time' ? input('minutes','Practice time (minutes)',stage.minutes,'number','min=".1" max="120" step=".1"') :
+                    input('reps','Cycles per attempt',stage.reps,'number','min="1" max="100"')}
+                ${input('retries','Additional attempts',stage.retries,'number','min="0" max="10"')}
+                ${input('partial','Partial retry (0 to 1)',stage.partial || 0,'number','min="0" max="1" step=".1"')}
+                </div>${area('instructions','Stage instructions',stage.instructions)}
+                ${area('success','Success criteria',stage.success)}
+                ${item.type === 'unstructured' ? '' : button('Preview stage','stage-preview:' + suffix,true)}
+                ${button('Move up','stage-up:' + suffix,true)} ${button('Move down','stage-down:' + suffix,true)}
+                ${button('Duplicate stage','stage-copy:' + suffix,true)} ${button('Remove stage','stage-remove:' + suffix,true)}
+                </fieldset>`;
+        }).join('');
+    }
+
+    function planForm(plan) {
+        const choices = current().lessons.filter(item => !item.archived);
+        const estimate = estimated(() => M.estimate(M.planStages(plan,current()),current().allowances),plan.target);
+        return `<div class="studio-grid">${input('name','Plan name',plan.name)}
+            ${input('week','Week or date (optional)',plan.week,'date')}
+            ${input('target','Target session time (minutes)',plan.target,'number','min="0" max="720"')}</div>
+            ${area('description','Overall objectives',plan.description)}
+            ${area('instructions','General instructions',plan.instructions)}
+            <p id="studioEstimate">${esc(estimate)}</p>
+            <label>Lesson to add<select data-field="addLesson">${nameList(choices)}</select></label>
+            ${button('Add lesson with default stages','add-lesson')}
+            ${plan.activities.map((item,i) => `<article data-activity="${i}">
+                <h3>${esc(item.name)}</h3>
+                ${item.stages.length ? stageList(lesson(item.lesson),item.stages,i) : ''}
+                ${button('Add stage','add-stage:' + i)} ${button('Move activity up','activity-up:' + i,true)}
+                ${button('Move activity down','activity-down:' + i,true)}
+                ${button('Duplicate activity','activity-copy:' + i,true)} ${button('Remove activity','activity-remove:' + i,true)}
+                </article>`).join('')}
+            <div id="studioPreview"></div>`;
+    }
+
+    function estimated(calculation, target) {
+        try {
+            const {playing,counting,overhead,total} = calculation();
+            const allocated = Math.ceil(total/60);
+            const warning = target > 0 && total > target * 60 ? ' Over target by ' + timeText(total - target*60) + '. Reduce stages, repetitions or retries.' : '';
+            return 'Estimate ' + timeText(total) + ' · Allocate ' + allocated + ' min · Playing ' + timeText(playing) +
+                ' · Count-ins ' + timeText(counting) + ' · Learning time ' + timeText(overhead) + '.' + warning;
+        } catch (error) {
+            return 'Estimate unavailable. ' + error.message;
+        }
+    }
+
+    function openEditor(kind,item) {
+        if (kind === 'lessons' && item.key === undefined) {
+            const defaults = newItem('lessons');
+            item = {...defaults,...item,variations:item.variations.length ? item.variations : defaults.variations};
+        }
+        editor = {kind,item,variation:0,part:0};
+        draw();
+    }
+
+    function draw() {
+        stopTransport();
+        const {kind,item} = editor;
+        const body = kind === 'rhythms' ? editRhythms(item) : kind === 'lessons' ? lessonForm(item) :
+            kind === 'plans' ? planForm(item) : `<div class="studio-grid">
+                ${[['prepare','Initial preparation'],['transition','Between stages'],['reset','Before retry'],['reflect','Reflection']]
+                    .map(([key,title]) => input(key,title + ' (seconds)',item[key],'number','min="0" max="600"')).join('')}</div>`;
+        const title = {rhythms:'Rhythm editor',lessons:'Lesson builder',plans:'Practice plan',allowances:'Learning allowances'}[kind];
+        $('view').innerHTML = `<section id="studioEditor"><h2>${title}</h2><div id="studioFields">${body}</div>
+            <p id="studioMessage" role="status"></p>
+            <div class="row">${button('Save','save')}${button('Cancel','cancel',true)}</div></section>`;
+        const host = $('studioEditor');
+        updateChordPreviews();
+        host.onchange = event => {
+            if (!event.target.dataset.field) return;
+            const previousMetre = item.metre;
+            const previousType = item.type;
+            if (event.target.dataset.field === 'chord' && event.target.value.includes('/')) {
+                try {
+                    const parsed = M.parseChordSymbol(event.target.value);
+                    event.target.closest('[data-event]').querySelector('[data-field="bass"]').value = parsed.bass;
+                    event.target.value = parsed.chord.root + parsed.chord.quality;
+                } catch { /* The row preview reports invalid shorthand. */ }
+            }
+            readEditor();
+            if (kind === 'lessons' && item.metre !== previousMetre) {
+                item.beatUnit = item.metre === '6/8' ? 'dotted crotchet' : 'crotchet';
+                item.count = M.metres[item.metre].count;
+                for (const stage of item.stages) stage.count = item.count;
+            }
+            if (kind === 'lessons' && previousType !== item.type) {
+                for (const stage of item.stages) stage.completion = item.type === 'unstructured' ? 'time' : 'reps';
+            }
+            if (event.target.hasAttribute('data-redraw') ||
+                (kind === 'lessons' && ['key','keys'].includes(event.target.dataset.field))) draw();
+            else updateEstimate();
+        };
+        host.oninput = event => {
+            if (!event.target.matches('input:not([type=checkbox])')) return;
+            readEditor();
+            updateEstimate();
+        };
+        host.onclick = event => {
+            const action = event.target.closest('button[data-action]')?.dataset.action;
+            if (!action) return;
+            try { editAction(action); } catch (error) { msg(error); }
+        };
+    }
+
+    function updateEstimate() {
+        updateChordPreviews();
+        const display = $('studioEstimate');
+        if (!display) return;
+        const {kind,item} = editor;
+        display.textContent = kind === 'plans'
+            ? estimated(() => M.estimate(M.planStages(item,current()),current().allowances),item.target)
+            : estimated(() => {
+                const valid = cleanLesson(item);
+                return M.estimate(valid.stages.map(stage => ({stage,lesson:valid,rhythms:current().rhythms})),current().allowances);
+            });
+    }
+
+    function readStages(host, stages, item, editingDefault) {
+        for (const node of host.querySelectorAll(':scope > [data-stage]')) {
+            const stage = stages[Number(node.dataset.stage)];
+            const oldVariation = stage.variation;
+            const oldSection = stage.section;
+            take(node,stage,['name','section','firstChord','lastChord','key','variation','rh','lh','mode','tempo','completion','reps','retries',
+                'minutes','partial','instructions','success']);
+            stage.count = Number(fieldReader(node,'count',stage.count));
+            if (stage.variation !== oldVariation) {
+                const selected = M.get(item.variations,stage.variation);
+                stage.section = '';
+                stage.tempo = selected?.tempo || item.tempo;
+                for (const hand of hands) stage[hand] = selected?.[hand + 'Allowed'].includes(item[hand]) ||
+                    !selected?.[hand + 'Allowed'].length ? item[hand] : '';
+            }
+            if (oldSection !== stage.section || oldVariation !== stage.variation) {
+                stage.firstChord = 0;
+                stage.lastChord = 0;
+            }
+            if (editingDefault && item.type === 'unstructured') stage.completion = 'time';
+        }
+    }
+
+    function readEditor() {
+        const {kind,item} = editor;
+        const host = $('studioFields');
+        if (kind === 'allowances') return take(host,item,Object.keys(M.allowances));
+        if (kind === 'rhythms') {
+            take(host,item,['name','description','hand','metre','unit','bars','notation']);
+            item.accents = readInts(fieldReader(host,'accents'));
+            item.sizes = item.hand === 'RH' ? readInts(fieldReader(host,'sizes')) : [];
+            return;
+        }
+        if (kind === 'plans') {
+            take(host,item,['name','description','instructions','week','target']);
+            for (const node of host.querySelectorAll(':scope > [data-activity]')) {
+                const activity = item.activities[Number(node.dataset.activity)];
+                readStages(node,activity.stages,lesson(activity.lesson),false);
+            }
+            return;
+        }
+        take(host,item,['name','type','minutes',...descriptionFields.map(([field]) => field)]);
+        if (item.type !== 'unstructured') {
+            take(host,item,[...timingFields,'rhAllowed','lhAllowed','rh','lh']);
+            item.count = Number(item.count);
+            item.keys = String(fieldReader(host,'keys',item.keys.join(' '))).split(/[ ,]+/).filter(Boolean);
+        }
+        const variation = item.variations[editor.variation];
+        const form = $('variationForm');
+        if (form) {
+            take(form,variation,['name','description','objective','considerations','tempo','rhAllowed','lhAllowed']);
+            const partNode = $('partForm');
+            const part = variation.sections[editor.part];
+            if (partNode) {
+                take(partNode,part,['name','instructions','rh','lh']);
+                for (const node of partNode.querySelectorAll(':scope > [data-event]')) {
+                    const event = part.events[Number(node.dataset.event)];
+                    take(node,event,['bass','octave','rh','lh','phase','carry','instructions']);
+                    event.rawChord = fieldReader(node,'chord');
+                    event.rawInversion = fieldReader(node,'inversion');
+                    event.rawPitches = fieldReader(node,'pitches');
+                    event.durationUnit = fieldReader(node,'unit');
+                    event.durationAmount = fieldReader(node,'amount');
+                }
+            }
+        }
+        readStages(host,item.stages,item,true);
+    }
+
+    function cleanEvent(event,item) {
+        if (event.rawChord !== undefined) {
+            Object.assign(event,M.parseChordSymbol(event.rawChord,event.bass));
+            event.inversion = event.rawInversion === 'custom' ? 0 : Number(event.rawInversion);
+            const base = (event.octave+1)*12 + M.parseNote(event.chord.root).chromatic;
+            event.custom = event.rawInversion === 'custom'
+                ? event.rawPitches.trim().split(/\s+/).filter(Boolean).map(note => M.parseNote(note,true) - base)
+                : null;
+            M.need(event.custom?.length || (!event.custom && event.inversion < M.qualities[event.chord.quality].length),
+                'Choose an available inversion or enter custom pitches.');
+            event.ticks = M.durationTicks(event.durationAmount,event.durationUnit,item);
+            delete event.rawChord;
+            delete event.rawInversion;
+            delete event.rawPitches;
+        }
+        return event;
+    }
+
+    function cleanLesson(draft) {
+        const item = M.copy(draft);
+        if (item.type === 'unstructured') return item;
+        item.key = M.parseNote(item.key).name;
+        item.keys = [...new Set(item.keys.map(key => M.parseNote(key).name))];
+        for (const variation of item.variations) {
+            for (const part of variation.sections) for (const event of part.events) cleanEvent(event,item);
+        }
+        return item;
+    }
+
+    function updateChordPreviews() {
+        const host = $('partForm');
+        if (!host) return;
+        const item = editor.item;
+        const events = item.variations[editor.variation].sections[editor.part].events;
+        const metre = M.metres[item.metre];
+        let start = 0;
+        for (const row of host.querySelectorAll('[data-event]')) {
+            const preview = row.querySelector('[data-chord-preview]');
+            try {
+                const event = cleanEvent(M.copy(events[Number(row.dataset.event)]),item);
+                const notes = M.eventNotes(event,item,M.parseNote(item.key).name);
+                const where = start === null ? '' : ' · Bar ' + (Math.floor(start / metre.bar)+1) +
+                    ', beat ' + beatText(1 + (start % metre.bar)/metre.beat);
+                preview.innerHTML = `<b>${esc(notes.name)}</b> · Bass ${esc(notes.bassName)} ·
+                    RH ${notesText(notes.rh,notes.rootPc,item.key)} ·
+                    ${esc(beatText(event.ticks/M.units[item.beatUnit]))} tempo beats${where}`;
+                if (start !== null) start += event.ticks;
+            } catch (error) {
+                preview.textContent = error.message;
+                start = null;
+            }
+        }
+        const summary = $('chordDurationSummary');
+        if (start === null) {
+            summary.textContent = 'Complete the chord rows to see the section duration.';
+            return;
+        }
+        const describe = ticks => beatText(ticks/metre.bar) + ' bars · ' +
+            beatText(ticks/M.units[item.beatUnit]) + ' tempo beats';
+        const sections = item.variations[editor.variation].sections;
+        summary.textContent = 'Section length: ' + describe(start);
+        if (sections.length > 1) {
+            try {
+                const total = sections.flatMap(part => part.events).reduce((sum,event) =>
+                    sum + cleanEvent(M.copy(event),item).ticks,0);
+                summary.textContent += ' · Full variation: ' + describe(total);
+            } catch { /* Another section has unfinished chord rows. */ }
+        }
+    }
+
+    function shift(items,index,offset) {
+        const next = index + offset;
+        if (next >= 0 && next < items.length) [items[index],items[next]] = [items[next],items[index]];
+    }
+
+    function editAction(action) {
+        const [command,first,second] = action.split(':');
+        const {kind,item} = editor;
+        const i = Number(first);
+        const returnView = kind === 'allowances' ? 'plans' : kind;
+        if (command === 'cancel') return show(returnView);
+        readEditor();
+        if (command === 'save') {
+            const next = M.copy(current());
+            if (kind === 'allowances') next.allowances = M.copy(item);
+            else {
+                const saved = kind === 'lessons' ? cleanLesson(item) : M.copy(item);
+                const index = next[kind].findIndex(existing => existing.id === item.id);
+                if (index < 0) next[kind].push(saved);
+                else next[kind][index] = saved;
+            }
+            write(next);
+            return show(returnView);
+        }
+        if (command === 'preview') return previewRhythm(item,fieldReader($('studioFields'),'previewChord'));
+        if (command === 'add-lesson') {
+            const selected = lesson(fieldReader($('studioFields'),'addLesson'));
+            M.need(selected,'Select a lesson first.');
+            item.activities.push({id:uid(),name:selected.name,lesson:selected.id,
+                stages:selected.stages.map(stage => ({...M.copy(stage),id:uid()}))});
+        }
+        if (command.startsWith('activity-')) {
+            const operation = command.slice(9);
+            if (operation === 'up' || operation === 'down') shift(item.activities,i,operation === 'up' ? -1 : 1);
+            if (operation === 'copy') item.activities.splice(i+1,0,{...M.copy(item.activities[i]),id:uid()});
+            if (operation === 'remove') item.activities.splice(i,1);
+        }
+        if (command === 'add-stage' || command.startsWith('stage-')) {
+            const owner = kind === 'plans' ? item.activities[i] : item;
+            const target = kind === 'plans' ? lesson(owner.lesson) : item;
+            const j = kind === 'plans' ? Number(second) : i;
+            if (command === 'add-stage') owner.stages.push({...M.stageDefaults(target),id:uid(),name:target.name || 'Practise'});
+            if (command === 'stage-up' || command === 'stage-down') shift(owner.stages,j,command === 'stage-up' ? -1 : 1);
+            if (command === 'stage-copy') owner.stages.splice(j+1,0,{...M.copy(owner.stages[j]),id:uid()});
+            if (command === 'stage-remove') owner.stages.splice(j,1);
+            if (command === 'stage-preview') return previewStage(kind === 'plans' ? target : cleanLesson(target),owner.stages[j]);
+        }
+        if (kind === 'lessons') {
+            const variation = item.variations[editor.variation];
+            const part = variation?.sections[editor.part];
+            if (command === 'variation') { editor.variation = i; editor.part = 0; }
+            if (command === 'part') editor.part = i;
+            if (command === 'add-variation' || command === 'copy-variation') {
+                const addition = command === 'add-variation' ? newVariation(item) :
+                    {...M.copy(variation),id:uid(),name:variation.name + ' (copy)'};
+                item.variations.push(addition);
+                editor.variation = item.variations.length - 1;
+                editor.part = 0;
+            }
+            if (command === 'remove-variation') {
+                M.need(item.variations.length > 1,'Keep at least one variation.');
+                item.variations.splice(editor.variation,1);
+                editor.variation = 0;
+                editor.part = 0;
+                for (const stage of item.stages) if (stage.variation === variation.id) {
+                    stage.variation = item.variations[0].id;
+                    stage.section = '';
+                }
+            }
+            if (command === 'add-part') {
+                variation.sections.push(newPart(item));
+                editor.part = variation.sections.length - 1;
+            }
+            if (command === 'part-up' || command === 'part-down') {
+                const offset = command === 'part-up' ? -1 : 1;
+                shift(variation.sections,editor.part,offset);
+                editor.part += offset;
+            }
+            if (command === 'remove-part') {
+                variation.sections.splice(editor.part,1);
+                editor.part = 0;
+                for (const stage of item.stages) if (stage.variation === variation.id && stage.section === part.id) stage.section = '';
+            }
+            if (command === 'add-event') part.events.push(newEvent(item));
+            if (command === 'event-up' || command === 'event-down') shift(part.events,i,command === 'event-up' ? -1 : 1);
+            if (command === 'event-copy') part.events.splice(i+1,0,M.copy(part.events[i]));
+            if (command === 'event-remove') part.events.splice(i,1);
+        }
+        draw();
+    }
+
+    let transport;
+
+    function stopTransport() {
+        if (!transport) return;
+        transport.pause();
+        transport = undefined;
+    }
+
+    function editing() { return Boolean(editor && $('studioFields')); }
+
+    function show(kind) {
+        stopTransport();
+        listView(kind);
+    }
+
+    function scoreTable(score,stage) {
+        return `<ol>${score.events.map(event => `<li>${esc(event.name)} ·
+            RH ${notesText(event.rh,event.rootPc,stage.key)} · LH ${bassText(event)} ·
+            ${esc(durationText(event.ticks,score.metreName))} ·
+            ${esc(event.patterns.rh?.name || 'Block chord')} / ${esc(event.patterns.lh?.name || 'Root')}
+            </li>`).join('')}</ol>`;
+    }
+
+    function previewStage(item,stage,rhythms = current().rhythms) {
+        stopTransport();
+        const score = M.resolve(stage,item,rhythms);
+        const host = $('studioPreview');
+        host.innerHTML = `<h3>Preview · ${esc(stage.name)}</h3>${scoreTable(score,stage)}
+            <button id="playPreview">Play demo</button> <button class="alt" id="stopPreview">Stop demo</button>
+            <p role="status" id="previewStatus"></p>`;
+        $('playPreview').onclick = async () => {
+            stopTransport();
+            transport = createTransport({
+                score,stage:{...stage,reps:1,completion:'reps'},sound:'both',volume:.65,click:true,subdivide:false,loop:false,
+                update(position,done) {
+                    const status = $('previewStatus');
+                    if (status) status.textContent = done ? 'Demo complete.' : position < 0 ? 'Count-in…' :
+                        score.events.find(event => position >= event.start && position < event.end)?.name || '';
+                }
+            });
+            try { await transport.start(); } catch (error) { msg(error); }
+        };
+        $('stopPreview').onclick = stopTransport;
+    }
+
+    function previewRhythm(item,symbol) {
+        M.rhythmEvents(item);
+        const chord = M.parseChord(symbol);
+        const intervals = M.qualities[chord.quality];
+        const sampleSize = item.hand === 'RH' ? item.sizes[0] || intervals.length : intervals.length;
+        const length = M.metres[item.metre].bar * item.bars;
+        const lesson = {type:'structured',key:'C',keys:['C'],metre:item.metre,beatUnit:item.metre === '6/8' ? 'dotted crotchet' : 'crotchet',
+            bassOctave:3,rh:'',lh:'',rhAllowed:[],lhAllowed:[],variations:[{id:'sample',rhAllowed:[],lhAllowed:[],
+                sections:[{name:'Example chord',events:[{chord,octave:4,inversion:0,ticks:length,phase:'restart',
+                    custom:Array.from({length:sampleSize},(_,i) => intervals[i%intervals.length] + 12*Math.floor(i/intervals.length)),
+                    [item.hand.toLowerCase()]:item.id}]}]}]};
+        const stage = {id:'sample',name:item.name,variation:'sample',key:'C',mode:'authored',tempo:60,count:0,
+            completion:'reps',reps:1,retries:0};
+        previewStage(lesson,stage,[item]);
+    }
+
+    function createTransport({score,stage,sound,volume,click,subdivide,loop,initial,update,played}) {
+        const music = score.ticks ? M.hits(score) : [];
+        const tickSeconds = score.secondsPerTick || 1;
+        const count = score.countTicks;
+        const cycle = score.ticks;
+        const target = !cycle ? stage.minutes * 60 : stage.completion === 'reps' ? stage.reps * cycle :
+            Math.ceil(stage.minutes * 60 / (cycle * tickSeconds)) * cycle;
+        const finish = loop && cycle ? Infinity : target;
+        const clickUnit = score.metre ? score.metre.beat / (subdivide ? score.metre.subdivision : 1) : 1;
+        let position = initial ?? -count;
+        let origin = 0;
+        let timer;
+        let frame;
+        let generation = 0;
+        let started = false;
+        let noteIndex = 0;
+        let playCycle = 0;
+        let nextClick = 0;
+
+        function lengthAt(time) {
+            return Math.min(finish,Math.max(-count,(time-origin)/tickSeconds));
+        }
+
+        function schedule() {
+            const until = lengthAt(ac.currentTime + .12);
+            if (score.metre) {
+                while (nextClick < until && nextClick < finish) {
+                    const accent = nextClick % score.metre.bar === 0;
+                    const main = nextClick % score.metre.beat === 0;
+                    if (volume && (nextClick < 0 || click)) {
+                        const at = origin + nextClick * tickSeconds;
+                        if (at >= ac.currentTime - .01) strike(accent ? 1550 : main ? 1000 : 650,at,at+.045,
+                            volume * (main ? .14 : .054),.009);
+                    }
+                    nextClick += clickUnit;
+                }
+            }
+            while (music.length && sound !== 'metronome') {
+                const note = music[noteIndex];
+                const tick = playCycle * cycle + note.tick;
+                if (tick >= until || tick >= finish) break;
+                if (tick >= position && (sound === 'both' || sound === note.hand)) {
+                    const at = origin + tick * tickSeconds;
+                    const end = origin + (playCycle * cycle + note.end) * tickSeconds;
+                    if (at >= ac.currentTime - .01 && end > at) {
+                        for (const pitch of note.notes) pianoNote(pitch,at,end,
+                            (note.hand === 'lh' ? .08 : .062) * (note.accent ? 1.25 : 1));
+                    }
+                }
+                noteIndex++;
+                if (noteIndex === music.length) { noteIndex = 0; playCycle++; }
+            }
+        }
+
+        function paint() {
+            const here = lengthAt(ac.currentTime);
+            if (here >= finish) {
+                pause();
+                update(finish,true);
+            } else {
+                update(here,false);
+                frame = requestAnimationFrame(paint);
+            }
+        }
+
+        async function start() {
+            if (started || position >= finish) return;
+            const attempt = ++generation;
+            ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+            await ac.resume();
+            if (attempt !== generation) return;
+            origin = ac.currentTime + .08 - position * tickSeconds;
+            playCycle = cycle ? Math.floor(Math.max(0,position)/cycle) : 0;
+            noteIndex = 0;
+            nextClick = Math.ceil(position/clickUnit)*clickUnit;
+            started = true;
+            schedule();
+            timer = setInterval(schedule,25);
+            frame = requestAnimationFrame(paint);
+        }
+
+        function pause() {
+            generation++;
+            if (!started) return;
+            const here = lengthAt(ac.currentTime);
+            played?.(Math.max(0,Math.max(0,here)-Math.max(0,position))*tickSeconds,here);
+            position = here;
+            started = false;
+            clearInterval(timer);
+            cancelAnimationFrame(frame);
+            stopAudio();
+        }
+
+        return {start,pause,get position(){return position;},get running(){return started;},get target(){return finish;}};
+    }
+
+    function references(item) {
+        const ids = new Set(item.rhAllowed || []);
+        for (const hand of hands) {
+            for (const id of item[hand + 'Allowed'] || []) ids.add(id);
+            for (const variation of item.variations || []) {
+                for (const id of variation[hand + 'Allowed'] || []) ids.add(id);
+                for (const part of variation.sections) {
+                    if (part[hand]) ids.add(part[hand]);
+                    for (const event of part.events) if (event[hand]) ids.add(event[hand]);
+                }
+            }
+        }
+        return current().rhythms.filter(rhythm => ids.has(rhythm.id));
+    }
+
+    function exportContent(kind, items) {
+        const lessons = kind === 'plans' ?
+            current().lessons.filter(item => items.some(plan => plan.activities.some(activity => activity.lesson === item.id))) :
+            kind === 'lessons' ? items : [];
+        const rhythms = kind === 'rhythms' ? items : current().rhythms.filter(pattern =>
+            lessons.some(lesson => references(lesson).some(candidate => candidate.id === pattern.id)));
+        const bundle = {format:'piano-studio-content',version:M.version,rhythms,lessons,plans:kind === 'plans' ? items : []};
+        download('piano-' + kind + '.json',JSON.stringify(bundle,null,2),'application/json');
+    }
+
+    function importMarkup() {
+        return `<article><h3>Lesson and plan files</h3>
+            <p>Import a lesson, rhythm library or practice plan. The preview shows what will be added.</p>
+            <label for="studioImport">Import content JSON</label>
+            <input id="studioImport" type="file" accept=".json,application/json"
+                onchange="Studio.previewImport(this.files[0]); this.value=''">
+            <div id="studioImportPreview" role="status"></div></article>`;
+    }
+
+    function mergeContent(bundle, replace) {
+        const next = M.copy(current());
+        for (const kind of ['rhythms','lessons','plans']) {
+            const input = bundle[kind];
+            M.need(Array.isArray(input), 'Missing ' + kind + ' list.');
+            const seen = new Set();
+            for (const item of input) {
+                M.need(item && typeof item.id === 'string' && item.id.trim() && !seen.has(item.id),
+                    'Invalid or duplicate ' + kind + ' ID in this file.');
+                seen.add(item.id);
+                const i = next[kind].findIndex(existing => existing.id === item.id);
+                if (i < 0) next[kind].push(item);
+                else if (replace && item.id !== 'lh-silence') next[kind][i] = item;
+            }
+        }
+        M.validateState(next);
+        return next;
+    }
+
+    async function previewImport(file) {
+        if (!file) return;
+        const host = $('studioImportPreview');
+        imported = undefined;
+        try {
+            const bundle = JSON.parse(await file.text());
+            M.need(bundle?.format === 'piano-studio-content' && (bundle.version === 1 || bundle.version === M.version),'Unsupported content file or version.');
+            for (const kind of ['rhythms','lessons','plans']) M.need(Array.isArray(bundle[kind]),'Missing ' + kind + ' list.');
+            if (!host.isConnected) return;
+            imported = bundle;
+            host.innerHTML = `<h4>Import preview</h4>${['rhythms','lessons','plans'].map(kind =>
+                bundle[kind].length ? `<p>${esc(kind)}: ${bundle[kind].map(item =>
+                    esc(item?.name) + (M.get(current()[kind],item?.id) ? ' (existing ID)' : '')).join(', ')}</p>` : ''
+            ).join('')}<label class="studio-check"><input type="checkbox" id="replaceStudioContent">
+                Replace definitions with matching IDs</label>
+            <p id="studioImportError" role="status"></p>
+            <button id="commitStudioContent">Import content</button>`;
+            const verify = () => {
+                const error = $('studioImportError');
+                const commit = $('commitStudioContent');
+                try {
+                    mergeContent(bundle,$('replaceStudioContent').checked);
+                    error.textContent = $('replaceStudioContent').checked
+                        ? 'Matching IDs will be replaced.'
+                        : 'Existing IDs will be kept. Select replacement if a dependency should be updated.';
+                    commit.disabled = false;
+                } catch (problem) {
+                    error.textContent = problem.message;
+                    commit.disabled = true;
+                }
+            };
+            $('replaceStudioContent').onchange = verify;
+            verify();
+            $('commitStudioContent').onclick = () => {
+                try {
+                    const replace = $('replaceStudioContent').checked;
+                    if (replace && !confirm('Replace existing definitions with matching IDs? Saved history will keep its original definitions.')) return;
+                    write(mergeContent(imported,replace));
+                    imported = undefined;
+                    host.textContent = 'Content imported.';
+                } catch (error) {
+                    $('studioImportError').textContent = error.message;
+                }
+            };
+        } catch (error) {
+            if (host.isConnected) host.textContent = error.message;
+        }
+    }
+
+    function startPlan(plan) {
+        const selection = M.planStages(plan,current());
+        const estimate = M.estimate(selection,current().allowances);
+        const sections = selection.map(({lesson,stage},i) => {
+            const rhythms = references(lesson);
+            const stageEstimate = M.estimate([{lesson,stage,rhythms}],{prepare:0,transition:0,reflect:0,reset:0}).total;
+            return {id:'stage-' + i,title:stage.name,duration:stageEstimate/60,
+                exercise:[lesson.preamble,lesson.instructions,stage.instructions].filter(Boolean).join('\n'),
+                variations:[lesson.considerations,stage.success || lesson.success].filter(Boolean).join('\n'),
+                studio:{lesson,stage,rhythms,estimated:stageEstimate}};
+        });
+        stopTransport();
+        player = undefined;
+        tab = 'Practice';
+        begin({id:plan.id,title:plan.name,week:plan.week,description:plan.description,sections,
+            studioPlan:{name:plan.name,estimated:estimate.total,target:plan.target,instructions:plan.instructions,
+                prescription:plan}});
+    }
+
+    function ensurePlayer(section) {
+        if (!player || player.session !== active || player.index !== idx) {
+            stopTransport();
+            active.stageResults ||= [];
+            const result = active.stageResults[idx] ||= {settings:M.copy(section.studio.stage),completed:0,retries:0,
+                confirmed:false,activeSeconds:0,elapsedSeconds:0};
+            player = {session:active,index:idx,result,section,volume:.65,click:true,subdivide:false,loop:false,
+                sound:'both',seen:Date.now()};
+        }
+        player.seen ||= Date.now();
+        return player;
+    }
+
+    function pause(leave = false) {
+        if (!player) { stopTransport(); return; }
+        if (leave) {
+            if (player.seen) player.result.elapsedSeconds += (Date.now()-player.seen)/1000;
+            player.seen = 0;
+            stopTransport();
+        } else transport?.pause();
+    }
+
+    function playerMarkup(section) {
+        const state = ensurePlayer(section);
+        const {lesson:item,stage:prescribed} = section.studio;
+        const stage = state.result.settings;
+        const variation = M.get(item.variations || [],stage.variation);
+        const handChoices = hand => section.studio.rhythms.filter(r => (variation?.[hand + 'Allowed']?.length ?
+            variation[hand + 'Allowed'] : item[hand + 'Allowed']).includes(r.id));
+        return `<article id="studioPlayer"><h3>${esc(item.name)} · ${esc(prescribed.name)}</h3>
+            ${active.studioPlan?.instructions ? `<p>${esc(active.studioPlan.instructions)}</p>` : ''}
+            ${item.reference ? `<p><a href="${esc(item.reference)}" target="_blank" rel="noopener noreferrer">Open lesson reference</a></p>` : ''}
+            <p id="studioPosition" role="status"></p>
+            <div id="studioBar"></div><p id="studioChordRemaining" class="muted"></p><div id="studioChord"></div>
+            <div class="row">${button('Start','start')}${button('Pause','pause',true)}${button('Resume','resume',true)}
+                ${button('Restart attempt','restart',true)} ${button('Repeat stage','repeat',true)}
+                ${item.type !== 'unstructured' ? button('Play demo','demo',true) : ''}</div>
+            ${item.type !== 'unstructured' ? `<details><summary>Playback and practice settings</summary><div class="studio-grid">
+                ${input('tempo','Tempo (BPM)',stage.tempo,'number','min="30" max="240"')}
+                ${sel('key','Key',item.keys.map(key => [key,key]),stage.key)}
+                ${sel('variation','Voicing variation',pairs(item.variations),stage.variation)}
+                ${sel('rh','Right-hand rhythm',empty(pairs(handChoices('rh')),'Lesson default'),stage.rh)}
+                ${sel('lh','Left-hand rhythm',empty(pairs(handChoices('lh')),'Lesson default'),stage.lh)}
+                ${sel('mode','Rhythm mode',[['authored','Authored arrangement'],['block','Simplified block chords']],stage.mode)}
+                ${sel('sound','Demonstration sound',[['both','Both hands'],['rh','Right hand only'],['lh','Left hand only'],['metronome','Metronome only']],state.sound)}
+                ${input('volume','Metronome volume',state.volume,'range','min="0" max="1" step=".05"')}
+                ${check('click','Play metronome during demo',state.click)}
+                ${check('subdivide','Click subdivisions',state.subdivide)}
+                ${check('loop','Repeat demo continuously',state.loop)}
+                </div></details>` : ''}
+            <div class="studio-grid">${input('completed','Cycles I completed',state.result.completed,'number','min="0" step="1"')}
+                ${check('confirmed','I completed this stage successfully',state.result.confirmed)}</div>
+            <p id="studioPlayerMessage" role="status"></p></article>`;
+    }
+
+    function bassText(event) {
+        const name = event.bassName + (Math.floor(event.lhBass / 12) - 1);
+        return event.lhBass % 12 === event.rootPc ? '<strong>' + esc(name) + '</strong>' : esc(name);
+    }
+
+    function patternText(pattern) {
+        if (!pattern) return '';
+        return pattern.id === 'lh-silence' ? 'No accompaniment' : pattern.name + ' · ' + pattern.notation;
+    }
+
+    function handNotes(event, hand, key) {
+        const pattern = event.patterns[hand];
+        if (!pattern) return hand === 'rh' ? notesText(event.rh,event.rootPc,key) : bassText(event);
+        const slots = M.rhythmEvents(pattern);
+        return slots.map(slot => {
+            if (slot.kind !== 'play') return slot.kind === 'hold' ? '–' : '.';
+            const notes = slot.positions.map(position => {
+                if (hand === 'lh') return M.leftPitch(event,position);
+                const index = position === 'L' ? 0 : position === 'M' ? 1 : position === 'H' ? event.rh.length-1 : position-1;
+                return event.rh[index];
+            });
+            const names = notesText(notes,event.rootPc,key);
+            return notes.length > 1 ? '(' + names + ')' : names;
+        }).join(' ');
+    }
+
+    function paintBar(score, position, stage) {
+        const container = $('studioBar');
+        const {bar,beat} = score.metre;
+        const absolute = Math.max(0,position);
+        const start = Math.floor(absolute / bar) * bar;
+        const countIn = position < 0;
+        const identity = [start,score.ticks,stage.variation,stage.key,stage.section,stage.firstChord,stage.lastChord].join(':');
+        if (container.dataset.identity !== identity) {
+            container.dataset.identity = identity;
+            const labels = Array.from({length:bar/beat},(_,i) => `<span>${i+1}</span>`).join('');
+            const blocks = [];
+            let cycleStart = Math.floor(start / score.ticks) * score.ticks;
+            while (cycleStart < start + bar) {
+                for (const event of score.events) {
+                    const from = Math.max(start,cycleStart + event.start);
+                    const to = Math.min(start + bar,cycleStart + event.end);
+                    if (from >= to) continue;
+                    const name = (from > cycleStart + event.start ? '↪ ' : '') + event.name;
+                    blocks.push(`<span class="studio-bar-chord" style="left:${(from-start)/bar*100}%;width:${(to-from)/bar*100}%"
+                        title="${esc(name)}">${esc(name)}</span>`);
+                }
+                cycleStart += score.ticks;
+            }
+            container.innerHTML = `<div class="studio-bar-beats" style="grid-template-columns:repeat(${bar/beat},1fr)">${labels}</div>
+                <div class="studio-bar-track">${blocks.join('')}<span class="studio-beat-marker" aria-hidden="true"></span></div>`;
+        }
+        const within = countIn ? ((position % bar) + bar) % bar : absolute % bar;
+        const number = Math.floor(within / beat);
+        for (const [i,label] of [...container.querySelector('.studio-bar-beats').children].entries()) {
+            label.classList.toggle('studio-beat-active',i === number);
+        }
+        container.querySelector('.studio-beat-marker').style.left = within / bar * 100 + '%';
+    }
+
+    function paintPlayer(score, stage, position, done) {
+        const display = $('studioPosition');
+        const chord = $('studioChord');
+        if (!display || !chord) return;
+        const target = stage.completion === 'reps' ? stage.reps + ' cycles' : timeText(stage.minutes*60);
+        if (!score.ticks) {
+            display.textContent = done ? 'Practice time complete. Assess your stage below.' :
+                'Practice time: ' + timeText(Math.max(0,position)) + ' / ' + target;
+            return;
+        }
+        const loopTick = done ? score.ticks - .001 : Math.max(0,position) % score.ticks;
+        const currentIndex = score.events.findIndex(event => loopTick < event.end);
+        const event = score.events[currentIndex];
+        const upcoming = score.events[(currentIndex + 1) % score.events.length];
+        const cycle = Math.floor(Math.max(0,position)/score.ticks) + Number(!done);
+        const variant = M.get(player.section.studio.lesson.variations,stage.variation);
+        const barPosition = done ? Math.max(0,position-.001) : position;
+        const bar = Math.floor(Math.max(0,barPosition)/score.metre.bar) + 1;
+        const beat = Math.floor(((barPosition % score.metre.bar + score.metre.bar) % score.metre.bar) / score.metre.beat) + 1;
+        paintBar(score,barPosition,stage);
+        const remaining = $('studioChordRemaining');
+        const text = done ? '' : ((position < 0 ? 'First chord: ' : '') + beatText((event.end - loopTick) * score.secondsPerTick * stage.tempo / 60) +
+            ' tempo beats in ' + event.name + (position >= 0 ? ' remaining' : ''));
+        if (remaining.textContent !== text) remaining.textContent = text;
+        const status = done ? 'Playback complete. Record the cycles you played and confirm your result below.' :
+            position < 0 ? 'Count-in · beat ' + beat : 'Cycle ' + cycle + ' · Bar ' + bar + ' · Beat ' + beat + ' · Target ' + target;
+        if (display.textContent !== status) display.textContent = status;
+        const identity = [stage.key,stage.variation,stage.rh,stage.lh,stage.mode,event.start].join(':');
+        if (chord.dataset.identity === identity) return;
+        chord.dataset.identity = identity;
+        chord.innerHTML = `<p>${esc(stage.key)} · ${esc(variant?.name)} · ${esc(event.section)} · ${esc(stage.tempo)} BPM
+            ${player.section.studio.lesson.targetTempo ? ' · Target ' + esc(player.section.studio.lesson.targetTempo) + ' BPM' : ''}</p>
+            <h4 class="studio-chord">${esc(event.name)}</h4>
+            <p>Right hand · ${esc(event.custom ? 'Custom voicing' : ['Root position','First inversion','Second inversion','Third inversion'][event.inversion])}
+            · ${notesText(event.rh,event.rootPc,stage.key)} · ${esc(patternText(event.patterns.rh) || 'Block chord')}<br>
+            ${handNotes(event,'rh',stage.key)}</p>
+            <p>Left hand · Bass ${bassText(event)} · ${esc(patternText(event.patterns.lh) || 'Prescribed bass')}${event.patterns.lh?.id === 'lh-silence' ? '' :
+            '<br>' + handNotes(event,'lh',stage.key)}</p>
+            ${variant?.objective ? `<p>${formatVoicings(variant.objective)}</p>` : ''}
+            ${variant?.considerations ? `<p>${formatVoicings(variant.considerations)}</p>` : ''}
+            ${event.sectionInstructions ? `<p>${formatVoicings(event.sectionInstructions)}</p>` : ''}
+            ${event.instructions ? `<p>${formatVoicings(event.instructions)}</p>` : ''}
+            <p>Next · ${esc(upcoming.name)} · ${esc(patternText(upcoming.patterns.rh) || 'Block chord')} /
+                ${esc(patternText(upcoming.patterns.lh) || 'Prescribed bass')}</p>`;
+    }
+
+    function connectPlayer() {
+        const host = $('studioPlayer');
+        if (!host) return;
+        const state = player;
+        const {lesson:item,rhythms,stage:prescribed} = state.section.studio;
+        const stage = state.result.settings;
+        const error = $('studioPlayerMessage');
+        const scoreFor = () => M.resolve(stage,item,rhythms);
+        const display = () => {
+            const score = scoreFor();
+            paintPlayer(score,stage,state.result.position ?? -score.countTicks,false);
+            if (state.result.position == null && score.ticks) {
+                $('studioPosition').textContent = 'Ready · ' + stage.count + ' count-in bar(s)';
+            }
+        };
+        display();
+        host.oninput = event => {
+            if (event.target.dataset.field === 'completed') state.result.completed = Math.max(0,Math.floor(Number(event.target.value)) || 0);
+            if (event.target.dataset.field === 'confirmed') state.result.confirmed = event.target.checked;
+        };
+        host.onchange = event => {
+            const field = event.target.dataset.field;
+            if (!field || ['completed','confirmed'].includes(field)) return;
+            const control = event.target;
+            const value = control.type === 'checkbox' ? control.checked :
+                ['number','range'].includes(control.type) ? Number(control.value) : control.value;
+            const previous = M.copy(stage);
+            try {
+                if (['volume','click','subdivide','loop','sound'].includes(field)) state[field] = value;
+                else {
+                    stage[field] = value;
+                    if (field === 'variation') {
+                        const chosen = M.get(item.variations,stage.variation);
+                        if (!M.get(chosen.sections,stage.section)) stage.section = '';
+                        stage.firstChord = 0;
+                        stage.lastChord = 0;
+                        for (const hand of hands) if (chosen[hand + 'Allowed'].length &&
+                            !chosen[hand + 'Allowed'].includes(stage[hand])) stage[hand] = '';
+                    }
+                    scoreFor();
+                    stopTransport();
+                    state.result.position = null;
+                    state.result.confirmed = false;
+                    state.result.achievedTempo = undefined;
+                }
+                stopTransport();
+                if (field === 'variation') {
+                    host.outerHTML = playerMarkup(state.section);
+                    $('studioPlayer').querySelector('details').open = true;
+                    connectPlayer();
+                } else {
+                    $('studioChord').dataset.identity = '';
+                    display();
+                }
+                $('studioPlayerMessage').textContent = 'Press Start for a fresh count-in.';
+            } catch (problem) {
+                Object.assign(stage,previous);
+                event.target.value = previous[field];
+                error.textContent = problem.message;
+            }
+        };
+        host.onclick = async event => {
+            const action = event.target.closest('button[data-action]')?.dataset.action;
+            if (!action) return;
+            const sectionCapture = typeof capture !== 'undefined' && capture;
+            if (sectionCapture) { error.textContent = 'Finish the recording before starting playback.'; return; }
+            try {
+                if (action === 'pause') {
+                    transport?.pause();
+                    error.textContent = 'Paused.';
+                    return;
+                }
+                if (action === 'resume' && transport && transport.position < transport.target) {
+                    await transport.start();
+                    error.textContent = '';
+                    return;
+                }
+                const score = scoreFor();
+                if (action === 'restart' && state.result.settingsUsed?.length) state.result.retries++;
+                if (action === 'repeat') state.result.repeated = (state.result.repeated || 0) + 1;
+                const demo = action === 'demo';
+                stopTransport();
+                if (!demo) {
+                    if (!['resume'].includes(action)) state.result.position = null;
+                    if (item.type !== 'unstructured') state.result.achievedTempo = stage.tempo;
+                    const snapshot = M.copy(stage);
+                    const used = state.result.settingsUsed ||= [];
+                    if (!used.some(setting => JSON.stringify(setting) === JSON.stringify(snapshot))) used.push(snapshot);
+                }
+                transport = createTransport({
+                    score,stage,sound:demo ? state.sound : 'metronome',volume:state.volume,
+                    click:!demo || state.click,subdivide:state.subdivide,loop:demo && state.loop,
+                    initial: !demo && action === 'resume' ? state.result.position : null,
+                    update(position,done) {
+                        if (!demo) state.result.position = position;
+                        paintPlayer(score,stage,position,done);
+                    },
+                    played: demo ? null : (seconds,position) => { state.result.activeSeconds += seconds; state.result.position = position; }
+                });
+                if (!demo) state.result.prescribed = M.copy(prescribed);
+                await transport.start();
+                error.textContent = '';
+            } catch (problem) { error.textContent = problem.message; }
+        };
+    }
+
+    function historyMarkup(session,index) {
+        const stage = session.sections[index]?.studio;
+        if (!stage) return '';
+        const result = session.stageResults?.[index];
+        if (!result) return '<p>Stage not opened.</p>';
+        const settings = result.settings;
+        return `<p>${esc(result.confirmed ? 'Completed' : 'Not confirmed')} · ${esc(result.completed)} cycles ·
+            ${esc(result.retries)} restarts${result.repeated ? ' · ' + esc(result.repeated) + ' stage repeats' : ''} ·
+            ${esc(timeText(result.activeSeconds))} active · ${esc(timeText(Math.max(0,result.elapsedSeconds - result.activeSeconds)))} other time</p>
+            ${stage.lesson.type === 'unstructured' ? '' : `<p>${esc(settings.key)} ·
+            ${esc(M.get(stage.lesson.variations,settings.variation)?.name)} ·
+            ${result.achievedTempo ? esc(result.achievedTempo) + ' BPM practised' : esc(settings.tempo) + ' BPM prescribed'} ·
+            ${esc(settings.rh ? M.get(stage.rhythms,settings.rh)?.name : 'Default RH')} /
+            ${esc(settings.lh ? M.get(stage.rhythms,settings.lh)?.name : 'Default LH')}</p>`}`;
+    }
+
+    return {load,show,pause,stopTransport,playerMarkup,connectPlayer,historyMarkup,importMarkup,previewImport,editing,upgradeMusic};
+})();
