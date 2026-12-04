@@ -119,3 +119,14 @@ offers a transposed voicing stage, a passing bass note, and a four-bar D chord.
 - [Design](docs/DESIGN.md) covers the app architecture, musical model, and design and development workflow.
 - [Implementation plan](docs/IMPLEMENTATION-PLAN.md) tracks current status, priorities and acceptance criteria.
 - [Decisions](docs/DECISIONS.md) records significant choices and their rationale.
+
+### Demo piano sound
+
+Open **Data & review → Piano sound** to download the optional acoustic grand
+(2.41 MB), select it for demos, or preview either instrument. After installation
+the samples play offline in the same browser or installed app. Browser storage
+can be cleared or evicted. If that happens, demos use synthesis and tell you
+that the acoustic pack is unavailable. You can resume a partial download,
+reinstall the pack, or remove it here. Practice backups exclude the instrument.
+
+[Sample attribution and licence](audio/salamander-v1/ATTRIBUTION.md)

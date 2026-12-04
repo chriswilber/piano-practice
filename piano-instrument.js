@@ -1,0 +1,407 @@
+const PianoInstrument = (() => {
+    const preferenceKey = 'piano-studio:instrument';
+    const storeName = 'samples';
+    let manifestRequest;
+    let databaseRequest;
+    let prepared;
+    let preparing;
+    let operation;
+    let message = '';
+    let fallbackPreference = 'synth';
+    const voices = new Set();
+
+    function preference() {
+        try { return localStorage.getItem(preferenceKey) || fallbackPreference; }
+        catch { return fallbackPreference; }
+    }
+
+    function manifest() {
+        return manifestRequest ||= fetch('./piano-samples.json').then(response => {
+            if (!response.ok) throw Error('The acoustic piano manifest is unavailable.');
+            return response.json();
+        }).catch(error => {
+            manifestRequest = undefined;
+            throw error;
+        });
+    }
+
+    function database() {
+        return databaseRequest ||= new Promise((resolve, reject) => {
+            const request = indexedDB.open('piano-studio-instruments', 1);
+            request.onupgradeneeded = () => request.result.createObjectStore(storeName);
+            request.onerror = () => reject(request.error);
+            request.onsuccess = () => {
+                const db = request.result;
+                db.onversionchange = () => {
+                    db.close();
+                    databaseRequest = undefined;
+                    prepared = undefined;
+                };
+                resolve(db);
+            };
+        }).catch(error => {
+            databaseRequest = undefined;
+            throw error;
+        });
+    }
+
+    async function transact(mode, work) {
+        const db = await database();
+        return new Promise((resolve, reject) => {
+            const transaction = db.transaction(storeName, mode);
+            const result = work(transaction.objectStore(storeName));
+            transaction.oncomplete = () => resolve(result?.result);
+            transaction.onabort = () => reject(transaction.error || Error('Piano storage operation aborted.'));
+        });
+    }
+
+    const prefix = pack => pack.id + ':' + pack.version + ':';
+    const sampleKey = (pack, sample) => prefix(pack) + sample.id;
+    const readyKey = pack => prefix(pack) + 'ready';
+
+    async function readStatus(pack) {
+        const db = await database();
+        return new Promise((resolve, reject) => {
+            const transaction = db.transaction(storeName, 'readonly');
+            const store = transaction.objectStore(storeName);
+            const keys = store.getAllKeys(IDBKeyRange.bound(prefix(pack), prefix(pack) + '\uffff'));
+            const ready = store.get(readyKey(pack));
+            transaction.oncomplete = () => {
+                const saved = new Set(keys.result);
+                const count = pack.samples.filter(sample => saved.has(sampleKey(pack, sample))).length;
+                resolve({count, token: count === pack.samples.length ? ready.result : undefined});
+            };
+            transaction.onabort = () => reject(transaction.error);
+        });
+    }
+
+    async function valid(sample, bytes) {
+        if (bytes?.byteLength !== sample.bytes) return false;
+        const digest = await crypto.subtle.digest('SHA-256', bytes);
+        return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('') === sample.sha256;
+    }
+
+    async function decode(pack, context, signal) {
+        const samples = [];
+        for (const sample of pack.samples) {
+            signal?.throwIfAborted();
+            const bytes = await transact('readonly', store => store.get(sampleKey(pack, sample)));
+            if (!await valid(sample, bytes)) throw Error('A piano sample is missing or damaged. Reinstall the piano.');
+            samples.push({...sample, buffer: await context.decodeAudioData(bytes)});
+        }
+        signal?.throwIfAborted();
+        return samples;
+    }
+
+    async function install(pack, context, signal) {
+        prepared = undefined;
+        await transact('readwrite', store => store.delete(readyKey(pack)));
+        let completed = 0;
+        for (const sample of pack.samples) {
+            signal.throwIfAborted();
+            const key = sampleKey(pack, sample);
+            const saved = await transact('readonly', store => store.get(key));
+            if (!await valid(sample, saved)) {
+                const response = await fetch(sample.url, {signal, cache:'no-store'});
+                if (!response.ok) throw Error('A piano sample could not be downloaded.');
+                const bytes = await response.arrayBuffer();
+                if (!await valid(sample, bytes)) throw Error('A piano download failed its integrity check.');
+                signal.throwIfAborted();
+                await transact('readwrite', store => store.put(bytes, key));
+            }
+            completed += sample.bytes;
+            setMessage('Installing acoustic piano… ' + Math.floor(completed / pack.downloadBytes * 100) + '%');
+        }
+        setMessage('Checking that the acoustic piano can play…');
+        const samples = await decode(pack, context, signal);
+        const token = crypto.randomUUID();
+        await transact('readwrite', store => {
+            store.put(token, readyKey(pack));
+            const cursor = store.openKeyCursor();
+            cursor.onsuccess = () => {
+                const entry = cursor.result;
+                if (!entry) return;
+                if (entry.key.startsWith(pack.id + ':') && !entry.key.startsWith(prefix(pack))) {
+                    store.delete(entry.key);
+                }
+                entry.continue();
+            };
+        });
+        prepared = {token, context, samples};
+    }
+
+    function midi(note) {
+        if (typeof note === 'number') return note;
+        const [, letter, sharp, octave] = note.match(/^([A-G])(#?)(\d)$/);
+        return {C:0,D:2,E:4,F:5,G:7,A:9,B:11}[letter] + Number(Boolean(sharp)) + 12 * (Number(octave) + 1);
+    }
+
+    const synth = {
+        note(note, start, end, velocity) {
+            const hz = 440 * 2 ** ((midi(note) - 69) / 12);
+            strike(hz, start, end, velocity, 1.8);
+            strike(hz * 2.002, start, end, velocity * .42, .55);
+            strike(hz * 3.009, start, end, velocity * .19, .20);
+            strike(hz * 4.026, start, end, velocity * .09, .08);
+        }
+    };
+
+    function cancel(voice, time) {
+        if (voice.end <= time) return;
+        if (voice.cancelAt <= time) return;
+        const end = Math.min(voice.end, time + .012);
+        const level = time <= voice.start ? 0 : voice.level *
+            Math.max(0, Math.min(1, (time - voice.start) / .003, (voice.naturalStop - time) / voice.release));
+        voice.gain.gain.cancelScheduledValues(time);
+        voice.gain.gain.setValueAtTime(level, time);
+        voice.gain.gain.linearRampToValueAtTime(0, end);
+        voice.source.stop(end);
+        voice.end = end;
+        voice.cancelAt = time;
+    }
+
+    let output;
+    function sampler(context, samples) {
+        if (output?.context !== context) {
+            output = context.createWaveShaper();
+            // Preserve normal levels and limit stacked voices without look-ahead delay.
+            output.curve = Float32Array.from({length:2049}, (_, index) => {
+                const value = index / 1024 - 1;
+                const excess = Math.max(0, Math.abs(value) - .7);
+                return value - Math.sign(value) * 1.5 * excess ** 2;
+            });
+            output.connect(context.destination);
+        }
+        return {
+            note(note, start, keyUp, velocity) {
+                const pitch = midi(note);
+                const sample = samples.reduce((nearest, candidate) =>
+                    Math.abs(candidate.midi - pitch) < Math.abs(nearest.midi - pitch) ? candidate : nearest);
+                if (Math.abs(sample.midi - pitch) > 2) return synth.note(pitch, start, keyUp, velocity);
+                start = Math.max(start, context.currentTime);
+                const rate = 2 ** ((pitch - sample.midi) / 12);
+                const duration = sample.buffer.duration / rate;
+                const release = pitch < 48 ? .25 : .16;
+                const naturalEnd = start + duration;
+                const releaseAt = Math.min(Math.max(keyUp, start + .003), naturalEnd - .03);
+                const end = Math.min(releaseAt + release, naturalEnd);
+
+                const overlapping = [...voices].filter(voice => voice.cancelAt > start && voice.end > start);
+                if (overlapping.length >= 32) cancel(overlapping[0], start);
+
+                const source = context.createBufferSource();
+                const gain = context.createGain();
+                const level = Math.min(.25, velocity * 2.5);
+                source.buffer = sample.buffer;
+                source.playbackRate.value = rate;
+                gain.gain.setValueAtTime(0, start);
+                gain.gain.linearRampToValueAtTime(level, start + .003);
+                gain.gain.setValueAtTime(level, releaseAt);
+                gain.gain.linearRampToValueAtTime(0, end);
+                source.connect(gain);
+                gain.connect(output);
+                const voice = {source, gain, level, start, end, naturalStop:end, release:end-releaseAt, cancelAt:Infinity};
+                voices.add(voice);
+                source.onended = () => {
+                    voices.delete(voice);
+                    source.disconnect();
+                    gain.disconnect();
+                };
+                source.start(start);
+                source.stop(end);
+            }
+        };
+    }
+
+    function stop() {
+        for (const voice of voices) {
+            const now = voice.source.context.currentTime;
+            if (voice.start >= now) {
+                voice.source.stop(now);
+                voice.cancelAt = now;
+                voice.end = now;
+            } else cancel(voice, now);
+        }
+    }
+
+    async function prepare(context, report) {
+        if (preference() !== 'grand') return synth;
+        report('Preparing acoustic piano…');
+        try {
+            const pack = await manifest();
+            const {token} = await readStatus(pack);
+            if (!token) throw Error('Install the acoustic piano in Data & review.');
+            if (prepared?.token !== token || prepared.context !== context) {
+                if (preparing?.token !== token || preparing.context !== context) {
+                    const request = {token, context};
+                    request.promise = decode(pack, context).then(samples => {
+                        const loaded = {token, context, samples};
+                        if (preparing === request) prepared = loaded;
+                        return loaded;
+                    }).finally(() => {
+                        if (preparing === request) preparing = undefined;
+                    });
+                    preparing = request;
+                }
+                const loaded = await preparing.promise;
+                report('');
+                return sampler(context, loaded.samples);
+            }
+            report('');
+            return sampler(context, prepared.samples);
+        } catch (error) {
+            prepared = undefined;
+            report('Acoustic piano unavailable. Using synthesized piano. ' +
+                (error.name === 'EncodingError' ? 'Reinstall it in Data & review.' : error.message));
+            return synth;
+        }
+    }
+
+    function setMessage(text) {
+        message = text;
+        const status = document.getElementById('pianoInstallMessage');
+        if (status) status.textContent = text;
+    }
+
+    async function mount(host) {
+        if (!host) return;
+        host.innerHTML = `<h3>Piano sound</h3>
+            <label for="pianoChoice">Demo instrument</label>
+            <select id="pianoChoice">
+                <option value="synth">Synthesized piano</option>
+                <option value="grand">Acoustic grand</option>
+            </select>
+            <div class="row">
+                <button id="pianoPreview">Preview selected piano</button>
+                <button id="pianoDownload" hidden></button>
+                <button id="pianoCancel" class="alt" hidden>Cancel download</button>
+                <button id="pianoRemove" class="alt" hidden>Remove downloads</button>
+            </div>
+            <p id="pianoAvailability" class="muted">Checking acoustic piano availability…</p>
+            <p id="pianoInstallMessage" role="status"></p>
+            <p id="pianoPreviewMessage" role="status"></p>
+            <small>Salamander Grand Piano V3 by <a href="https://archive.org/details/SalamanderGrandPianoV3">Alexander Holm</a>
+                · <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a> ·
+                Reduced to one layer, shortened and encoded as mono MP3 for this app.</small>`;
+        const choice = host.querySelector('#pianoChoice');
+        const preview = host.querySelector('#pianoPreview');
+        const download = host.querySelector('#pianoDownload');
+        const cancelButton = host.querySelector('#pianoCancel');
+        const remove = host.querySelector('#pianoRemove');
+        const availability = host.querySelector('#pianoAvailability');
+        const previewMessage = host.querySelector('#pianoPreviewMessage');
+        choice.value = preference();
+        setMessage(message);
+        choice.onchange = () => {
+            stopAudio();
+            previewMessage.textContent = '';
+            fallbackPreference = choice.value;
+            if (choice.value === 'synth') {
+                prepared = undefined;
+                preparing = undefined;
+            }
+            try { localStorage.setItem(preferenceKey, choice.value); }
+            catch { setMessage('The preference could only be saved for this visit.'); }
+        };
+        preview.onclick = async () => {
+            stopAudio();
+            const generation = audioGeneration;
+            previewMessage.textContent = '';
+            try {
+                ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+                await ac.resume();
+                if (generation !== audioGeneration) return;
+                const instrument = await prepare(ac, text => {
+                    if (generation === audioGeneration) previewMessage.textContent = text;
+                });
+                if (generation !== audioGeneration) return;
+                const time = ac.currentTime + .08;
+                [45, 57, 60, 64, 69, 76].forEach((note, index) => {
+                    const start = time + index * .14;
+                    instrument.note(note, start, time + 1.25, .085);
+                });
+                for (const pitch of [43, 59, 62, 67]) instrument.note(pitch, time + 1.4, time + 2.25, .08);
+            } catch (error) {
+                if (generation === audioGeneration) previewMessage.textContent = error.message;
+            }
+        };
+        try {
+            const pack = await manifest();
+            const size = (pack.downloadBytes / 1e6).toFixed(2) + ' MB';
+            async function refresh() {
+                const {count, token} = await readStatus(pack);
+                if (!host.isConnected) return;
+                download.hidden = false;
+                preview.disabled = Boolean(operation);
+                download.disabled = Boolean(operation);
+                download.textContent = token ? 'Reinstall acoustic piano' :
+                    count ? 'Resume installation' : 'Download acoustic piano';
+                cancelButton.hidden = !operation?.controller;
+                cancelButton.disabled = Boolean(operation?.controller?.signal.aborted);
+                remove.hidden = !count;
+                remove.disabled = Boolean(operation);
+                availability.textContent = token ? 'Installed for offline playback · ' + size :
+                    count ? `Partially installed (${count}/${pack.samples.length}) · ${size} total` :
+                        'Optional download · ' + size + ' · Stored on this device';
+                setMessage(message);
+            }
+
+            async function run(work, controller) {
+                if (operation) return;
+                stopAudio();
+                operation = {controller};
+                preview.disabled = true;
+                try {
+                    await refresh();
+                    await work();
+                } catch (error) {
+                    setMessage(controller?.signal.aborted ? 'Installation cancelled. Saved samples can be reused.' :
+                        error.name === 'QuotaExceededError' ? 'There is insufficient browser storage for the acoustic piano.' :
+                        'Acoustic piano: ' + error.message);
+                } finally {
+                    operation = undefined;
+                    mount(document.getElementById('pianoSettings'));
+                }
+            }
+
+            download.onclick = async () => {
+                const reinstall = download.textContent === 'Reinstall acoustic piano';
+                if (!confirm((reinstall ? 'Reinstall' : 'Install') + ' the acoustic piano on this device? Download up to ' + size + '.')) return;
+                const controller = new AbortController();
+                try {
+                    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+                    const resumed = ac.resume();
+                    resumed.catch(() => {});
+                    await run(async () => {
+                        await resumed;
+                        controller.signal.throwIfAborted();
+                        if (reinstall) await clearDownloads();
+                        await install(pack, ac, controller.signal);
+                        setMessage('Acoustic piano installed. Select Acoustic grand to use it in demos.');
+                    }, controller);
+                } catch (error) {
+                    setMessage(error.message);
+                }
+            };
+            cancelButton.onclick = () => {
+                operation?.controller?.abort();
+                cancelButton.disabled = true;
+            };
+            remove.onclick = () => run(async () => {
+                await clearDownloads();
+                setMessage('Acoustic piano downloads removed.');
+            });
+            await refresh();
+        } catch (error) {
+            availability.textContent = 'Acoustic piano storage is unavailable. ' + error.message;
+        }
+    }
+
+    async function clearDownloads() {
+        prepared = undefined;
+        preparing = undefined;
+        await transact('readwrite', store => store.clear());
+    }
+
+    return {prepare, stop, mount};
+})();
