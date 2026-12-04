@@ -34,3 +34,12 @@ Demos currently use oscillator synthesis. The proposed audio upgrade keeps Web A
 ## Working across chats
 
 The architecture and design chat owns requirements, design choices, priorities and functional acceptance. The development chat reviews the source, implements scoped tasks, records verification and updates implementation status. GitHub is the shared source of truth. Update this design when behavior is agreed, record significant choices in [DECISIONS.md](DECISIONS.md), and keep outstanding work in the implementation plan. Before restarting either chat, commit the relevant updates. Reset at design or release milestones or when context becomes cumbersome. Start the replacement chat with its role, the repository, these documents and the next task.
+
+## Detailed design workstreams
+
+- [Musical model and authoring](design/musical-model.md)
+- [Practice planning, playback and review](design/practice-workflow.md)
+- [Browser persistence and content exchange](design/data-exchange.md)
+- [Sampled piano, sustain and expression](design/audio.md)
+
+The central implementation plan remains authoritative for priorities and acceptance status. Detailed designs distinguish agreed direction from proposals and do not imply implementation or device verification.
