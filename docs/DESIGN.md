@@ -1,0 +1,36 @@
+# Piano Practice Studio design
+
+Piano Practice Studio helps a pianist turn exercises and songs into repeatable practice sessions, hear the intended accompaniment, and review progress. The primary practice device is an iPad. The README describes the current user workflow. The [implementation plan](IMPLEMENTATION-PLAN.md) owns outstanding work and acceptance criteria.
+
+## Browser architecture
+
+The app is a static web app hosted on GitHub Pages. It runs entirely in the browser with in-memory working state and browser-local persistence. There is no backend, account, API or automatic device sync.
+
+- [index.html](../index.html) provides the app shell, localStorage persistence, session history, microphone recording, full backup and shared Web Audio synthesis. The existing Exercise library and Weekly plans remain available.
+- [music.js](../music.js) validates musical content and resolves a practice stage into a timed score, note events and a duration estimate.
+- [lessons.js](../lessons.js) provides the lesson and rhythm libraries, editors, planner, structured player and content exchange. The player uses the resolved score for cues, demonstration and metronome timing.
+- [sw.js](../sw.js) caches the app shell for offline use after an online visit. The [web app manifest](../manifest.webmanifest) supports installation.
+
+## Lessons, rhythms and songs
+
+The lesson library supports structured exercises, songs and timed written exercises. A structured lesson or song defines metre, tempo beat unit, permitted keys, default count-in, rhythms and practice stages. Authored voicing variations supply their own ordered sections and chord events, so a variation can prescribe different voicings across the progression. Sections can have their own instructions and accompaniment.
+
+A chord event independently specifies harmonic root and quality, left-hand bass and register, right-hand inversion or custom pitches, and duration. G/B specifies G harmony over B and leaves the right-hand voicing open. An empty bass uses the root. Transposition shifts the harmony, prescribed bass and authored pitches together. Durations can be entered as bars, tempo beats, note values or ticks and resolve to integer ticks at 96 per crotchet.
+
+Reusable patterns are defined per hand with subdivisions, rests, holds, simultaneous notes and accents. Right-hand patterns address voicing positions. Left-hand patterns distinguish prescribed bass and its octave from harmonic root, fifth and third. Authored rhythm resolution is per hand in chord → section → stage → lesson order, constrained by the variation's permitted choices where present. Chords can restart or continue pattern phase and explicitly carry a held note across a compatible boundary. Timed figures can add notes or replace a hand's accompaniment within the chord. Simplified block mode gives the right-hand voicing and prescribed bass for harmony practice.
+
+## Practice and review
+
+A plan selects lessons and stages with prescribed variation, key, section or chord range, rhythm, tempo and repetition or time targets. Estimates use the same resolved score as playback and include count-ins, retry allowances, partial attempts and preparation, reset, transition and reflection time. Structured timed stages round up to whole cycles. In 6/8 with a dotted-crotchet beat, there are two tempo beats per bar.
+
+The player provides count-in, metronome, demo, per-hand playback, progress and current and upcoming harmony. Pause and resume preserve position. A restarted attempt gets a fresh count-in. The pianist confirms completion and can capture a take, rate the stage and add comments. History retains the lesson, plan and settings used so later library edits do not reinterpret a past session.
+
+## Data exchange and audio
+
+Full JSON backups move or restore the device's data, including saved recordings where present. Restore explicitly replaces the destination's data. Content JSON is a separate exchange format for lessons, rhythms and plans with their dependencies. It previews changes, keeps existing IDs by default and requires explicit replacement for differing records. Review text is for sharing feedback and excludes audio. The [content schema](../content-schema.json) and [example](../example-content.json) are the authoring references.
+
+Demos currently use oscillator synthesis. The proposed audio upgrade keeps Web Audio timing and adds an optional sampled acoustic piano with local caching and a synthesis fallback. Note onset, key hold, acoustic release and pedal state are separate controls. Sample assets are application resources and stay outside practice backups. The [implementation plan](IMPLEMENTATION-PLAN.md) defines the scope and acceptance for this proposal.
+
+## Working across chats
+
+The architecture and design chat owns requirements, design choices, priorities and functional acceptance. The development chat reviews the source, implements scoped tasks, records verification and updates implementation status. GitHub is the shared source of truth. Update this design when behavior is agreed, record significant choices in [DECISIONS.md](DECISIONS.md), and keep outstanding work in the implementation plan. Before restarting either chat, commit the relevant updates. Reset at design or release milestones or when context becomes cumbersome. Start the replacement chat with its role, the repository, these documents and the next task.

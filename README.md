@@ -113,3 +113,9 @@ The app also checks musical compatibility and references when importing.
 The example includes a song with changing accompaniment and a slash-chord
 plan. The slash-chord example plays G/B and D/F♯ for two beats each, then
 offers a transposed voicing stage, a passing bass note, and a four-bar D chord.
+
+## Project documentation
+
+- [Design](docs/DESIGN.md) covers the app architecture, musical model, and design and development workflow.
+- [Implementation plan](docs/IMPLEMENTATION-PLAN.md) tracks current status, priorities and acceptance criteria.
+- [Decisions](docs/DECISIONS.md) records significant choices and their rationale.
