@@ -22,13 +22,23 @@ your progress and decide what to practise next.
    Use one event per subdivision. `(MH)` plays both notes together, `–`
    sustains, and `.` rests. For a four-note right-hand voicing, use numbered
    positions such as `(1+4)`. The left hand uses `B` for the prescribed bass,
-   `R` for the harmonic root, `F` for its fifth, and `O` for the octave
-   above the prescribed bass. Choose the rhythms each lesson permits.
+   `R` for the harmonic root, `F` for its fifth, `T` for its third, and
+   `O` for the octave above the prescribed bass. Choose the rhythms each lesson permits.
 4. Give the lesson default practice stages and preview them. In **Practice
    planner**, add the lesson with its default stages, then choose the
    repetitions or time, tempo, variation, section or chord range, and rhythm
    for each stage. The estimate includes count-ins, retries, and learning
    time. The planner flags sessions that exceed your target.
+
+Open **Timed fills and passing notes** on a chord to add notes at a
+particular time without shortening the chord. Write one figure per line,
+for example `LH replace 3.5 0.5 F#3`. This plays F♯3 half a beat before the
+end of a four-beat chord. `replace` interrupts the pattern in that hand
+only. `add` plays alongside it. Time is measured in tempo beats from the
+start of the chord. The player lists the figures under **Timed notes**.
+Use **Bass octave** on an individual chord when the bass should move to a
+different register, or enter a chord such as `Dsus4` for a sustained
+suspension.
 
 Chord rhythm overrides take priority over section settings, followed by the
 stage and lesson defaults. Use **Simplified block chords** to practise
@@ -102,4 +112,4 @@ and use the [content schema](content-schema.json) for field names.
 The app also checks musical compatibility and references when importing.
 The example includes a song with changing accompaniment and a slash-chord
 plan. The slash-chord example plays G/B and D/F♯ for two beats each, then
-offers a transposed voicing stage and a four-bar D chord.
+offers a transposed voicing stage, a passing bass note, and a four-bar D chord.
