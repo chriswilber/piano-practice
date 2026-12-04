@@ -1,0 +1,191 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Piano Practice Studio content file",
+  "type": "object",
+  "required": ["format", "version", "rhythms", "lessons", "plans"],
+  "properties": {
+    "format": {"const": "piano-studio-content"},
+    "version": {"enum": [1, 2]},
+    "rhythms": {"type": "array", "items": {"$ref": "#/$defs/rhythm"}},
+    "lessons": {"type": "array", "items": {"$ref": "#/$defs/lesson"}},
+    "plans": {"type": "array", "items": {"$ref": "#/$defs/plan"}}
+  },
+  "$defs": {
+    "id": {"type": "string", "minLength": 1},
+    "key": {"type": "string", "pattern": "^[A-G][#b]?$"},
+    "ids": {"type": "array", "items": {"$ref": "#/$defs/id"}, "uniqueItems": true},
+    "name": {
+      "type": "object",
+      "required": ["id", "name"],
+      "properties": {"id": {"$ref": "#/$defs/id"}, "name": {"type": "string", "minLength": 1}}
+    },
+    "metre": {"enum": ["4/4", "3/4", "2/4", "6/8"]},
+    "unit": {"enum": ["semibreve", "minim", "dotted crotchet", "crotchet", "quaver", "semiquaver"]},
+    "tempo": {"type": "number", "minimum": 30, "maximum": 240},
+    "count": {"type": "integer", "minimum": 0, "maximum": 2},
+    "minutes": {"type": "number", "minimum": 0.1, "maximum": 120},
+    "choices": {
+      "type": "object",
+      "required": ["rhAllowed", "lhAllowed"],
+      "properties": {
+        "rhAllowed": {"$ref": "#/$defs/ids"},
+        "lhAllowed": {"$ref": "#/$defs/ids"},
+        "rh": {"type": "string"},
+        "lh": {"type": "string"}
+      }
+    },
+    "rhythm": {
+      "allOf": [
+        {"$ref": "#/$defs/name"},
+        {
+          "required": ["hand", "metre", "unit", "notation", "bars", "accents", "sizes"],
+          "properties": {
+            "hand": {"enum": ["RH", "LH"]},
+            "metre": {"anyOf": [{"$ref": "#/$defs/metre"}, {"const": ""}]},
+            "unit": {"anyOf": [{"$ref": "#/$defs/unit"}, {"const": ""}]},
+            "notation": {"type": "string", "minLength": 1},
+            "bars": {"type": "integer", "minimum": 1, "maximum": 32},
+            "accents": {"type": "array", "items": {"type": "integer", "minimum": 1}},
+            "sizes": {"type": "array", "items": {"type": "integer", "minimum": 1, "maximum": 16}},
+            "description": {"type": "string"},
+            "archived": {"type": "boolean"}
+          }
+        }
+      ]
+    },
+    "chord": {
+      "type": "object",
+      "required": ["root", "quality"],
+      "properties": {
+        "root": {"$ref": "#/$defs/key"},
+        "quality": {"enum": ["", "m", "dim", "aug", "7", "maj7", "m7"]}
+      }
+    },
+    "event": {
+      "type": "object",
+      "required": ["chord", "octave", "ticks", "phase"],
+      "anyOf": [
+        {"required": ["inversion"], "properties": {"custom": {"type": "null"}}},
+        {"required": ["custom"], "properties": {"custom": {"type": "array"}}}
+      ],
+      "properties": {
+        "chord": {"$ref": "#/$defs/chord"},
+        "bass": {"anyOf": [{"$ref": "#/$defs/key"}, {"const": ""}]},
+        "octave": {"type": "integer", "minimum": 0, "maximum": 8},
+        "ticks": {"type": "integer", "minimum": 1},
+        "inversion": {"type": "integer", "minimum": 0, "maximum": 3},
+        "custom": {"type": ["array", "null"], "minItems": 1, "maxItems": 16,
+          "items": {"type": "integer", "minimum": -96, "maximum": 96}},
+        "rh": {"type": "string"}, "lh": {"type": "string"},
+        "phase": {"enum": ["restart", "continue"]},
+        "carry": {"type": "boolean"}, "instructions": {"type": "string"}
+      }
+    },
+    "section": {
+      "allOf": [
+        {"$ref": "#/$defs/name"},
+        {
+          "required": ["events"],
+          "properties": {
+            "events": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/event"}},
+            "rh": {"type": "string"}, "lh": {"type": "string"}, "instructions": {"type": "string"}
+          }
+        }
+      ]
+    },
+    "variation": {
+      "allOf": [
+        {"$ref": "#/$defs/name"},
+        {"$ref": "#/$defs/choices"},
+        {
+          "required": ["sections"],
+          "properties": {
+            "sections": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/section"}},
+            "description": {"type": "string"}, "objective": {"type": "string"},
+            "considerations": {"type": "string"},
+            "tempo": {"anyOf": [{"$ref": "#/$defs/tempo"}, {"const": 0}]}
+          }
+        }
+      ]
+    },
+    "stage": {
+      "allOf": [
+        {"$ref": "#/$defs/name"},
+        {
+          "required": ["completion", "retries"],
+          "properties": {
+            "completion": {"enum": ["time", "reps"]}, "minutes": {"$ref": "#/$defs/minutes"},
+            "reps": {"type": "integer", "minimum": 1, "maximum": 100},
+            "retries": {"type": "integer", "minimum": 0, "maximum": 10},
+            "partial": {"type": "number", "minimum": 0, "maximum": 1},
+            "firstChord": {"type": "integer", "minimum": 0},
+            "lastChord": {"type": "integer", "minimum": 0},
+            "section": {"type": "string"}, "variation": {"type": "string"}, "key": {"type": "string"},
+            "rh": {"type": "string"}, "lh": {"type": "string"}, "mode": {"enum": ["authored", "block"]},
+            "tempo": {"$ref": "#/$defs/tempo"}, "count": {"$ref": "#/$defs/count"},
+            "instructions": {"type": "string"}, "success": {"type": "string"}
+          }
+        },
+        {
+          "if": {"properties": {"completion": {"const": "time"}}},
+          "then": {"required": ["minutes"]},
+          "else": {"required": ["reps"]}
+        }
+      ]
+    },
+    "lesson": {
+      "allOf": [
+        {"$ref": "#/$defs/name"},
+        {
+          "required": ["type", "stages"],
+          "properties": {
+            "type": {"enum": ["structured", "song", "unstructured"]},
+            "stages": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/stage"}},
+            "minutes": {"$ref": "#/$defs/minutes"},
+            "key": {"$ref": "#/$defs/key"}, "keys": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/key"}},
+            "metre": {"$ref": "#/$defs/metre"}, "beatUnit": {"$ref": "#/$defs/unit"},
+            "tempo": {"$ref": "#/$defs/tempo"}, "targetTempo": {"anyOf": [{"$ref": "#/$defs/tempo"}, {"const": 0}]},
+            "count": {"$ref": "#/$defs/count"}, "octave": {"type": "integer", "minimum": 0, "maximum": 8},
+            "bassOctave": {"type": "integer", "minimum": 0, "maximum": 6},
+            "category": {"type": "string"}, "preamble": {"type": "string"}, "instructions": {"type": "string"},
+            "considerations": {"type": "string"}, "success": {"type": "string"}, "reference": {"type": "string"},
+            "archived": {"type": "boolean"}, "variations": {"type": "array", "items": {"$ref": "#/$defs/variation"}}
+          }
+        },
+        {
+          "if": {"properties": {"type": {"const": "unstructured"}}},
+          "then": {"required": ["minutes"]},
+          "else": {"allOf": [{"$ref": "#/$defs/choices"}, {
+            "required": ["key", "keys", "metre", "beatUnit", "tempo", "count", "octave", "bassOctave", "variations"],
+            "properties": {"variations": {"minItems": 1}}
+          }]}
+        }
+      ]
+    },
+    "activity": {
+      "allOf": [
+        {"$ref": "#/$defs/name"},
+        {
+          "required": ["lesson", "stages"],
+          "properties": {
+            "lesson": {"$ref": "#/$defs/id"},
+            "stages": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/stage"}}
+          }
+        }
+      ]
+    },
+    "plan": {
+      "allOf": [
+        {"$ref": "#/$defs/name"},
+        {
+          "required": ["target", "activities"],
+          "properties": {
+            "target": {"type": "number", "minimum": 0, "maximum": 720},
+            "activities": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/activity"}},
+            "week": {"type": "string"}, "description": {"type": "string"}, "instructions": {"type": "string"}
+          }
+        }
+      ]
+    }
+  }
+}

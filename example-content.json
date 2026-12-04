@@ -1,0 +1,798 @@
+{
+  "format": "piano-studio-content",
+  "version": 2,
+  "rhythms": [
+    {
+      "id": "example-block",
+      "name": "Example block chords",
+      "hand": "RH",
+      "metre": "4/4",
+      "unit": "crotchet",
+      "notation": "(LMH) – – –",
+      "bars": 1,
+      "accents": [],
+      "sizes": [
+        3
+      ]
+    },
+    {
+      "id": "example-upper",
+      "name": "Example alternating upper notes",
+      "hand": "RH",
+      "metre": "4/4",
+      "unit": "crotchet",
+      "notation": "(MH) L (MH) L",
+      "bars": 1,
+      "accents": [],
+      "sizes": [
+        3
+      ]
+    },
+    {
+      "id": "example-roll",
+      "name": "Example rolling arpeggio",
+      "hand": "RH",
+      "metre": "4/4",
+      "unit": "quaver",
+      "notation": "L M H L M H L M",
+      "bars": 1,
+      "accents": [],
+      "sizes": [
+        3
+      ]
+    },
+    {
+      "id": "example-root",
+      "name": "Example sustained root",
+      "hand": "LH",
+      "metre": "4/4",
+      "unit": "crotchet",
+      "notation": "R – – –",
+      "bars": 1,
+      "accents": [],
+      "sizes": []
+    },
+    {
+      "id": "example-prescribed-bass",
+      "name": "Example bass on beats 1 and 3",
+      "hand": "LH",
+      "metre": "4/4",
+      "unit": "crotchet",
+      "notation": "B – B –",
+      "bars": 1,
+      "accents": [],
+      "sizes": []
+    }
+  ],
+  "lessons": [
+    {
+      "id": "example-lesson",
+      "name": "Ballad inversions example",
+      "type": "structured",
+      "category": "Chord transitions",
+      "key": "C",
+      "keys": [
+        "C",
+        "G"
+      ],
+      "metre": "4/4",
+      "beatUnit": "crotchet",
+      "tempo": 60,
+      "targetTempo": 90,
+      "count": 1,
+      "octave": 4,
+      "bassOctave": 3,
+      "variations": [
+        {
+          "id": "example-a",
+          "name": "Smooth transitions A",
+          "rhAllowed": [],
+          "lhAllowed": [],
+          "sections": [
+            {
+              "id": "example-main-a",
+              "name": "Progression",
+              "rh": "",
+              "lh": "",
+              "events": [
+                {
+                  "chord": {
+                    "root": "C",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "custom": null,
+                  "phase": "restart",
+                  "carry": false
+                },
+                {
+                  "chord": {
+                    "root": "A",
+                    "quality": "m"
+                  },
+                  "octave": 4,
+                  "inversion": 1,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "custom": null,
+                  "phase": "restart",
+                  "carry": false
+                },
+                {
+                  "chord": {
+                    "root": "F",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 2,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "custom": null,
+                  "phase": "restart",
+                  "carry": false
+                },
+                {
+                  "chord": {
+                    "root": "G",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 1,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "custom": null,
+                  "phase": "restart",
+                  "carry": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "example-b",
+          "name": "Smooth transitions B",
+          "rhAllowed": [],
+          "lhAllowed": [],
+          "sections": [
+            {
+              "id": "example-main-b",
+              "name": "Progression",
+              "rh": "",
+              "lh": "",
+              "events": [
+                {
+                  "chord": {
+                    "root": "C",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 1,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "custom": null,
+                  "phase": "restart",
+                  "carry": false
+                },
+                {
+                  "chord": {
+                    "root": "A",
+                    "quality": "m"
+                  },
+                  "octave": 4,
+                  "inversion": 2,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "custom": null,
+                  "phase": "restart",
+                  "carry": false
+                },
+                {
+                  "chord": {
+                    "root": "F",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "custom": null,
+                  "phase": "restart",
+                  "carry": false
+                },
+                {
+                  "chord": {
+                    "root": "G",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 2,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "custom": null,
+                  "phase": "restart",
+                  "carry": false
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "stages": [
+        {
+          "id": "example-straight",
+          "name": "Find the notes",
+          "variation": "example-a",
+          "section": "",
+          "key": "C",
+          "rh": "",
+          "lh": "",
+          "mode": "authored",
+          "tempo": 60,
+          "count": 1,
+          "completion": "reps",
+          "reps": 4,
+          "retries": 1,
+          "partial": 0
+        },
+        {
+          "id": "example-roll-stage",
+          "name": "Keep the arpeggio even",
+          "variation": "example-b",
+          "section": "",
+          "key": "C",
+          "rh": "example-roll",
+          "lh": "",
+          "mode": "authored",
+          "tempo": 60,
+          "count": 1,
+          "completion": "reps",
+          "reps": 4,
+          "retries": 1,
+          "partial": 0
+        }
+      ],
+      "rhAllowed": [
+        "example-block",
+        "example-roll",
+        "example-upper"
+      ],
+      "rh": "example-block",
+      "lhAllowed": [
+        "example-root",
+        "lh-silence"
+      ],
+      "lh": "example-root"
+    },
+    {
+      "id": "example-song",
+      "name": "Ballad arrangement example",
+      "type": "song",
+      "category": "Chord transitions",
+      "key": "C",
+      "keys": [
+        "C",
+        "G"
+      ],
+      "metre": "4/4",
+      "beatUnit": "crotchet",
+      "tempo": 60,
+      "targetTempo": 90,
+      "count": 1,
+      "octave": 4,
+      "bassOctave": 3,
+      "variations": [
+        {
+          "id": "example-arrangement",
+          "name": "Original arrangement",
+          "rhAllowed": [],
+          "lhAllowed": [],
+          "sections": [
+            {
+              "id": "example-opening",
+              "name": "Opening",
+              "rh": "",
+              "lh": "",
+              "events": [
+                {
+                  "chord": {
+                    "root": "C",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "ticks": 384,
+                  "rh": "example-upper",
+                  "lh": "",
+                  "custom": null,
+                  "phase": "restart",
+                  "carry": false
+                },
+                {
+                  "chord": {
+                    "root": "A",
+                    "quality": "m"
+                  },
+                  "octave": 4,
+                  "inversion": 1,
+                  "ticks": 384,
+                  "rh": "example-upper",
+                  "lh": "",
+                  "custom": null,
+                  "phase": "restart",
+                  "carry": false
+                },
+                {
+                  "chord": {
+                    "root": "F",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 2,
+                  "ticks": 384,
+                  "rh": "example-upper",
+                  "lh": "",
+                  "custom": null,
+                  "phase": "restart",
+                  "carry": false
+                },
+                {
+                  "chord": {
+                    "root": "G",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 1,
+                  "ticks": 384,
+                  "rh": "example-upper",
+                  "lh": "",
+                  "custom": null,
+                  "phase": "restart",
+                  "carry": false
+                }
+              ]
+            },
+            {
+              "id": "example-ending",
+              "name": "Arpeggio and resolution",
+              "rh": "",
+              "lh": "",
+              "events": [
+                {
+                  "chord": {
+                    "root": "D",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "ticks": 1536,
+                  "rh": "example-roll",
+                  "lh": "",
+                  "custom": null,
+                  "phase": "restart",
+                  "carry": false
+                },
+                {
+                  "chord": {
+                    "root": "D",
+                    "quality": "7"
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "ticks": 384,
+                  "rh": "example-roll",
+                  "lh": "",
+                  "custom": [
+                    4,
+                    7,
+                    10
+                  ],
+                  "phase": "continue",
+                  "carry": false
+                },
+                {
+                  "chord": {
+                    "root": "G",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 1,
+                  "ticks": 384,
+                  "rh": "example-block",
+                  "lh": "",
+                  "custom": null,
+                  "phase": "restart",
+                  "carry": false
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "stages": [
+        {
+          "id": "example-full",
+          "name": "Play the full arrangement",
+          "variation": "example-arrangement",
+          "section": "",
+          "key": "C",
+          "rh": "",
+          "lh": "",
+          "mode": "authored",
+          "tempo": 60,
+          "count": 1,
+          "completion": "reps",
+          "reps": 2,
+          "retries": 1,
+          "partial": 0
+        }
+      ],
+      "rhAllowed": [
+        "example-block",
+        "example-roll",
+        "example-upper"
+      ],
+      "rh": "example-block",
+      "lhAllowed": [
+        "example-root",
+        "lh-silence"
+      ],
+      "lh": "example-root"
+    },
+    {
+      "id": "example-slash",
+      "name": "Slash chords and bass lines",
+      "type": "structured",
+      "category": "Chord transitions",
+      "key": "G",
+      "keys": [
+        "G",
+        "A"
+      ],
+      "metre": "4/4",
+      "beatUnit": "crotchet",
+      "tempo": 60,
+      "count": 1,
+      "octave": 4,
+      "bassOctave": 3,
+      "rh": "example-block",
+      "lh": "example-prescribed-bass",
+      "rhAllowed": [
+        "example-block",
+        "example-roll"
+      ],
+      "lhAllowed": [
+        "example-prescribed-bass",
+        "lh-silence"
+      ],
+      "variations": [
+        {
+          "id": "slash-root",
+          "name": "Root position",
+          "rhAllowed": [],
+          "lhAllowed": [],
+          "sections": [
+            {
+              "id": "slash-root-section",
+              "name": "Progression",
+              "rh": "",
+              "lh": "",
+              "events": [
+                {
+                  "chord": {
+                    "root": "G",
+                    "quality": ""
+                  },
+                  "bass": "B",
+                  "octave": 4,
+                  "inversion": 0,
+                  "ticks": 192,
+                  "rh": "",
+                  "lh": "",
+                  "custom": null,
+                  "phase": "restart",
+                  "carry": false
+                },
+                {
+                  "chord": {
+                    "root": "D",
+                    "quality": ""
+                  },
+                  "bass": "F#",
+                  "octave": 4,
+                  "inversion": 0,
+                  "ticks": 192,
+                  "rh": "",
+                  "lh": "",
+                  "custom": null,
+                  "phase": "restart",
+                  "carry": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "slash-invert",
+          "name": "Change the right hand",
+          "rhAllowed": [],
+          "lhAllowed": [],
+          "sections": [
+            {
+              "id": "slash-invert-section",
+              "name": "Progression",
+              "rh": "",
+              "lh": "",
+              "events": [
+                {
+                  "chord": {
+                    "root": "G",
+                    "quality": ""
+                  },
+                  "bass": "B",
+                  "octave": 4,
+                  "inversion": 2,
+                  "ticks": 192,
+                  "rh": "",
+                  "lh": "",
+                  "custom": null,
+                  "phase": "restart",
+                  "carry": false
+                },
+                {
+                  "chord": {
+                    "root": "D",
+                    "quality": ""
+                  },
+                  "bass": "F#",
+                  "octave": 4,
+                  "inversion": 1,
+                  "ticks": 192,
+                  "rh": "",
+                  "lh": "",
+                  "custom": null,
+                  "phase": "restart",
+                  "carry": false
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "slash-hold",
+          "name": "Non-chord bass and a four-bar chord",
+          "rhAllowed": [],
+          "lhAllowed": [],
+          "sections": [
+            {
+              "id": "slash-hold-section",
+              "name": "Progression",
+              "rh": "",
+              "lh": "",
+              "events": [
+                {
+                  "chord": {
+                    "root": "G",
+                    "quality": ""
+                  },
+                  "bass": "A",
+                  "octave": 4,
+                  "inversion": 0,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "custom": null,
+                  "phase": "restart",
+                  "carry": false
+                },
+                {
+                  "chord": {
+                    "root": "D",
+                    "quality": ""
+                  },
+                  "bass": "F#",
+                  "octave": 4,
+                  "inversion": 1,
+                  "ticks": 1536,
+                  "rh": "example-roll",
+                  "lh": "",
+                  "custom": null,
+                  "phase": "restart",
+                  "carry": false
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "stages": [
+        {
+          "id": "slash-a",
+          "name": "Hear the bass line",
+          "variation": "slash-root",
+          "section": "",
+          "key": "G",
+          "rh": "",
+          "lh": "",
+          "mode": "authored",
+          "tempo": 60,
+          "count": 1,
+          "completion": "reps",
+          "reps": 4,
+          "retries": 0
+        },
+        {
+          "id": "slash-b",
+          "name": "Change the RH inversion and transpose",
+          "variation": "slash-invert",
+          "section": "",
+          "key": "A",
+          "rh": "",
+          "lh": "",
+          "mode": "authored",
+          "tempo": 60,
+          "count": 1,
+          "completion": "reps",
+          "reps": 4,
+          "retries": 0
+        },
+        {
+          "id": "slash-c",
+          "name": "Hold the D chord for four bars",
+          "variation": "slash-hold",
+          "section": "",
+          "key": "G",
+          "rh": "",
+          "lh": "",
+          "mode": "authored",
+          "tempo": 60,
+          "count": 1,
+          "completion": "reps",
+          "reps": 2,
+          "retries": 0
+        }
+      ]
+    }
+  ],
+  "plans": [
+    {
+      "id": "example-plan",
+      "name": "Ballad practice example",
+      "target": 20,
+      "description": "Practise the changes, then the ending.",
+      "activities": [
+        {
+          "id": "example-activity-one",
+          "name": "Ballad inversions example",
+          "lesson": "example-lesson",
+          "stages": [
+            {
+              "id": "example-straight",
+              "name": "Find the notes",
+              "variation": "example-a",
+              "section": "",
+              "key": "C",
+              "rh": "",
+              "lh": "",
+              "mode": "authored",
+              "tempo": 60,
+              "count": 1,
+              "completion": "reps",
+              "reps": 4,
+              "retries": 1,
+              "partial": 0
+            },
+            {
+              "id": "example-roll-stage",
+              "name": "Keep the arpeggio even",
+              "variation": "example-b",
+              "section": "",
+              "key": "C",
+              "rh": "example-roll",
+              "lh": "",
+              "mode": "authored",
+              "tempo": 60,
+              "count": 1,
+              "completion": "reps",
+              "reps": 4,
+              "retries": 1,
+              "partial": 0
+            }
+          ]
+        },
+        {
+          "id": "example-activity-two",
+          "name": "Ballad arrangement example",
+          "lesson": "example-song",
+          "stages": [
+            {
+              "id": "example-focus",
+              "name": "Practise the ending",
+              "variation": "example-arrangement",
+              "section": "example-ending",
+              "key": "C",
+              "rh": "",
+              "lh": "",
+              "mode": "authored",
+              "tempo": 60,
+              "count": 1,
+              "completion": "reps",
+              "reps": 2,
+              "retries": 1,
+              "partial": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "example-slash-plan",
+      "name": "Slash-chord practice example",
+      "target": 10,
+      "activities": [
+        {
+          "id": "example-slash-activity",
+          "name": "Slash chords and bass lines",
+          "lesson": "example-slash",
+          "stages": [
+            {
+              "id": "slash-a",
+              "name": "Hear the bass line",
+              "variation": "slash-root",
+              "section": "",
+              "key": "G",
+              "rh": "",
+              "lh": "",
+              "mode": "authored",
+              "tempo": 60,
+              "count": 1,
+              "completion": "reps",
+              "reps": 4,
+              "retries": 0
+            },
+            {
+              "id": "slash-b",
+              "name": "Change the RH inversion and transpose",
+              "variation": "slash-invert",
+              "section": "",
+              "key": "A",
+              "rh": "",
+              "lh": "",
+              "mode": "authored",
+              "tempo": 60,
+              "count": 1,
+              "completion": "reps",
+              "reps": 4,
+              "retries": 0
+            },
+            {
+              "id": "slash-c",
+              "name": "Hold the D chord for four bars",
+              "variation": "slash-hold",
+              "section": "",
+              "key": "G",
+              "rh": "",
+              "lh": "",
+              "mode": "authored",
+              "tempo": 60,
+              "count": 1,
+              "completion": "reps",
+              "reps": 2,
+              "retries": 0
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

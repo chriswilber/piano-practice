@@ -7,21 +7,63 @@ chord inversions, progressions, and broken-chord patterns with a timer,
 metronome, and playable examples. Save notes and recordings so you can hear
 your progress and decide what to practise next.
 
-## Start practising
+## Build a lesson and plan
 
-1. Open **Practice** and select **Start practice session** to use the current
-   plan. Use **Weekly plans** to build or edit a plan and **Exercise library**
-   to browse or edit individual exercises.
-2. Read the section. Use **Listen & practise** to hear the demo or play along
-   with the metronome. Choose a chord group, progression, or broken-chord
-   pattern when the exercise offers one.
-3. When you’re ready, choose **Record section** and then **Stop recording**.
-   Listen back in the section. **Re-record section** replaces the take when
-   the new one is ready. Recording is optional.
-4. Rate the section, add comments, and choose **Next section**. When you’re
-   done, choose **End session**, add an overall rating and comments, then
-   **Save session**. Find your saved ratings, comments, and recordings in
-   **History**.
+1. Open **Lesson library**. Start with **Classic Ballad Progression**, the
+   example song, or the 6/8 exercise. Choose **New lesson** to write an
+   exercise or song, or create a timed lesson with written instructions.
+2. In a structured lesson, set the key, metre, tempo, and count-in. Add
+   voicing variations and sections, then enter chords in order. Give each
+   chord a duration in bars, tempo beats, note values, or ticks. Enter a
+   slash chord such as `G/B` to fill the Bass field with B. The right-hand
+   inversion stays independent. Leave Bass blank to use the chord root.
+   For custom voicings, enter pitches such as `F#4 A4 C5` over D7.
+3. Open **Rhythm library** to create or preview a reusable rhythm pattern.
+   Use one event per subdivision. `(MH)` plays both notes together, `–`
+   sustains, and `.` rests. For a four-note right-hand voicing, use numbered
+   positions such as `(1+4)`. The left hand uses `B` for the prescribed bass,
+   `R` for the harmonic root, `F` for its fifth, and `O` for the octave
+   above the prescribed bass. Choose the rhythms each lesson permits.
+4. Give the lesson default practice stages and preview them. In **Practice
+   planner**, add the lesson with its default stages, then choose the
+   repetitions or time, tempo, variation, section or chord range, and rhythm
+   for each stage. The estimate includes count-ins, retries, and learning
+   time. The planner flags sessions that exceed your target.
+
+Chord rhythm overrides take priority over section settings, followed by the
+stage and lesson defaults. Use **Simplified block chords** to practise
+the harmony without the authored accompaniment. Archived definitions remain
+available to plans that already reference them.
+
+## Practise and review
+
+1. In **Practice planner**, choose **Start practice session** beside a plan.
+   **Start** runs the count-in and metronome. **Play demo** plays the same
+   score. The player shows the current chord, the notes and rhythm for each
+   hand, and what comes next. The bar display shows when each chord changes
+   and how much of it remains. In 6/8, a dotted-crotchet tempo counts two main
+   beats per bar.
+2. Use **Playback and practice settings** to hear one hand at a time or
+   adjust a permitted key, voicing, rhythm, or tempo for this session.
+   **Pause** and **Resume** keep your place. **Restart attempt** begins
+   again with a count-in and records an explicit retry.
+3. Optionally record a take and listen back. **Re-record section** replaces
+   it when the new recording is ready. Enter the cycles you completed,
+   confirm the stage yourself, and add your rating and comments.
+4. Choose **End session** to add overall feedback and save. **History**
+   shows results and recordings using the lesson and plan as they were
+   when you practised.
+
+Existing plans and demos are available through **Weekly plans** in the
+planner and **Exercise library** in the lesson library.
+
+## Read and write chord voicings
+
+The bold note in an exercise or demo guide is the chord root, wherever it
+appears in the voicing. In an exercise you write, use a chord name followed
+by the notes in parentheses, such as `G (B D G)`. You can also write the
+notes alone for familiar voicings with a clear root, or type `**G**` around
+a note to mark the root yourself.
 
 ## Install on your iPad
 
@@ -29,6 +71,10 @@ Open the app in Safari and choose **Share → Add to Home Screen**. Turn on
 **Open as Web App** if offered. Open it from the Home Screen once while
 online to make it available offline. On a computer or Android, use
 **Install app** if your browser offers it, or use the app in a browser tab.
+
+When an update has downloaded, choose **Restart to complete the upgrade**.
+Finish and save any open practice session or edits first. Your saved data
+stays on the device when the app restarts.
 
 ## Back up, transfer, or share a review
 
@@ -42,3 +88,18 @@ to keep its current data.
 For a weekly review, choose **Data & review → Export review text**. You can
 share that file with a teacher or use it to plan next week’s practice. It
 includes your practice feedback and leaves out the audio.
+
+## Import and share lesson content
+
+Use **Export JSON** on a lesson, rhythm, or plan, or **Export library** to
+share a collection. Lesson and plan exports include the rhythms they use.
+Under **Data & review → Import content JSON**, select the file and review
+the preview. Matching IDs are kept unless you explicitly choose to replace
+them. A full backup is separate and restores the entire local copy.
+
+For authoring outside the app, start with the [example content file](example-content.json)
+and use the [content schema](content-schema.json) for field names.
+The app also checks musical compatibility and references when importing.
+The example includes a song with changing accompaniment and a slash-chord
+plan. The slash-chord example plays G/B and D/F♯ for two beats each, then
+offers a transposed voicing stage and a four-bar D chord.
