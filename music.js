@@ -1,7 +1,7 @@
 'use strict';
 
 const Music = (() => {
-    const version = 2;
+    const version = 3;
     const metres = {
         '4/4': {bar:384, beat:96, subdivision:2, count:1},
         '3/4': {bar:288, beat:96, subdivision:2, count:1},
@@ -11,7 +11,7 @@ const Music = (() => {
     const units = {semibreve:384, minim:192, 'dotted crotchet':144, crotchet:96, quaver:48, semiquaver:24};
     const qualities = {
         '':[0,4,7], m:[0,3,7], dim:[0,3,6], aug:[0,4,8],
-        '7':[0,4,7,10], maj7:[0,4,7,11], m7:[0,3,7,10]
+        '7':[0,4,7,10], maj7:[0,4,7,11], m7:[0,3,7,10], sus2:[0,2,7], sus4:[0,5,7]
     };
     const naturals = {C:0,D:2,E:4,F:5,G:7,A:9,B:11};
     const sharpNames = ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
@@ -40,8 +40,8 @@ const Music = (() => {
     }
 
     function parseChord(text) {
-        const match = String(text).trim().match(/^([A-Ga-g][#♯b♭]?)(maj7|m7|dim|aug|m|7)?$/);
-        need(match, 'Unsupported chord: ' + text + '. Try C, Am, Bdim, Caug, G7, Cmaj7 or Am7.');
+        const match = String(text).trim().match(/^([A-Ga-g][#♯b♭]?)(maj7|m7|sus2|sus4|dim|aug|m|7)?$/);
+        need(match, 'Unsupported chord: ' + text + '. Try C, Am, Bdim, Caug, G7, Cmaj7, Am7 or Csus4.');
         return {root:parseNote(match[1]).name, quality:match[2] || ''};
     }
 
@@ -82,18 +82,35 @@ const Music = (() => {
             return sequence[offset % sequence.length] + (offset >= sequence.length ? 12 : 0);
         });
         const rh = intervals.map(distance => base + distance);
-        const lhRoot = base - (event.octave - lesson.bassOctave) * 12;
+        const bassOctave = event.bassOctave ?? lesson.bassOctave;
+        const lhRoot = base - (event.octave - bassOctave) * 12;
         const bass = event.bass ? parseNote(event.bass) : root;
-        const lhBass = (lesson.bassOctave + 1) * 12 + bass.chromatic + shift;
+        const lhBass = (bassOctave + 1) * 12 + bass.chromatic + shift;
         const display = (note, midi) => shift ? pitchName(midi,key) : note.name.replace('#','♯').replace('b','♭');
         const name = display(root,base) + event.chord.quality + (bass.pc !== root.pc ? '/' + display(bass,lhBass) : '');
         return {
-            rh, lhRoot, lhBass, bassName:display(bass,lhBass), rootPc:mod(base,12), name
+            rh, rhRoot:base, lhRoot, lhBass, third:qualities[event.chord.quality][1],
+            bassName:display(bass,lhBass), rootPc:mod(base,12), name
         };
     }
 
     function leftPitch(event, position) {
-        return {B:event.lhBass,R:event.lhRoot,F:event.lhRoot+7,O:event.lhBass+12}[position];
+        return {B:event.lhBass,R:event.lhRoot,F:event.lhRoot+7,T:event.lhRoot+event.third,O:event.lhBass+12}[position];
+    }
+
+    function resolveFigures(event, notes) {
+        const figures = event.figures ?? [];
+        need(list(figures) && figures.length <= 64, 'Use up to 64 timed figures per chord.');
+        return figures.map(figure => {
+            need(object(figure) && ['RH','LH'].includes(figure.hand) && ['add','replace'].includes(figure.mode) &&
+                integer(figure.offset,0,event.ticks-1) && integer(figure.ticks,1,event.ticks-figure.offset) &&
+                list(figure.notes) && figure.notes.length > 0 && figure.notes.length <= 16 &&
+                figure.notes.every(note => integer(note,-96,96)), 'A timed figure must contain valid notes and fit inside its chord.');
+            const root = figure.hand === 'RH' ? notes.rhRoot : notes.lhRoot;
+            const pitches = figure.notes.map(interval => root + interval);
+            need(pitches.every(pitch => integer(pitch,21,108)), notes.name + ': timed figure falls outside the keyboard.');
+            return {...figure,pitches};
+        });
     }
 
     function parsePattern(notation, hand) {
@@ -103,7 +120,7 @@ const Music = (() => {
             if (token === '.') return {kind:'rest'};
             if (/^[-–—]$/.test(token)) return {kind:'hold'};
             if (hand === 'LH') {
-                need(/^(?:[BRFO]|\([BRFO]+\))$/.test(token), 'Invalid left-hand event: ' + token + '. Use B, R, F, O, (BO), – or .');
+                need(/^(?:[BRFTO]|\([BRFTO]+\))$/.test(token), 'Invalid left-hand event: ' + token + '. Use B, R, F, T, O, (BO), – or .');
                 return {kind:'play', positions:[...new Set(token.replace(/[()]/g,'').split(''))]};
             }
             need(/^(?:[LMH]|[1-9]\d*|\([LMH]+\)|\(\d+(?:\+\d+)+\))$/.test(token),
@@ -203,10 +220,15 @@ const Music = (() => {
                 const rhythm = rhythmId ? get(rhythms,rhythmId) : null;
                 need(!rhythmId || rhythm, 'Missing rhythm: ' + rhythmId);
                 compatible(rhythm, hand.toUpperCase(), lesson.metre, notes.rh.length);
+                if (hand === 'lh' && rhythm && event.chord.quality.startsWith('sus')) {
+                    need(!rhythmEvents(rhythm).some(slot => slot.positions?.includes('T')),
+                        rhythm.name + ': a suspended chord has no third.');
+                }
                 patterns[hand] = rhythm;
             }
+            const figures = stage.mode === 'block' ? [] : resolveFigures(event,notes);
             events.push({...event,...notes,section:part.name,sectionInstructions:part.instructions,
-                start:ticks,end:ticks + event.ticks,patterns});
+                start:ticks,end:ticks + event.ticks,patterns,figures});
             ticks += event.ticks;
         }
         need(events.length && ticks <= metre.bar * 256, stage.name + ': enter between 1 and 256 bars of music.');
@@ -259,6 +281,8 @@ const Music = (() => {
                         need(event.bass === undefined || event.bass === '' ||
                             (typeof event.bass === 'string' && parseNote(event.bass).name === event.bass),
                             'Invalid prescribed bass in ' + part.name + '.');
+                        need(event.bassOctave === undefined || event.bassOctave === null || integer(event.bassOctave,0,6),
+                            part.name + ': bass octave must be between 0 and 6.');
                         const legalInversion = integer(event.inversion,0,qualities[chord.quality].length - 1);
                         need(integer(event.octave,0,8) && integer(event.ticks,1,metre.bar * 256) &&
                             (event.custom ? list(event.custom) && event.custom.length > 0 && event.custom.length <= 16 &&
@@ -269,6 +293,7 @@ const Music = (() => {
                             const notes = eventNotes(event,lesson,permittedKey);
                             need(notes.rh.every(note => integer(note,21,108)) && integer(notes.lhRoot,21,96) && integer(notes.lhBass,21,96),
                                 notes.name + ': voicing or bass falls outside the keyboard in ' + permittedKey + '.');
+                            resolveFigures(event,notes);
                         }
                         const size = eventNotes(event,lesson,key).rh.length;
                         for (const hand of ['rh','lh']) {
@@ -369,9 +394,22 @@ const Music = (() => {
                 last[hand] = rhythm?.id || null;
             }
         });
-        return output.sort((a,b) => a.tick - b.tick);
+        const figures = score.events.flatMap(event => (event.figures || []).map(figure => ({
+            tick:event.start + figure.offset,end:event.start + figure.offset + figure.ticks,
+            notes:figure.pitches,hand:figure.hand.toLowerCase(),accent:false,mode:figure.mode
+        }))).sort((a,b) => a.tick-b.tick);
+        const replacements = figures.filter(figure => figure.mode === 'replace');
+        const patternHits = output.filter(hit => {
+            const replacement = replacements.find(figure => figure.hand === hit.hand &&
+                figure.tick < hit.end && figure.end > hit.tick);
+            if (!replacement) return true;
+            if (replacement.tick <= hit.tick) return false;
+            hit.end = replacement.tick;
+            return true;
+        });
+        return [...patternHits,...figures].sort((a,b) => a.tick - b.tick);
     }
 
     return {version,metres,units,qualities,allowances,copy,need,number,integer,get,parseNote,parseChord,parseChordSymbol,durationTicks,leftPitch,
-        pitchName,eventNotes,parsePattern,rhythmEvents,stageDefaults,resolve,estimate,planStages,validateState,hits};
+        pitchName,eventNotes,resolveFigures,parsePattern,rhythmEvents,stageDefaults,resolve,estimate,planStages,validateState,hits};
 })();

@@ -84,7 +84,7 @@ const Studio = (() => {
     }];
 
     function upgradeMusic(state) {
-        if (state?.version !== 1 && state?.version !== M.version) return state;
+        if (![1,2,M.version].includes(state?.version)) return state;
         if (!Array.isArray(state.rhythms)) return state;
         const additions = bassRhythms.filter(rhythm => !state.rhythms.some(item => item?.id === rhythm.id));
         if (state.version === M.version && !additions.length) return state;
@@ -93,8 +93,8 @@ const Studio = (() => {
 
     function load() {
         const music = upgradeMusic(data.music === undefined ? seed() : data.music);
-        if (data.music !== music || data.schemaVersion !== 3) {
-            data = {...data,music,schemaVersion:3};
+        if (data.music !== music || data.schemaVersion !== 4) {
+            data = {...data,music,schemaVersion:4};
             cache();
         }
     }
@@ -232,7 +232,7 @@ const Studio = (() => {
             </div>${area('description','Playing instructions',item.description)}
             ${area('notation','Pattern',item.notation)}
             <p class="muted">One event per space. ${item.hand === 'RH' ? 'Use L, M and H for a triad, (MH) for simultaneous notes, or numbered positions such as (1+4).' :
-            'Use B for the prescribed bass, R for the harmonic root, F for its fifth, and O for the octave above the bass. (BO) plays together.'} Use – to sustain and . to rest.</p>
+            'Use B for the prescribed bass, R for the harmonic root, F for its fifth, T for its third, and O for the octave above the bass. (BO) plays together.'} Use – to sustain and . to rest.</p>
             ${input('previewChord','Preview chord','C')}
             ${button('Preview rhythm','preview',true)} <div id="studioPreview"></div>`;
     }
@@ -312,6 +312,41 @@ const Studio = (() => {
             </article>`;
     }
 
+    function figureBase(event,item,hand) {
+        const octave = hand === 'RH' ? event.octave : event.bassOctave ?? item.bassOctave;
+        return (octave+1)*12 + M.parseNote(event.chord.root).chromatic;
+    }
+
+    function figureNotation(event,item) {
+        if (event.rawFigures !== undefined) return event.rawFigures;
+        const unit = M.units[item.beatUnit];
+        return (event.figures || []).map(figure => {
+            const base = figureBase(event,item,figure.hand);
+            const pitches = figure.notes.map(interval => {
+                const note = base + interval;
+                return M.pitchName(note,item.key) + (Math.floor(note/12)-1);
+            }).join(' ');
+            return [figure.hand,figure.mode,figure.offset/unit,figure.ticks/unit,pitches].join(' ');
+        }).join('\n');
+    }
+
+    function parseFigures(text,event,item) {
+        return text.split('\n').map(line => line.trim()).filter(Boolean).map(line => {
+            const [hand,mode,start,length,...pitches] = line.split(/\s+/);
+            M.need(['RH','LH'].includes(hand) && ['add','replace'].includes(mode) && pitches.length,
+                'Use one timed figure per line, such as LH replace 3.5 0.5 F#3.');
+            const beatValue = text => {
+                M.need(/^\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i.test(text || ''), 'Enter the offset and duration as numbers of tempo beats.');
+                return Number(text);
+            };
+            const offset = beatValue(start);
+            const base = figureBase(event,item,hand);
+            return {hand,mode,offset:offset ? M.durationTicks(offset,'beats',item) : 0,
+                ticks:M.durationTicks(beatValue(length),'beats',item),
+                notes:pitches.map(note => M.parseNote(note,true)-base)};
+        });
+    }
+
     function partForm(item, variation, part) {
         const allowed = hand => variation[hand + 'Allowed'].length ? variation[hand + 'Allowed'] : item[hand + 'Allowed'];
         const rhythmFields = (target, title) => hands.map(hand =>
@@ -330,6 +365,7 @@ const Studio = (() => {
                 return `<fieldset data-event="${i}"><legend>Chord ${i+1}</legend><div class="studio-grid">
                     ${input('chord','Chord symbol (e.g. G or G/B)',event.rawChord ?? (event.chord.root + event.chord.quality))}
                     ${input('bass','Bass note (blank uses chord root)',event.bass)}
+                    ${input('bassOctave','Bass octave (blank uses lesson default)',event.bassOctave ?? '','number','min="0" max="6" step="1"')}
                     ${sel('inversion','Right-hand voicing',[[0,'Root position'],[1,'First inversion'],[2,'Second inversion'],[3,'Third inversion'],['custom','Custom notes']],event.rawInversion ?? (event.custom ? 'custom' : event.inversion))}
                     ${input('pitches','Custom notes (e.g. F#4 A4 C5)',event.rawPitches ?? pitches)}
                     ${input('octave','Chord-root octave',event.octave,'number','min="0" max="8"')}
@@ -339,6 +375,11 @@ const Studio = (() => {
                     ${sel('phase','Rhythm phase',[['restart','Restart at chord change'],['continue','Continue active pattern']],event.phase)}
                     </div><p data-chord-preview class="muted"></p>${check('carry','Let a sustained note cross into the next chord',event.carry)}
                     ${area('instructions','Chord instructions',event.instructions)}
+                    <details ${figureNotation(event,item) ? 'open' : ''}><summary>Timed fills and passing notes</summary>
+                    ${area('figures','Hand · add or replace · offset · duration · notes',figureNotation(event,item))}
+                    <p class="muted">One figure per line. For example, <code>LH replace 3.5 0.5 F#3</code>.
+                    Offset and duration are tempo beats from the start of the chord. Use add to keep the pattern sounding,
+                    or replace to interrupt that hand only.</p></details>
                     ${button('Move up','event-up:' + i,true)} ${button('Move down','event-down:' + i,true)}
                     ${button('Duplicate chord','event-copy:' + i,true)} ${button('Remove chord','event-remove:' + i,true)}
                     </fieldset>`;
@@ -544,6 +585,9 @@ const Studio = (() => {
                 for (const node of partNode.querySelectorAll(':scope > [data-event]')) {
                     const event = part.events[Number(node.dataset.event)];
                     take(node,event,['bass','octave','rh','lh','phase','carry','instructions']);
+                    const bassOctaveControl = node.querySelector('[data-field="bassOctave"]');
+                    event.bassOctave = bassOctaveControl.value === '' ? null : Number(bassOctaveControl.value);
+                    event.rawFigures = node.querySelector('[data-field="figures"]').value;
                     event.rawChord = fieldReader(node,'chord');
                     event.rawInversion = fieldReader(node,'inversion');
                     event.rawPitches = fieldReader(node,'pitches');
@@ -566,6 +610,8 @@ const Studio = (() => {
             M.need(event.custom?.length || (!event.custom && event.inversion < M.qualities[event.chord.quality].length),
                 'Choose an available inversion or enter custom pitches.');
             event.ticks = M.durationTicks(event.durationAmount,event.durationUnit,item);
+            event.figures = parseFigures(event.rawFigures ?? '',event,item);
+            delete event.rawFigures;
             delete event.rawChord;
             delete event.rawInversion;
             delete event.rawPitches;
@@ -596,11 +642,13 @@ const Studio = (() => {
             try {
                 const event = cleanEvent(M.copy(events[Number(row.dataset.event)]),item);
                 const notes = M.eventNotes(event,item,M.parseNote(item.key).name);
+                M.resolveFigures(event,notes);
                 const where = start === null ? '' : ' · Bar ' + (Math.floor(start / metre.bar)+1) +
                     ', beat ' + beatText(1 + (start % metre.bar)/metre.beat);
                 preview.innerHTML = `<b>${esc(notes.name)}</b> · Bass ${esc(notes.bassName)} ·
                     RH ${notesText(notes.rh,notes.rootPc,item.key)} ·
-                    ${esc(beatText(event.ticks/M.units[item.beatUnit]))} tempo beats${where}`;
+                    ${esc(beatText(event.ticks/M.units[item.beatUnit]))} tempo beats${where}${event.figures?.length ?
+                    ' · ' + event.figures.length + ' timed figure(s)' : ''}`;
                 if (start !== null) start += event.ticks;
             } catch (error) {
                 preview.textContent = error.message;
@@ -932,7 +980,7 @@ const Studio = (() => {
         imported = undefined;
         try {
             const bundle = JSON.parse(await file.text());
-            M.need(bundle?.format === 'piano-studio-content' && (bundle.version === 1 || bundle.version === M.version),'Unsupported content file or version.');
+            M.need(bundle?.format === 'piano-studio-content' && [1,2,M.version].includes(bundle.version),'Unsupported content file or version.');
             for (const kind of ['rhythms','lessons','plans']) M.need(Array.isArray(bundle[kind]),'Missing ' + kind + ' list.');
             if (!host.isConnected) return;
             imported = bundle;
@@ -1151,6 +1199,9 @@ const Studio = (() => {
             ${variant?.considerations ? `<p>${formatVoicings(variant.considerations)}</p>` : ''}
             ${event.sectionInstructions ? `<p>${formatVoicings(event.sectionInstructions)}</p>` : ''}
             ${event.instructions ? `<p>${formatVoicings(event.instructions)}</p>` : ''}
+            ${event.figures.length ? `<h5>Timed notes</h5><ul>${event.figures.map(figure =>
+                `<li>${figure.hand} · ${notesText(figure.pitches,event.rootPc,stage.key)} · beat ${beatText(1 +
+                    figure.offset * score.secondsPerTick * stage.tempo/60)}</li>`).join('')}</ul>` : ''}
             <p>Next · ${esc(upcoming.name)} · ${esc(patternText(upcoming.patterns.rh) || 'Block chord')} /
                 ${esc(patternText(upcoming.patterns.lh) || 'Prescribed bass')}</p>`;
     }
