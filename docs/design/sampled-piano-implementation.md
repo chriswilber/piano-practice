@@ -1,6 +1,6 @@
 # Sampled acoustic piano implementation
 
-Priority P1. Agreed direction; sample selection and device acceptance outstanding. Parent: [audio design](audio.md). Preserve [central implementation plan](../IMPLEMENTATION-PLAN.md) priorities.
+Priority P1. Implemented in app release 10. iPad Safari, installed-app and listening acceptance remain open. Parent: [audio design](audio.md). Preserve [central implementation plan](../IMPLEMENTATION-PLAN.md) priorities.
 
 ## Objective and scope
 Replace oscillator timbre with optional recordings of an acoustic grand piano, across existing demos. Keep synthesis immediately available, existing score resolution and Web Audio timing, metronome and count-in. No backend, automatic sync or sample data in user backups. Independent pedal modes, authored expression and advanced resonance are later tasks; this task establishes natural key release and voice management.
@@ -36,4 +36,25 @@ Keep compressed bytes persistently, decoded buffers in memory. Prepare required 
 - iPad Safari and installed app work; synthesis and existing lessons, songs, plans and history remain compatible.
 - Record sample licence, attribution, actual download and decoded memory sizes, device tests and user listening acceptance. Do not claim tests not performed.
 
-Open choices: sample pack, sample density, velocity layers, encoding, cache implementation details, memory budget, release envelope and gain defaults. Full pedal modelling remains a separate task.
+## Implementation record
+
+| Item | Delivered |
+| --- | --- |
+| Source | Salamander Grand Piano V3, Alexander Holm. The full instrument has 16 velocity layers. This pack uses the 30 layer-8 recordings from [Jan Forst’s MP3 distribution, v1.0.5](https://www.npmjs.com/package/@audio-samples/piano-mp3-velocity8/v/1.0.5). |
+| Licence | [CC BY 3.0 Unported](https://creativecommons.org/licenses/by/3.0/) permits redistribution and adaptation with credit. [Attribution and modifications](../../audio/salamander-v1/ATTRIBUTION.md) are shipped with the pack and credited in the app. |
+| Coverage | A0–C8, sampled every minor third. The nearest sample is at most one semitone away inside that range. Existing hand levels and accents affect gain. Pitches over two semitones from the nearest recording use synthesis. |
+| Download | 2,405,544 bytes of mono MP3 at 64 kbps and 32 kHz, served from the app origin on demand. Long recorded tails are faded and capped at 12 seconds. |
+| Decoded buffers | About 50.1 MiB at 44.1 kHz or 54.5 MiB at 48 kHz for the full mono float32 bank, excluding browser and audio graph overhead. Decoding resamples to the audio context rate. |
+| Availability | The service worker caches the small versioned manifest and engine with the app shell. IndexedDB holds verified compressed samples, including partial downloads. The ready marker is written after every sample decodes. Preparation checks the current installation and reuses the decoded bank while it remains valid. |
+| Scheduling | Both existing schedulers call the selected instrument with their original Web Audio timestamps, hit end times and levels. Metronome and count-in keep their oscillator path. Samples use independent sources for repeated pitches, a short attack ramp and 160–250 ms key release. Recorded decay is finite. The sampler steals the oldest overlapping voice above 32 voices with a short fade, and its output uses a soft knee to control stacked peaks. |
+| Storage and lifecycle | Preference is local to the browser and synthesis is the default. Downloads require confirmation. Stop and transport changes cancel pending onsets, and normal completion allows release tails. Downloads and instrument settings live outside practice data and backups. |
+
+Full pedal modelling remains a separate task.
+
+## Acceptance evidence
+
+- FFmpeg decoded all 30 MP3s. The manifest byte counts and SHA-256 hashes matched the shipped assets.
+- Headless Chromium decoded the complete pack at 44.1 kHz into 52,517,320 bytes of mono float32 buffers. Repeated previews reused the decoded bank.
+- Chromium passed first-launch synthesis, missing-pack fallback, download cancellation followed by partial reuse, offline relaunch and sample playback, removal, and preservation of the selected instrument across fallback. Full backup exports were byte-for-byte identical before installation, after installation and after removal.
+- Chromium passed preview onset and pitch mapping, legacy exercise demo start and stop, and a structured demo with four count-in beats at 60 BPM, a simultaneous first chord, cancellation on pause, and resumption.
+- Pending on iPad Safari and the installed app: compare identical passages on speakers and headphones, assess low and high registers and release sound, and exercise background/resume, storage pressure and repeated sessions. Exhaustive loop, tempo-change and cross-version update acceptance also remains open.

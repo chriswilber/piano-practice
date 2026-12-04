@@ -1,9 +1,9 @@
 const scope = self.registration.scope;
 const cachePrefix = 'piano-studio:' + scope;
-const release = 9;
+const release = 10;
 const cacheName = cachePrefix + ':v' + release;
 const entry = new URL('index.html', scope).href;
-const assets = ['manifest.webmanifest', 'piano-192.png', 'piano-512.png', 'music.js', 'lessons.js']
+const assets = ['manifest.webmanifest', 'piano-192.png', 'piano-512.png', 'music.js', 'lessons.js', 'piano-instrument.js', 'piano-samples.json']
     .map(path => new URL(path, scope).href);
 
 self.addEventListener('install', event => {

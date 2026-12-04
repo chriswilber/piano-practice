@@ -794,11 +794,12 @@ const Studio = (() => {
         const host = $('studioPreview');
         host.innerHTML = `<h3>Preview · ${esc(stage.name)}</h3>${scoreTable(score,stage)}
             <button id="playPreview">Play demo</button> <button class="alt" id="stopPreview">Stop demo</button>
-            <p role="status" id="previewStatus"></p>`;
+            <p role="status" id="previewInstrumentStatus"></p><p role="status" id="previewStatus"></p>`;
         $('playPreview').onclick = async () => {
             stopTransport();
             transport = createTransport({
                 score,stage:{...stage,reps:1,completion:'reps'},sound:'both',volume:.65,click:true,subdivide:false,loop:false,
+                report: text => { $('previewInstrumentStatus').textContent = text; },
                 update(position,done) {
                     const status = $('previewStatus');
                     if (status) status.textContent = done ? 'Demo complete.' : position < 0 ? 'Count-in…' :
@@ -807,7 +808,10 @@ const Studio = (() => {
             });
             try { await transport.start(); } catch (error) { msg(error); }
         };
-        $('stopPreview').onclick = stopTransport;
+        $('stopPreview').onclick = () => {
+            stopTransport();
+            $('previewInstrumentStatus').textContent = '';
+        };
     }
 
     function previewRhythm(item,symbol) {
@@ -826,7 +830,7 @@ const Studio = (() => {
         previewStage(lesson,stage,[item]);
     }
 
-    function createTransport({score,stage,sound,volume,click,subdivide,loop,initial,update,played}) {
+    function createTransport({score,stage,sound,volume,click,subdivide,loop,initial,update,played,report}) {
         const music = score.ticks ? M.hits(score) : [];
         const tickSeconds = score.secondsPerTick || 1;
         const count = score.countTicks;
@@ -844,6 +848,7 @@ const Studio = (() => {
         let noteIndex = 0;
         let playCycle = 0;
         let nextClick = 0;
+        let instrument;
 
         function lengthAt(time) {
             return Math.min(finish,Math.max(-count,(time-origin)/tickSeconds));
@@ -871,7 +876,7 @@ const Studio = (() => {
                     const at = origin + tick * tickSeconds;
                     const end = origin + (playCycle * cycle + note.end) * tickSeconds;
                     if (at >= ac.currentTime - .01 && end > at) {
-                        for (const pitch of note.notes) pianoNote(pitch,at,end,
+                        for (const pitch of note.notes) instrument.note(pitch,at,end,
                             (note.hand === 'lh' ? .08 : .062) * (note.accent ? 1.25 : 1));
                     }
                 }
@@ -883,7 +888,7 @@ const Studio = (() => {
         function paint() {
             const here = lengthAt(ac.currentTime);
             if (here >= finish) {
-                pause();
+                pause(true);
                 update(finish,true);
             } else {
                 update(here,false);
@@ -897,6 +902,12 @@ const Studio = (() => {
             ac = ac || new (window.AudioContext || window.webkitAudioContext)();
             await ac.resume();
             if (attempt !== generation) return;
+            if (music.length && sound !== 'metronome') {
+                instrument = await PianoInstrument.prepare(ac, text => {
+                    if (attempt === generation) report(text);
+                });
+            }
+            if (attempt !== generation) return;
             origin = ac.currentTime + .08 - position * tickSeconds;
             playCycle = cycle ? Math.floor(Math.max(0,position)/cycle) : 0;
             noteIndex = 0;
@@ -907,16 +918,19 @@ const Studio = (() => {
             frame = requestAnimationFrame(paint);
         }
 
-        function pause() {
+        function pause(letPianoRelease = false) {
             generation++;
-            if (!started) return;
+            if (!started) {
+                stopAudio();
+                return;
+            }
             const here = lengthAt(ac.currentTime);
             played?.(Math.max(0,Math.max(0,here)-Math.max(0,position))*tickSeconds,here);
             position = here;
             started = false;
             clearInterval(timer);
             cancelAnimationFrame(frame);
-            stopAudio();
+            stopAudio('Playback stopped', letPianoRelease);
         }
 
         return {start,pause,get position(){return position;},get running(){return started;},get target(){return finish;}};
@@ -1310,6 +1324,7 @@ const Studio = (() => {
             const sectionCapture = typeof capture !== 'undefined' && capture;
             if (sectionCapture) { error.textContent = 'Finish the recording before starting playback.'; return; }
             try {
+                error.textContent = '';
                 if (action === 'pause') {
                     transport?.pause();
                     error.textContent = 'Paused.';
@@ -1317,7 +1332,6 @@ const Studio = (() => {
                 }
                 if (action === 'resume' && transport && transport.position < transport.target) {
                     await transport.start();
-                    error.textContent = '';
                     return;
                 }
                 const score = scoreFor();
@@ -1335,6 +1349,7 @@ const Studio = (() => {
                 transport = createTransport({
                     score,stage,sound:demo ? state.sound : 'metronome',volume:state.volume,
                     click:!demo || state.click,subdivide:state.subdivide,loop:demo && state.loop,
+                    report: text => { error.textContent = text; },
                     initial: !demo && action === 'resume' ? state.result.position : null,
                     update(position,done) {
                         if (!demo) state.result.position = position;
@@ -1344,7 +1359,6 @@ const Studio = (() => {
                 });
                 if (!demo) state.result.prescribed = M.copy(prescribed);
                 await transport.start();
-                error.textContent = '';
             } catch (problem) { error.textContent = problem.message; }
         };
     }

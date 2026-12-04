@@ -1,0 +1,254 @@
+{
+  "id": "salamander-grand",
+  "version": 1,
+  "name": "Acoustic grand",
+  "recordings": "Salamander Grand Piano V3",
+  "author": "Alexander Holm",
+  "source": "https://archive.org/details/SalamanderGrandPianoV3",
+  "distribution": "https://www.npmjs.com/package/@audio-samples/piano-mp3-velocity8/v/1.0.5",
+  "license": "CC BY 3.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+  "downloadBytes": 2405544,
+  "samples": [
+    {
+      "id": "21-v8",
+      "midi": 21,
+      "velocityLayer": 8,
+      "url": "./audio/salamander-v1/21.mp3",
+      "bytes": 96812,
+      "sha256": "7765c789b0be58d721d4b1d1e5d4f074274ecd9cf4dd6f0e43d4d07c7d9541b0"
+    },
+    {
+      "id": "24-v8",
+      "midi": 24,
+      "velocityLayer": 8,
+      "url": "./audio/salamander-v1/24.mp3",
+      "bytes": 96812,
+      "sha256": "a332921f9cca0d4c43980453dcba65d42b34126c2975d8b61f8f8fcecafa4715"
+    },
+    {
+      "id": "27-v8",
+      "midi": 27,
+      "velocityLayer": 8,
+      "url": "./audio/salamander-v1/27.mp3",
+      "bytes": 96812,
+      "sha256": "3cd7f9391bc60d9775168445461b6dd1bf848b576214dfd29383271f94ecbce0"
+    },
+    {
+      "id": "30-v8",
+      "midi": 30,
+      "velocityLayer": 8,
+      "url": "./audio/salamander-v1/30.mp3",
+      "bytes": 96812,
+      "sha256": "0ee8305c175ad628ab876e85bb72cccdbb5d4f1ed92f1e01a0946034f893201f"
+    },
+    {
+      "id": "33-v8",
+      "midi": 33,
+      "velocityLayer": 8,
+      "url": "./audio/salamander-v1/33.mp3",
+      "bytes": 96812,
+      "sha256": "fcd04eaaf86274ca422cb5cd17abeca153cab2090e5fc46dcc44666e63e5e14f"
+    },
+    {
+      "id": "36-v8",
+      "midi": 36,
+      "velocityLayer": 8,
+      "url": "./audio/salamander-v1/36.mp3",
+      "bytes": 96812,
+      "sha256": "c1ab066be29d1f7349732b72ac45c5bc262133b59cf58bb4004d24e34fe618c0"
+    },
+    {
+      "id": "39-v8",
+      "midi": 39,
+      "velocityLayer": 8,
+      "url": "./audio/salamander-v1/39.mp3",
+      "bytes": 96812,
+      "sha256": "15f570f6177817d472d6641cf84fac1c4045254c67a3c8712361d68461c6df0c"
+    },
+    {
+      "id": "42-v8",
+      "midi": 42,
+      "velocityLayer": 8,
+      "url": "./audio/salamander-v1/42.mp3",
+      "bytes": 96812,
+      "sha256": "a051e664eb43b2b0718afccf412b7435a0858539ffc5f28f194ca823aa1f2779"
+    },
+    {
+      "id": "45-v8",
+      "midi": 45,
+      "velocityLayer": 8,
+      "url": "./audio/salamander-v1/45.mp3",
+      "bytes": 96812,
+      "sha256": "d2028cd8d1b939f785bd199f37f45cd75e7ed5fb9ee4a6848309a9c2a7405d98"
+    },
+    {
+      "id": "48-v8",
+      "midi": 48,
+      "velocityLayer": 8,
+      "url": "./audio/salamander-v1/48.mp3",
+      "bytes": 96812,
+      "sha256": "8ed4f4f62d17610b985e0d81755f33a9ed31a1df371bfd9548c35a477d1635df"
+    },
+    {
+      "id": "51-v8",
+      "midi": 51,
+      "velocityLayer": 8,
+      "url": "./audio/salamander-v1/51.mp3",
+      "bytes": 96812,
+      "sha256": "632da436e5fe0d3257c8c822eebbe72f2dfe4d2a1bcdcbb4c43209d89d5b9dba"
+    },
+    {
+      "id": "54-v8",
+      "midi": 54,
+      "velocityLayer": 8,
+      "url": "./audio/salamander-v1/54.mp3",
+      "bytes": 96812,
+      "sha256": "6433fe91b2331ec634b86e00427185327407ba988488f9af6d5257b2a6fae36a"
+    },
+    {
+      "id": "57-v8",
+      "midi": 57,
+      "velocityLayer": 8,
+      "url": "./audio/salamander-v1/57.mp3",
+      "bytes": 96812,
+      "sha256": "a8659fa70d60a1dfb4785abd67c0c0206990243b3ee88881b2f4acdfe54d8ce3"
+    },
+    {
+      "id": "60-v8",
+      "midi": 60,
+      "velocityLayer": 8,
+      "url": "./audio/salamander-v1/60.mp3",
+      "bytes": 96812,
+      "sha256": "6413b48bdc88ab3d545451a1510b38aa78d2590331463b39b32bac3a7d46a53b"
+    },
+    {
+      "id": "63-v8",
+      "midi": 63,
+      "velocityLayer": 8,
+      "url": "./audio/salamander-v1/63.mp3",
+      "bytes": 96812,
+      "sha256": "12e9611e2a76586d25792acc55daa7a0f240cec732bc80605a14ff161293bbf2"
+    },
+    {
+      "id": "66-v8",
+      "midi": 66,
+      "velocityLayer": 8,
+      "url": "./audio/salamander-v1/66.mp3",
+      "bytes": 96812,
+      "sha256": "a4fc8897b58a1ce84c28a33cc81e8d2b47d3c0e93ac36b1db1f95ef82052e523"
+    },
+    {
+      "id": "69-v8",
+      "midi": 69,
+      "velocityLayer": 8,
+      "url": "./audio/salamander-v1/69.mp3",
+      "bytes": 96812,
+      "sha256": "0f35e59604dd2538f6156eb2855755acebf8ef85fe0f2d4018ef355cdc6252e2"
+    },
+    {
+      "id": "72-v8",
+      "midi": 72,
+      "velocityLayer": 8,
+      "url": "./audio/salamander-v1/72.mp3",
+      "bytes": 96812,
+      "sha256": "d8da9b7c6acc68089fa1950dc98650efbffe746a53dbfe16831ab4dfe547a7d6"
+    },
+    {
+      "id": "75-v8",
+      "midi": 75,
+      "velocityLayer": 8,
+      "url": "./audio/salamander-v1/75.mp3",
+      "bytes": 96812,
+      "sha256": "470895b97eda13a785db3b79cedf19fbdcec5eebe624d8e6b8cea8f70ae4676b"
+    },
+    {
+      "id": "78-v8",
+      "midi": 78,
+      "velocityLayer": 8,
+      "url": "./audio/salamander-v1/78.mp3",
+      "bytes": 95948,
+      "sha256": "b4110f9e853d2046d23eb591768132df109901d546d929f2b9fa9982c6e183c7"
+    },
+    {
+      "id": "81-v8",
+      "midi": 81,
+      "velocityLayer": 8,
+      "url": "./audio/salamander-v1/81.mp3",
+      "bytes": 85004,
+      "sha256": "866995a516ff7d96b139f3b979e4b666014a22d04938fd09447577d6b16cb668"
+    },
+    {
+      "id": "84-v8",
+      "midi": 84,
+      "velocityLayer": 8,
+      "url": "./audio/salamander-v1/84.mp3",
+      "bytes": 50444,
+      "sha256": "b22be92e838ef86609b835035dac5598bbe4602b6648e839c47fd4b3574a9a00"
+    },
+    {
+      "id": "87-v8",
+      "midi": 87,
+      "velocityLayer": 8,
+      "url": "./audio/salamander-v1/87.mp3",
+      "bytes": 54476,
+      "sha256": "3ec81b804a15d730b5afbf6be60729da156bfc786fe1a49b8df459b2b41b05e6"
+    },
+    {
+      "id": "90-v8",
+      "midi": 90,
+      "velocityLayer": 8,
+      "url": "./audio/salamander-v1/90.mp3",
+      "bytes": 47564,
+      "sha256": "031e33795628e38363b2e2170307aad82d82ba732ce2d3af5000d835c13f79d2"
+    },
+    {
+      "id": "93-v8",
+      "midi": 93,
+      "velocityLayer": 8,
+      "url": "./audio/salamander-v1/93.mp3",
+      "bytes": 55340,
+      "sha256": "4425109020a6364e277168fe98053707f6c4c5ad335ffed7b4c4ab46eb731668"
+    },
+    {
+      "id": "96-v8",
+      "midi": 96,
+      "velocityLayer": 8,
+      "url": "./audio/salamander-v1/96.mp3",
+      "bytes": 33452,
+      "sha256": "0b73b650a782242a468411e08dfe9708127b1e2b5b02da92d9763ef6dd1a2bae"
+    },
+    {
+      "id": "99-v8",
+      "midi": 99,
+      "velocityLayer": 8,
+      "url": "./audio/salamander-v1/99.mp3",
+      "bytes": 39788,
+      "sha256": "f0739d99c8edf32e36f21fe2870b15e4088b1bfe1576758bbdf26be2e767ec86"
+    },
+    {
+      "id": "102-v8",
+      "midi": 102,
+      "velocityLayer": 8,
+      "url": "./audio/salamander-v1/102.mp3",
+      "bytes": 39500,
+      "sha256": "d6c12167b04502a494c2d8391513729a8ade57f1e6ace168d4dac04842d226a4"
+    },
+    {
+      "id": "105-v8",
+      "midi": 105,
+      "velocityLayer": 8,
+      "url": "./audio/salamander-v1/105.mp3",
+      "bytes": 32876,
+      "sha256": "1a2da0264b4b3a9f4664775ffb61478f15b49fca8dd41df2eb5077c8f8ee2b4d"
+    },
+    {
+      "id": "108-v8",
+      "midi": 108,
+      "velocityLayer": 8,
+      "url": "./audio/salamander-v1/108.mp3",
+      "bytes": 31724,
+      "sha256": "f0da252555fbf606efcfe9940571a20d98eb698a83bb0f75399bd36ac6268821"
+    }
+  ]
+}

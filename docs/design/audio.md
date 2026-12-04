@@ -1,6 +1,6 @@
 # Audio design: sampled piano and sustain
 
-Status: agreed direction; implementation pending verification. See [implementation plan](../IMPLEMENTATION-PLAN.md).
+The sampled instrument is implemented in release 10. iPad acceptance and independent sustain remain open. See the [implementation plan](../IMPLEMENTATION-PLAN.md).
 
 Use optional sampled acoustic piano playback with existing synthesis as fallback. Evaluate Salamander Grand Piano, verifying licence, attribution, size, register, velocity layers and iPad performance. Retain existing Web Audio timing where practical; introduce additional libraries only if justified. Cache samples locally (IndexedDB is a candidate), support offline playback after download and recover from failed downloads or eviction. Exclude samples from practice exports. No backend.
 
@@ -15,6 +15,6 @@ Articulation changes key hold without changing onset timing. Later add velocity,
 4. Add articulation and dynamics; demonstrate contrast without timing changes and preserve old content defaults and export round trips.
 5. Evaluate further pedal modes and authored expression after listening acceptance.
 
-Open decisions: sample pack, licence, cache technology, memory budget, pedal timing and default levels.
+Open decisions include pedal timing and default levels. The [sampled piano implementation record](sampled-piano-implementation.md#implementation-record) documents the selected pack, licence, cache and memory measurements.
 
 Detailed development task: [Sampled acoustic piano implementation](sampled-piano-implementation.md).
