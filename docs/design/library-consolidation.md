@@ -1,6 +1,6 @@
 # Library consolidation and navigation redesign
 
-Agreed direction, 5 December 2026. Consolidate legacy Exercise library into Lesson library and separate musical content from executable code. Provide create, edit, duplicate, delete and export for lessons, rhythms and practice plans; reuse existing editors. Use existing JSON schema for supplied content, stable IDs, validation, offline caching and preserve local edits and deletions across upgrades. Proposed content/manifest.json and lessons/, songs/, rhythms/, plans/ directories.
+Agreed direction, 5 December 2026. Consolidate legacy Exercise library into Lesson library and separate musical content from executable code. Provide create, edit, duplicate, delete and export for lessons, rhythms and practice plans; reuse existing editors. Use the existing JSON schema for optional user imports, with stable IDs and validation. Save imported content locally for offline use and preserve local edits and deletions across upgrades. App installation and startup do not load practice material.
 
 Migrate supplied and personal legacy exercises and weekly plans safely and idempotently, preserve history and recordings, remove redundant legacy interfaces and playback paths after verification; retain older backup import compatibility. Block deletion that would break references, explain dependencies, confirm deletion, never cascade automatically. Preserve history snapshots.
 

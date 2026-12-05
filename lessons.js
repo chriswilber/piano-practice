@@ -81,7 +81,7 @@ const Studio = (() => {
                     '<button data-practice="planner">Open Practice planner</button>'}
             </article><article><h3>Practise an individual lesson</h3>
                 ${lessons.length ? `<label>Lesson<select id="choosePracticeLesson">${nameList(lessons,'')}</select></label>
-                    <button data-practice="lesson">Practise selected lesson</button>` : '<p>Create or import a lesson to practise it here.</p>'}
+                    <button data-practice="lesson">Practise selected lesson</button>` : '<p>Create a lesson or open Data &amp; review to import practice material.</p>'}
             </article><p id="practiceMessage" role="status"></p>`;
         for (const control of view.querySelectorAll('[data-practice]')) control.onclick = () => {
             try {
@@ -1183,7 +1183,8 @@ const Studio = (() => {
 
     function importMarkup() {
         return `<article><h3>Lesson and plan files</h3>
-            <p>Import a lesson, rhythm library or practice plan. The preview shows what will be added.</p>
+            <p>Choose a JSON file to import lessons, rhythms or practice plans. Imported material is saved on this device.</p>
+            <p><a href="./content/studio-v1.json" download="piano-practice-starter.json">Download optional starter material (JSON)</a></p>
             <label for="studioImport">Import content JSON</label>
             <input id="studioImport" type="file" accept=".json,application/json"
                 onchange="Studio.previewImport(this.files[0]); this.value=''">
