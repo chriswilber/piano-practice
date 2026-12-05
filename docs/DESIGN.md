@@ -6,10 +6,11 @@ Piano Practice Studio helps a pianist turn exercises and songs into repeatable p
 
 The app is a static web app hosted on GitHub Pages. It runs entirely in the browser with in-memory working state and browser-local persistence. There is no backend, account, API or automatic device sync.
 
-- [index.html](../index.html) provides the app shell, localStorage persistence, session history, microphone recording, full backup and shared Web Audio synthesis. The existing Exercise library and Weekly plans remain available.
+- [index.html](../index.html) provides the app shell, localStorage persistence, session history, microphone recording, full backup and shared Web Audio synthesis.
 - [music.js](../music.js) validates musical content and resolves a practice stage into a timed score, note events and a duration estimate.
 - [lessons.js](../lessons.js) provides the lesson and rhythm libraries, editors, planner, structured player and content exchange. The player uses the resolved score for cues, demonstration and metronome timing.
-- [sw.js](../sw.js) caches the app shell for offline use after an online visit. The [web app manifest](../manifest.webmanifest) supports installation.
+- [content-library.js](../content-library.js) validates supplied and imported bundles, migrates older backups and tracks supplied IDs already loaded. [The supplied content manifest](../content/manifest.json) lists data bundles using the portable content schema.
+- [sw.js](../sw.js) caches the app shell and content files for offline use after an online visit. The [web app manifest](../manifest.webmanifest) supports installation.
 
 ## Lessons, rhythms and songs
 
@@ -21,7 +22,7 @@ Reusable patterns are defined per hand with subdivisions, rests, holds, simultan
 
 ## Practice and review
 
-A plan selects lessons and stages with prescribed variation, key, section or chord range, rhythm, tempo and repetition or time targets. Estimates use the same resolved score as playback and include count-ins, retry allowances, partial attempts and preparation, reset, transition and reflection time. Structured timed stages round up to whole cycles. In 6/8 with a dotted-crotchet beat, there are two tempo beats per bar.
+A plan selects lessons and stages with prescribed variation, key, section or chord range, rhythm, tempo and repetition or time targets. Estimates use the same resolved score as playback and include count-ins, retry allowances, partial attempts and preparation, reset, transition and reflection time. Structured timed stages can end at the exact duration or round up to whole cycles. The current plan is saved locally. A lesson can also run its default stages directly. In 6/8 with a dotted-crotchet beat, there are two tempo beats per bar.
 
 The player provides count-in, metronome, demo, per-hand playback, progress and current and upcoming harmony. Pause and resume preserve position. A restarted attempt gets a fresh count-in. The pianist confirms completion and can capture a take, rate the stage and add comments. History retains the lesson, plan and settings used so later library edits do not reinterpret a past session.
 
@@ -29,7 +30,7 @@ The player provides count-in, metronome, demo, per-hand playback, progress and c
 
 Full JSON backups move or restore the device's data, including saved recordings where present. Restore explicitly replaces the destination's data. Content JSON is a separate exchange format for lessons, rhythms and plans with their dependencies. It previews changes, keeps existing IDs by default and requires explicit replacement for differing records. Review text is for sharing feedback and excludes audio. The [content schema](../content-schema.json) and [example](../example-content.json) are the authoring references.
 
-Demos currently use oscillator synthesis. The proposed audio upgrade keeps Web Audio timing and adds an optional sampled acoustic piano with local caching and a synthesis fallback. Note onset, key hold, acoustic release and pedal state are separate controls. Sample assets are application resources and stay outside practice backups. The [implementation plan](IMPLEMENTATION-PLAN.md) defines the scope and acceptance for this proposal.
+Demos use the optional sampled acoustic piano with local caching and oscillator synthesis as a fallback. Both use the same Web Audio transport. Note onset, key hold, acoustic release and pedal state are separate controls. Sample assets are application resources and stay outside practice backups. The [implementation plan](IMPLEMENTATION-PLAN.md) defines the scope and acceptance for this proposal.
 
 ## Working across chats
 
@@ -41,6 +42,7 @@ The architecture and design chat owns requirements, design choices, priorities a
 - [Practice planning, playback and review](design/practice-workflow.md)
 - [Browser persistence and content exchange](design/data-exchange.md)
 - [Sampled piano, sustain and expression](design/audio.md)
+- [Library consolidation and navigation](design/library-consolidation-implementation.md)
 
 The central implementation plan remains authoritative for priorities and acceptance status. Detailed designs distinguish agreed direction from proposals and do not imply implementation or device verification.
 

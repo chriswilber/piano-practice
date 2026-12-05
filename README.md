@@ -35,7 +35,7 @@ particular time without shortening the chord. Write one figure per line,
 for example `LH replace 3.5 0.5 F#3`. This plays F♯3 half a beat before the
 end of a four-beat chord. `replace` interrupts the pattern in that hand
 only. `add` plays alongside it. Time is measured in tempo beats from the
-start of the chord. The player lists the figures under **Timed notes**.
+start of the chord. The player shows the figures in the relevant beat of the bar guidance.
 Use **Bass octave** on an individual chord when the bass should move to a
 different register, or enter a chord such as `Dsus4` for a sustained
 suspension.
@@ -47,25 +47,31 @@ available to plans that already reference them.
 
 ## Practise and review
 
-1. In **Practice planner**, choose **Start practice session** beside a plan.
-   **Start** runs the count-in and metronome. **Play demo** plays the same
-   score. The player shows the current chord, the notes and rhythm for each
-   hand, and what comes next. The bar display shows when each chord changes
-   and how much of it remains. In 6/8, a dotted-crotchet tempo counts two main
-   beats per bar.
-2. Use **Playback and practice settings** to hear one hand at a time or
-   adjust a permitted key, voicing, rhythm, or tempo for this session.
-   **Pause** and **Resume** keep your place. **Restart attempt** begins
-   again with a count-in and records an explicit retry.
-3. Optionally record a take and listen back. **Re-record section** replaces
-   it when the new recording is ready. Enter the cycles you completed,
-   confirm the stage yourself, and add your rating and comments.
-4. Choose **End session** to add overall feedback and save. **History**
-   shows results and recordings using the lesson and plan as they were
-   when you practised.
+1. Open **Practice**, choose a current practice plan, and select **Start
+   practice**. Starting a plan from **Practice planner** also selects it.
+   To practise a lesson by itself, choose it under **Practise an individual
+   lesson**. The app uses its default stages.
+2. **Start** runs the count-in and metronome for a structured stage. **Play
+   demo** plays the same score. The chord chart and bar guidance show the
+   rhythm and voicing for each hand. Written lessons offer a timer and an
+   optional metronome.
+3. Use **Playback and practice settings** to hear one hand at a time or
+   adjust a permitted key, voicing, rhythm, or tempo. **Pause** and
+   **Resume** keep your place. Select a bar while stopped to start an
+   attempt from that bar with a fresh count-in.
+4. Optionally record a take, enter the cycles you completed and add your
+   rating and comments. **End session** opens the overall review. **History**
+   keeps the ratings, notes and recordings with the practice material as it
+   was when you played it.
 
-Existing plans and demos are available through **Weekly plans** in the
-planner and **Exercise library** in the lesson library.
+Use **Resume practice** on the Practice home screen to return to an unfinished
+session in the open app. A session stays open while you browse the libraries
+or choose the next plan. Finish and save it before closing or updating the app.
+
+The original exercises are in **Lesson library**. Older weekly plans move to
+**Practice planner** on upgrade or when you restore an older backup. A lesson
+or rhythm in use can be archived or removed from its dependents before deletion.
+Deleting a plan leaves its lessons available.
 
 ## Read and write chord voicings
 
@@ -90,7 +96,7 @@ stays on the device when the app restarts.
 
 Practice data is saved in the browser or installed app you use. To back it
 up or move it to another device, choose **Data & review → Export full backup**.
-The JSON file includes plans, history, and available recordings. Open
+The JSON file includes your libraries, current plan selection, history and available recordings. Open
 **Import full backup** on the destination to load it. Importing replaces the
 practice data on that device, so export a backup there first if you want
 to keep its current data.
@@ -110,6 +116,9 @@ them. A full backup is separate and restores the entire local copy.
 For authoring outside the app, start with the [example content file](example-content.json)
 and use the [content schema](content-schema.json) for field names.
 The app also checks musical compatibility and references when importing.
+The [supplied content manifest](content/manifest.json) lists bundles in the
+same format. Use stable IDs for new material. Upgrades add new supplied IDs
+and keep local edits and deletions.
 The example includes a song with changing accompaniment and a slash-chord
 plan. The slash-chord example plays G/B and D/F♯ for two beats each, then
 offers a transposed voicing stage, a passing bass note, and a four-bar D chord.
@@ -122,7 +131,7 @@ offers a transposed voicing stage, a passing bass note, and a four-bar D chord.
 
 ### Demo piano sound
 
-Open **Data & review → Piano sound** to download the optional acoustic grand
+Open **Settings → Piano sound** to download the optional acoustic grand
 (2.41 MB), select it for demos, or preview either instrument. After installation
 the samples play offline in the same browser or installed app. Browser storage
 can be cleared or evicted. If that happens, demos use synthesis and tell you

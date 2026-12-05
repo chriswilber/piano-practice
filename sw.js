@@ -1,9 +1,9 @@
 const scope = self.registration.scope;
 const cachePrefix = 'piano-studio:' + scope;
-const release = 11;
+const release = 12;
 const cacheName = cachePrefix + ':v' + release;
 const entry = new URL('index.html', scope).href;
-const assets = ['manifest.webmanifest', 'piano-192.png', 'piano-512.png', 'music.js', 'chord-chart.js', 'chord-chart.css', 'lessons.js', 'piano-instrument.js', 'piano-samples.json']
+const assets = ['manifest.webmanifest', 'piano-192.png', 'piano-512.png', 'music.js', 'chord-chart.js', 'chord-chart.css', 'lessons.js', 'navigation.css', 'content-library.js', 'content/manifest.json', 'content/studio-v1.json', 'piano-instrument.js', 'piano-samples.json']
     .map(path => new URL(path, scope).href);
 
 self.addEventListener('install', event => {
@@ -72,6 +72,17 @@ self.addEventListener('fetch', event => {
         event.respondWith((async () => {
             const cache = await caches.open(cacheName);
             return await cache.match(entry) || fetch(request);
+        })());
+    } else if (url.href.startsWith(new URL('content/',scope).href) && url.pathname.endsWith('.json')) {
+        event.respondWith((async () => {
+            const cache = await caches.open(cacheName);
+            try {
+                const response = await fetch(request);
+                if (response.ok) await cache.put(url.href,response.clone());
+                return response;
+            } catch {
+                return await cache.match(url.href) || Response.error();
+            }
         })());
     } else if (assets.includes(url.href)) {
         event.respondWith((async () => {

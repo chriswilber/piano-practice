@@ -23,7 +23,7 @@
     "unit": {"enum": ["semibreve", "minim", "dotted crotchet", "crotchet", "quaver", "semiquaver"]},
     "tempo": {"type": "number", "minimum": 30, "maximum": 240},
     "count": {"type": "integer", "minimum": 0, "maximum": 2},
-    "minutes": {"type": "number", "minimum": 0.1, "maximum": 120},
+    "minutes": {"type": "number", "minimum": 0, "maximum": 150119987579016.5},
     "choices": {
       "type": "object",
       "required": ["rhAllowed", "lhAllowed"],
@@ -44,6 +44,7 @@
             "metre": {"anyOf": [{"$ref": "#/$defs/metre"}, {"const": ""}]},
             "unit": {"anyOf": [{"$ref": "#/$defs/unit"}, {"const": ""}]},
             "notation": {"type": "string", "minLength": 1},
+            "holdToChordEnd": {"type": "boolean"},
             "bars": {"type": "integer", "minimum": 1, "maximum": 32},
             "accents": {"type": "array", "items": {"type": "integer", "minimum": 1}},
             "sizes": {"type": "array", "items": {"type": "integer", "minimum": 1, "maximum": 16}},
@@ -161,6 +162,7 @@
             "section": {"type": "string"}, "variation": {"type": "string"}, "key": {"type": "string"},
             "rh": {"type": "string"}, "lh": {"type": "string"}, "mode": {"enum": ["authored", "block"]},
             "tempo": {"$ref": "#/$defs/tempo"}, "count": {"$ref": "#/$defs/count"},
+            "exactTime": {"type": "boolean"},
             "instructions": {"type": "string"}, "success": {"type": "string"}
           }
         },
