@@ -49,3 +49,7 @@ The central implementation plan remains authoritative for priorities and accepta
 ## Agreed practice screen redesign (5 December 2026)
 
 See [Chord chart and practice screen redesign](design/chord-chart-and-practice-screen.md) for the authoritative new presentation requirements, hint authoring, compact note notation, progressive disclosure and reference lesson. This supersedes earlier practice-screen presentation descriptions, not the musical model or timing engine.
+
+## Agreed musical preview and transport separation (5 December 2026)
+
+See [Musical preview and transport separation](design/musical-preview-and-transport.md). Share score resolution and scheduling, not activity state. Provide seekable passage demonstrations in the editor and practice screen, including unsaved edits, with independent demo controls and preserved practice state.
