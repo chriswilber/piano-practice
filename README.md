@@ -51,11 +51,10 @@ available to plans that already reference them.
    practice**. Starting a plan from **Practice planner** also selects it.
    To practise a lesson by itself, choose it under **Practise an individual
    lesson**. The app uses its default stages.
-2. **Start** runs the count-in and metronome for a structured stage. **Play
-   demo** plays the same score. The chord chart and bar guidance show the
+2. **Start** runs the count-in and metronome for a structured stage. **Demonstration** plays the same score with its own tempo, hands and click. The chord chart and bar guidance show the
    rhythm and voicing for each hand. Written lessons offer a timer and an
    optional metronome.
-3. Use **Playback and practice settings** to hear one hand at a time or
+3. Use **Practice and shared musical settings** to hear one hand at a time or
    adjust a permitted key, voicing, rhythm, or tempo. **Pause** and
    **Resume** keep your place. Select a bar while stopped to start an
    attempt from that bar with a fresh count-in.
@@ -63,6 +62,16 @@ available to plans that already reference them.
    rating and comments. **End session** opens the overall review. **History**
    keeps the ratings, notes and recordings with the practice material as it
    was when you played it.
+
+Open **Demonstration** to hear a passage. Tap a bar on the demo chart to
+seek, or choose an inclusive first and last bar and enable **Repeat demo
+range**. **Restart demo** starts at the selected bar. **Resume demo**
+continues from where you paused. Return with the practice **Resume**
+button to continue your attempt.
+
+In the Lesson builder, **Play this chord** auditions the chord row. Under
+**Chord chart and hints**, select a bar and choose **Play this bar** or
+**Play passage**. All three use the current unsaved draft.
 
 Use **Resume practice** on the Practice home screen to return to an unfinished
 session in the open app. A session stays open while you browse the libraries
@@ -145,6 +154,6 @@ reinstall the pack, or remove it here. Practice backups exclude the instrument.
 
 Structured practice stages show a chord chart above the beat indicator and
 left- and right-hand bar guidance. Select a bar while stopped to inspect it or
-restart there. **Playback and practice settings** controls which guidance and
+restart there. **Practice and shared musical settings** controls which guidance and
 hints appear. In the Lesson builder, open **Chord chart and hints** to preview
 the variation, set phrase breaks and edit the generated hints.

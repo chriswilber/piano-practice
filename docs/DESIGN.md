@@ -52,4 +52,4 @@ See [Chord chart and practice screen redesign](design/chord-chart-and-practice-s
 
 ## Agreed musical preview and transport separation (5 December 2026)
 
-See [Musical preview and transport separation](design/musical-preview-and-transport.md). Share score resolution and scheduling, not activity state. Provide seekable passage demonstrations in the editor and practice screen, including unsaved edits, with independent demo controls and preserved practice state.
+See [Musical preview and transport separation](design/musical-preview-and-transport.md). Share score resolution and scheduling, not activity state. Release 14 provides seekable passage demonstrations in the editor and practice screen, including unsaved edits, with independent demo controls and preserved practice state.
