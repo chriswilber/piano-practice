@@ -5,7 +5,7 @@
   "required": ["format", "version", "rhythms", "lessons", "plans"],
   "properties": {
     "format": {"const": "piano-studio-content"},
-    "version": {"enum": [1, 2]},
+    "version": {"enum": [1, 2, 3]},
     "rhythms": {"type": "array", "items": {"$ref": "#/$defs/rhythm"}},
     "lessons": {"type": "array", "items": {"$ref": "#/$defs/lesson"}},
     "plans": {"type": "array", "items": {"$ref": "#/$defs/plan"}}
@@ -58,7 +58,41 @@
       "required": ["root", "quality"],
       "properties": {
         "root": {"$ref": "#/$defs/key"},
-        "quality": {"enum": ["", "m", "dim", "aug", "7", "maj7", "m7"]}
+        "quality": {"enum": ["", "m", "dim", "aug", "7", "maj7", "m7", "sus2", "sus4"]}
+      }
+    },
+    "barNumbers": {"type": "array", "items": {"type": "integer", "minimum": 1, "maximum": 256}},
+    "chartLayout": {
+      "type": "object",
+      "properties": {
+        "breaks": {"$ref": "#/$defs/barNumbers"},
+        "repeatStarts": {"$ref": "#/$defs/barNumbers"},
+        "repeatEnds": {"$ref": "#/$defs/barNumbers"},
+        "endings": {"type": "array", "items": {
+          "type": "object", "required": ["bar", "number"],
+          "properties": {
+            "bar": {"type": "integer", "minimum": 1, "maximum": 256},
+            "number": {"type": "integer", "minimum": 1, "maximum": 9}
+          }
+        }}
+      }
+    },
+    "chartHint": {
+      "type": "object", "required": ["id"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "hidden": {"type": "boolean"}, "text": {"type": "string"},
+        "basis": {"type": "string"}, "key": {"type": "string"},
+        "offset": {"type": "integer", "minimum": 0, "maximum": 98303}
+      }
+    },
+    "timedFigure": {
+      "type": "object", "required": ["hand", "mode", "offset", "ticks", "notes"],
+      "properties": {
+        "id": {"$ref": "#/$defs/id"}, "hand": {"enum": ["LH", "RH"]}, "mode": {"enum": ["add", "replace"]},
+        "offset": {"type": "integer", "minimum": 0}, "ticks": {"type": "integer", "minimum": 1},
+        "notes": {"type": "array", "minItems": 1, "maxItems": 16,
+          "items": {"type": "integer", "minimum": -96, "maximum": 96}}
       }
     },
     "event": {
@@ -78,7 +112,10 @@
           "items": {"type": "integer", "minimum": -96, "maximum": 96}},
         "rh": {"type": "string"}, "lh": {"type": "string"},
         "phase": {"enum": ["restart", "continue"]},
-        "carry": {"type": "boolean"}, "instructions": {"type": "string"}
+        "carry": {"type": "boolean"}, "instructions": {"type": "string"},
+        "bassOctave": {"type": ["integer", "null"], "minimum": 0, "maximum": 6},
+        "figures": {"type": "array", "maxItems": 64, "items": {"$ref": "#/$defs/timedFigure"}},
+        "chartHints": {"type": "array", "maxItems": 256, "items": {"$ref": "#/$defs/chartHint"}}
       }
     },
     "section": {
@@ -101,6 +138,7 @@
           "required": ["sections"],
           "properties": {
             "sections": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/section"}},
+            "chart": {"$ref": "#/$defs/chartLayout"},
             "description": {"type": "string"}, "objective": {"type": "string"},
             "considerations": {"type": "string"},
             "tempo": {"anyOf": [{"$ref": "#/$defs/tempo"}, {"const": 0}]}
