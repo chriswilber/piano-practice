@@ -9,8 +9,8 @@ The app is a static web app hosted on GitHub Pages. It runs entirely in the brow
 - [index.html](../index.html) provides the app shell, localStorage persistence, session history, microphone recording, full backup and shared Web Audio synthesis.
 - [music.js](../music.js) validates musical content and resolves a practice stage into a timed score, note events and a duration estimate.
 - [lessons.js](../lessons.js) provides the lesson and rhythm libraries, editors, planner, structured player and content exchange. The player uses the resolved score for cues, demonstration and metronome timing.
-- [content-library.js](../content-library.js) validates supplied and imported bundles, migrates older backups and tracks supplied IDs already loaded. [The supplied content manifest](../content/manifest.json) lists data bundles using the portable content schema.
-- [sw.js](../sw.js) caches the app shell and content files for offline use after an online visit. The [web app manifest](../manifest.webmanifest) supports installation.
+- [content-library.js](../content-library.js) validates explicit imports and migrates older backups from the saved data. The [optional starter JSON](../content/studio-v1.json) is a standalone download.
+- [sw.js](../sw.js) caches the app shell for offline use after an online visit. The app reads imported practice material from local storage. The [web app manifest](../manifest.webmanifest) supports installation.
 
 ## Lessons, rhythms and songs
 

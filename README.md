@@ -9,8 +9,8 @@ your progress and decide what to practise next.
 
 ## Build a lesson and plan
 
-1. Open **Lesson library**. Start with **Classic Ballad Progression**, the
-   example song, or the 6/8 exercise. Choose **New lesson** to write an
+1. Open **Lesson library**. If you imported the starter material, try **Classic
+   Ballad Progression**, the example song, or the 6/8 exercise. Choose **New lesson** to write an
    exercise or song, or create a timed lesson with written instructions.
 2. In a structured lesson, set the key, metre, tempo, and count-in. Add
    voicing variations and sections, then enter chords in order. Give each
@@ -116,9 +116,10 @@ them. A full backup is separate and restores the entire local copy.
 For authoring outside the app, start with the [example content file](example-content.json)
 and use the [content schema](content-schema.json) for field names.
 The app also checks musical compatibility and references when importing.
-The [supplied content manifest](content/manifest.json) lists bundles in the
-same format. Use stable IDs for new material. Upgrades add new supplied IDs
-and keep local edits and deletions.
+A fresh install starts with an empty library. To add the original exercises and
+other supplied material, download the [optional starter JSON](content/studio-v1.json)
+and import it under **Data & review**. The app saves imported material locally
+for subsequent sessions and offline use.
 The example includes a song with changing accompaniment and a slash-chord
 plan. The slash-chord example plays G/B and D/F♯ for two beats each, then
 offers a transposed voicing stage, a passing bass note, and a four-bar D chord.

@@ -23,7 +23,7 @@ test('legacy exercises and weekly snapshots migrate without changing recorded hi
         sections:[{...exercise,duration:3.25},{...personal,variations:'Fingering for this week.'}]
     }]};
     const before = JSON.stringify(old);
-    const migrated = ContentLibrary.prepare(old,bundle);
+    const migrated = ContentLibrary.prepare(old);
     assert.equal(JSON.stringify(old),before);
     assert.equal(JSON.stringify(migrated.history),JSON.stringify(history));
     assert.equal(migrated.currentPlanId,'legacy-plan-weekly');
@@ -31,13 +31,14 @@ test('legacy exercises and weekly snapshots migrate without changing recorded hi
     const [first,second] = element(migrated.music,'plans',migrated.currentPlanId).activities;
     assert.equal(first.lesson,original.id);
     assert.equal(first.stages[0].minutes,3.25);
-    assert.equal(first.stages[0].exactTime,true);
+    assert.equal(element(migrated.music,'lessons',first.lesson).type,'unstructured');
+    assert.equal(migrated.music.lessons.length,3);
     assert.equal(element(migrated.music,'lessons',second.lesson).considerations,'Fingering for this week.');
     assert.equal(element(migrated.music,'lessons','legacy-personal').minutes,.05);
-    assert.equal(ContentLibrary.prepare(migrated,bundle),migrated);
+    assert.equal(ContentLibrary.prepare(migrated),migrated);
 });
 
-test('upgrading an untouched written mirror also migrates its existing planner stages', () => {
+test('migration reuses written mirrors and preserves existing planner stages', () => {
     const bundle = starter();
     const original = element(bundle,'lessons','legacy-e4');
     const exercise = {id:'e4',title:original.name,exercise:original.instructions,variations:original.considerations,duration:original.minutes};
@@ -50,40 +51,42 @@ test('upgrading an untouched written mirror also migrates its existing planner s
             id:'activity',name:'Activity',lesson:mirror.id,stages:mirror.stages
         }]}]};
     const input = {schemaVersion:4,library:[exercise],plans:[],history:[],music:state};
-    const upgraded = ContentLibrary.prepare(input,bundle);
+    const upgraded = ContentLibrary.prepare(input);
     const converted = element(upgraded.music,'lessons',mirror.id);
-    assert.equal(converted.type,'structured');
+    assert.equal(converted.type,'unstructured');
+    assert.equal(upgraded.music.lessons.length,1);
     const stage = upgraded.music.plans[0].activities[0].stages[0];
     assert.equal(stage.id,'old-stage');
     assert.equal(stage.variation,converted.stages[0].variation);
 
     mirror.reference = 'https://example.com/my-exercise';
-    const customised = ContentLibrary.prepare(input,bundle);
+    const customised = ContentLibrary.prepare(input);
     assert.equal(element(customised.music,'lessons',mirror.id).reference,mirror.reference);
     assert.equal(element(customised.music,'lessons',mirror.id).type,'unstructured');
 });
 
-test('supplied content adds new IDs and preserves local edits and deletions', () => {
+test('fresh installs are empty until import and saved edits and deletions are preserved', () => {
+    const current = ContentLibrary.prepare(null);
+    Music.validateState(current.music);
+    assert.equal(current.music.lessons.length,0);
+    assert.equal(current.music.plans.length,0);
+    assert.equal(current.music.rhythms.length,1);
     const bundle = starter();
-    const current = ContentLibrary.prepare(null,bundle);
+    current.music = ContentLibrary.merge(current.music,ContentLibrary.inspect(bundle,current.music));
     current.music.plans = [];
     current.music.lessons = current.music.lessons.filter(item => item.id !== 'legacy-e0');
     element(current.music,'lessons','lesson-ballad').instructions = 'Personal instructions.';
-    const nextBundle = starter();
-    nextBundle.lessons.push({...nextBundle.lessons.at(-1),id:'new-lesson',name:'New supplied lesson'});
-    const upgraded = ContentLibrary.prepare(current,nextBundle);
+    const previous = {...current,suppliedSeen:{lessons:['legacy-e0'],rhythms:[],plans:[]}};
+    const upgraded = ContentLibrary.prepare(previous);
     assert.equal(upgraded.music.plans.length,0);
     assert.equal(element(upgraded.music,'lessons','legacy-e0'),undefined);
     assert.equal(element(upgraded.music,'lessons','lesson-ballad').instructions,'Personal instructions.');
-    assert.equal(element(upgraded.music,'lessons','new-lesson').name,'New supplied lesson');
-    const before = JSON.stringify(upgraded);
-    nextBundle.lessons.push(nextBundle.lessons.at(-1));
-    assert.throws(() => ContentLibrary.prepare(upgraded,nextBundle),/duplicate/i);
-    assert.equal(JSON.stringify(upgraded),before);
+    assert.equal(ContentLibrary.prepare(upgraded),upgraded);
 });
 
 test('converted broken-chord rhythms hold independent notes until the chord changes', () => {
-    const state = ContentLibrary.prepare(null,starter()).music;
+    const empty = ContentLibrary.prepare(null).music;
+    const state = ContentLibrary.merge(empty,ContentLibrary.inspect(starter(),empty));
     const lesson = element(state,'lessons','legacy-e5');
     const score = Music.resolve(lesson.stages[0],lesson,state.rhythms);
     const hits = Music.hits(score);

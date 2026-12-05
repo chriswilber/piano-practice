@@ -1,6 +1,6 @@
 # Piano Practice Studio implementation plan
 
-The original baseline was reviewed at `eced50b098e9e0e1fd98dec8075e5be415ac8180`. Release 12 implements [library consolidation and navigation](design/library-consolidation-implementation.md). Release 11 implements the [chord chart and current bar guidance](design/chord-chart.md). Release 10 implements the sampled piano. See the [sampled piano implementation record](design/sampled-piano-implementation.md#acceptance-evidence) for verification and remaining device acceptance.
+The original baseline was reviewed at `eced50b098e9e0e1fd98dec8075e5be415ac8180`. Release 12 implements [library consolidation and navigation](design/library-consolidation-implementation.md). Release 13 makes starter material a manual import. Release 11 implements the [chord chart and current bar guidance](design/chord-chart.md). Release 10 implements the sampled piano. See the [sampled piano implementation record](design/sampled-piano-implementation.md#acceptance-evidence) for verification and remaining device acceptance.
 
 ## Current implementation
 
