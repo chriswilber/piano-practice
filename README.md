@@ -130,3 +130,11 @@ that the acoustic pack is unavailable. You can resume a partial download,
 reinstall the pack, or remove it here. Practice backups exclude the instrument.
 
 [Sample attribution and licence](audio/salamander-v1/ATTRIBUTION.md)
+
+### Chord charts and bar guidance
+
+Structured practice stages show a chord chart above the beat indicator and
+left- and right-hand bar guidance. Select a bar while stopped to inspect it or
+restart there. **Playback and practice settings** controls which guidance and
+hints appear. In the Lesson builder, open **Chord chart and hints** to preview
+the variation, set phrase breaks and edit the generated hints.

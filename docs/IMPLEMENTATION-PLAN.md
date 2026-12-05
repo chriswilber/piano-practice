@@ -1,6 +1,6 @@
 # Piano Practice Studio implementation plan
 
-The original baseline was reviewed at `eced50b098e9e0e1fd98dec8075e5be415ac8180`. Release 10 implements the sampled piano. See the [sampled piano implementation record](design/sampled-piano-implementation.md#acceptance-evidence) for verification and remaining device acceptance.
+The original baseline was reviewed at `eced50b098e9e0e1fd98dec8075e5be415ac8180`. Release 11 implements the [chord chart and current bar guidance](design/chord-chart.md). Release 10 implements the sampled piano. See the [sampled piano implementation record](design/sampled-piano-implementation.md#acceptance-evidence) for verification and remaining device acceptance.
 
 ## Current implementation
 
@@ -11,6 +11,7 @@ The original baseline was reviewed at `eced50b098e9e0e1fd98dec8075e5be415ac8180`
 | Plans, timing and player | `Music.estimate` and `Music.resolve` share score timing. [lessons.js](../lessons.js) builds practice stages and schedules playback with the Web Audio clock. [index.html](../index.html) handles session review and persistence. | Implemented, including retries, stage confirmation, plan and lesson snapshots and optional takes. Safari timing, recording and history round trips remain unverified. |
 | Local data and sharing | [index.html](../index.html) uses localStorage and full JSON backup/restore. [lessons.js](../lessons.js) previews and validates content imports. [sw.js](../sw.js) caches the versioned app shell. | Implemented. Recording size can plausibly exhaust localStorage because recordings are stored with the JSON state. Browser limits and recovery behavior need measurement. |
 | Piano and pedal | [piano-instrument.js](../piano-instrument.js) supplies synthesis and optional Salamander Grand samples. Both transports pass their existing hit end times and levels. | Implemented in release 10. iPad listening and device acceptance remain open. Independent pedal state is planned. |
+| Chord chart and bar guidance | [chord-chart.js](../chord-chart.js) derives measures, hints and hand guidance from the resolved score. [lessons.js](../lessons.js) connects the lesson editor and practice player. | Implemented in release 11. See [acceptance evidence](design/chord-chart.md#acceptance-evidence). |
 
 ## Prioritized work and acceptance
 

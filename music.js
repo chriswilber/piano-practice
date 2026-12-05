@@ -101,6 +101,8 @@ const Music = (() => {
     function resolveFigures(event, notes) {
         const figures = event.figures ?? [];
         need(list(figures) && figures.length <= 64, 'Use up to 64 timed figures per chord.');
+        const ids = figures.filter(figure => figure?.id !== undefined).map(figure => figure.id);
+        need(ids.every(label) && new Set(ids).size === ids.length, 'Timed figure IDs must be unique.');
         return figures.map(figure => {
             need(object(figure) && ['RH','LH'].includes(figure.hand) && ['add','replace'].includes(figure.mode) &&
                 integer(figure.offset,0,event.ticks-1) && integer(figure.ticks,1,event.ticks-figure.offset) &&
@@ -202,15 +204,19 @@ const Music = (() => {
             need(!stage[hand] || permitted.includes(stage[hand]), stage.name + ': select a permitted ' + hand.toUpperCase() + ' rhythm.');
         }
 
-        const sequence = (section ? [section] : variation.sections)
-            .flatMap(part => part.events.map(event => ({part,event})));
+        let sourceTicks = 0;
+        const sequence = variation.sections.flatMap(part => part.events.map(event => {
+            const sourceStart = sourceTicks;
+            sourceTicks += event.ticks;
+            return {part,event,sourceStart};
+        })).filter(entry => !section || entry.part === section);
         const first = stage.firstChord === 0 || stage.firstChord === undefined ? 1 : stage.firstChord;
         const last = stage.lastChord === 0 || stage.lastChord === undefined ? sequence.length : stage.lastChord;
         need(integer(first,1,sequence.length) && integer(last,first,sequence.length),
             stage.name + ': choose a chord range within the selected progression or section.');
         let ticks = 0;
         const events = [];
-        for (const {part,event} of sequence.slice(first-1,last)) {
+        for (const {part,event,sourceStart} of sequence.slice(first-1,last)) {
             const notes = eventNotes(event,lesson,stage.key);
             const patterns = {};
             for (const hand of ['rh','lh']) {
@@ -228,7 +234,7 @@ const Music = (() => {
             }
             const figures = stage.mode === 'block' ? [] : resolveFigures(event,notes);
             events.push({...event,...notes,section:part.name,sectionInstructions:part.instructions,
-                start:ticks,end:ticks + event.ticks,patterns,figures});
+                start:ticks,end:ticks + event.ticks,sourceStart,sourceBassOctave:event.bassOctave ?? lesson.bassOctave,patterns,figures});
             ticks += event.ticks;
         }
         need(events.length && ticks <= metre.bar * 256, stage.name + ': enter between 1 and 256 bars of music.');
@@ -238,6 +244,28 @@ const Music = (() => {
     function checkList(items, title) {
         need(list(items) && items.every(item => object(item) && label(item.id) && label(item.name)), 'Invalid ' + title + ' list.');
         need(new Set(items.map(item => item.id)).size === items.length, 'Duplicate IDs in ' + title + '.');
+    }
+
+    function validateChartLayout(chart) {
+        if (chart === undefined) return;
+        need(object(chart), 'Invalid chord chart layout.');
+        for (const field of ['breaks','repeatStarts','repeatEnds']) {
+            const values = chart[field] ?? [];
+            need(list(values) && values.every(bar => integer(bar,1,256)), 'Chart bar numbers must be between 1 and 256.');
+        }
+        const endings = chart.endings ?? [];
+        need(list(endings) && endings.every(ending => object(ending) && integer(ending.bar,1,256) &&
+            integer(ending.number,1,9)) && new Set(endings.map(ending => ending.bar)).size === endings.length,
+            'Enter one ending number (1–9) per chart bar.');
+    }
+
+    function validateChartHints(hints) {
+        if (hints === undefined) return;
+        need(list(hints) && hints.length <= 256 && hints.every(hint => object(hint) && label(hint.id) &&
+            (hint.offset === undefined || integer(hint.offset,0,98303)) &&
+            ['text','basis','key'].every(field => hint[field] === undefined || typeof hint[field] === 'string') &&
+            (hint.hidden === undefined || typeof hint.hidden === 'boolean')) &&
+            new Set(hints.map(hint => hint.id)).size === hints.length, 'Invalid chord chart hints.');
     }
 
     function validateLesson(lesson, rhythms, checkStages = true) {
@@ -270,11 +298,13 @@ const Music = (() => {
             for (const variation of lesson.variations) {
                 for (const hand of ['rh','lh']) validateChoices(variation,hand,lesson[hand + 'Allowed']);
                 need(!variation.tempo || number(variation.tempo,30,240), 'Invalid variation tempo.');
+                validateChartLayout(variation.chart);
                 checkList(variation.sections,'sections');
                 need(variation.sections.length, variation.name + ': add a section.');
                 for (const part of variation.sections) {
                     need(list(part.events) && part.events.length > 0, part.name + ': add at least one chord.');
                     for (const event of part.events) {
+                        validateChartHints(event.chartHints);
                         const chord = event.chord;
                         need(object(chord) && parseNote(chord.root).name === chord.root &&
                             owns(qualities,chord.quality), 'Invalid chord in ' + part.name + '.');
@@ -358,7 +388,7 @@ const Music = (() => {
         for (const plan of state.plans) estimate(planStages(plan,state),state.allowances);
     }
 
-    function hits(score) {
+    function hits(score, displaySlot) {
         const output = [];
         const phase = {rh:0,lh:0};
         const last = {rh:null,lh:null};
@@ -369,8 +399,12 @@ const Music = (() => {
                 const rhythm = event.patterns[hand];
                 if (!rhythm) {
                     emit(event.start,event.end,hand === 'rh' ? event.rh : [event.lhBass],hand);
+                    if (displaySlot) displaySlot({hand,index,tick:event.start,end:event.end,
+                        token:hand === 'lh' ? 'B' : event.rh.length === 3 ? '(LMH)' :
+                            event.rh.length === 1 ? '1' : '(' + event.rh.map((_,i) => i+1).join('+') + ')'});
                 } else if (rhythm.id !== 'lh-silence') {
                     const events = rhythmEvents(rhythm);
+                    const tokens = displaySlot && rhythm.notation.trim().split(/\s+/);
                     const unit = units[rhythm.unit];
                     const length = events.length * unit;
                     const offset = event.phase === 'continue' && last[hand] === rhythm.id ? phase[hand] : 0;
@@ -378,6 +412,9 @@ const Music = (() => {
                     for (let elapsed = first; elapsed < event.ticks; elapsed += unit) {
                         const position = mod((elapsed + offset) / unit,events.length);
                         const item = events[position];
+                        if (displaySlot) displaySlot({hand,index,tick:event.start + elapsed,
+                            end:Math.min(event.end,event.start + elapsed + unit),
+                            token:item.kind === 'hold' ? '–' : tokens[position]});
                         if (item.kind !== 'play') continue;
                         let duration = unit;
                         while (duration < length && events[(position + duration / unit) % events.length].kind === 'hold') duration += unit;
@@ -411,5 +448,5 @@ const Music = (() => {
     }
 
     return {version,metres,units,qualities,allowances,copy,need,number,integer,get,parseNote,parseChord,parseChordSymbol,durationTicks,leftPitch,
-        pitchName,eventNotes,resolveFigures,parsePattern,rhythmEvents,stageDefaults,resolve,estimate,planStages,validateState,hits};
+        pitchName,eventNotes,resolveFigures,parsePattern,rhythmEvents,stageDefaults,resolve,estimate,planStages,validateState,hits,validateChartLayout,validateChartHints};
 })();
