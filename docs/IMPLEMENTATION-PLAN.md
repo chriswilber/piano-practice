@@ -21,3 +21,7 @@ The original baseline was reviewed at `eced50b098e9e0e1fd98dec8075e5be415ac8180`
 5. **P2 · Extend expression and authoring.** Add articulation that changes key-hold time independently of subdivision length, plus velocity/accent and hand balance controls. Consider opt-in top-note emphasis and authored pedal changes once the basic modes are accepted. Demonstrate contrasting articulation and dynamics on one pattern without changing its onset grid. If new fields enter content files, ensure existing lessons keep their playback defaults and new settings round-trip through content and backup exports.
 
 Keep acceptance evidence here as work lands. Additional expression controls remain open design choices.
+
+## Agreed development task: chord chart and practice screen (5 December 2026)
+
+Implement [the redesign and acceptance criteria](design/chord-chart-and-practice-screen.md) as the next scoped UI/authoring task, estimated 5.2 PTUs. Status: agreed, implementation not verified. Review current source first; retain existing timing/audio and backwards compatibility. Deliver conventional chart, generated/curated hints, whole-bar guidance, compact notation, bar selection/restart, display preferences and duration rounding. Test standalone Life Before working arrangement import and correction through editor, transposition, export/import and iPad layout. Record evidence here; do not mark musical transcription or device acceptance complete without verification. Existing P0 acceptance remains outstanding.
