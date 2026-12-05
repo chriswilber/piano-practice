@@ -1,0 +1,2096 @@
+{
+  "format": "piano-studio-content",
+  "version": 3,
+  "rhythms": [
+    {
+      "id": "rh-block",
+      "name": "Sustained block",
+      "hand": "RH",
+      "metre": "4/4",
+      "unit": "crotchet",
+      "notation": "(LMH) – – –",
+      "bars": 1,
+      "description": "",
+      "accents": [],
+      "sizes": [
+        3
+      ],
+      "archived": false
+    },
+    {
+      "id": "rh-roll",
+      "name": "Rolling ballad",
+      "hand": "RH",
+      "metre": "4/4",
+      "unit": "quaver",
+      "notation": "L M H M L M H M",
+      "bars": 1,
+      "description": "",
+      "accents": [],
+      "sizes": [
+        3
+      ],
+      "archived": false
+    },
+    {
+      "id": "rh-rise",
+      "name": "Ascending arpeggio",
+      "hand": "RH",
+      "metre": "4/4",
+      "unit": "crotchet",
+      "notation": "L M H (LMH)",
+      "bars": 1,
+      "description": "",
+      "accents": [],
+      "sizes": [
+        3
+      ],
+      "archived": false
+    },
+    {
+      "id": "rh-pop",
+      "name": "Pop accompaniment",
+      "hand": "RH",
+      "metre": "4/4",
+      "unit": "crotchet",
+      "notation": "(LMH) M H M",
+      "bars": 1,
+      "description": "",
+      "accents": [],
+      "sizes": [
+        3
+      ],
+      "archived": false
+    },
+    {
+      "id": "rh-upper",
+      "name": "Alternating upper notes",
+      "hand": "RH",
+      "metre": "4/4",
+      "unit": "crotchet",
+      "notation": "(MH) L (MH) L",
+      "bars": 1,
+      "description": "",
+      "accents": [],
+      "sizes": [
+        3
+      ],
+      "archived": false
+    },
+    {
+      "id": "rh-alternate",
+      "name": "Alternating bass note",
+      "hand": "RH",
+      "metre": "4/4",
+      "unit": "crotchet",
+      "notation": "L (MH) L (MH)",
+      "bars": 1,
+      "description": "",
+      "accents": [],
+      "sizes": [
+        3
+      ],
+      "archived": false
+    },
+    {
+      "id": "rh-rise-roll",
+      "name": "Ascending rolling arpeggio",
+      "hand": "RH",
+      "metre": "4/4",
+      "unit": "quaver",
+      "notation": "L M H L M H L M",
+      "bars": 1,
+      "description": "",
+      "accents": [],
+      "sizes": [
+        3
+      ],
+      "archived": false
+    },
+    {
+      "id": "rh-waltz",
+      "name": "Waltz",
+      "hand": "RH",
+      "metre": "3/4",
+      "unit": "crotchet",
+      "notation": "L (MH) (MH)",
+      "bars": 1,
+      "description": "",
+      "accents": [],
+      "sizes": [
+        3
+      ],
+      "archived": false
+    },
+    {
+      "id": "rh-flow",
+      "name": "Flowing arpeggio",
+      "hand": "RH",
+      "metre": "6/8",
+      "unit": "quaver",
+      "notation": "L M H M H M",
+      "bars": 1,
+      "description": "",
+      "accents": [],
+      "sizes": [
+        3
+      ],
+      "archived": false
+    },
+    {
+      "id": "lh-silence",
+      "name": "No accompaniment",
+      "hand": "LH",
+      "metre": "",
+      "unit": "",
+      "notation": ".",
+      "bars": 1,
+      "description": "",
+      "accents": [],
+      "sizes": [],
+      "archived": false
+    },
+    {
+      "id": "lh-root",
+      "name": "Sustained root",
+      "hand": "LH",
+      "metre": "4/4",
+      "unit": "crotchet",
+      "notation": "R – – –",
+      "bars": 1,
+      "description": "",
+      "accents": [],
+      "sizes": [],
+      "archived": false
+    },
+    {
+      "id": "lh-13",
+      "name": "Root on beats 1 and 3",
+      "hand": "LH",
+      "metre": "4/4",
+      "unit": "crotchet",
+      "notation": "R – R –",
+      "bars": 1,
+      "description": "",
+      "accents": [],
+      "sizes": [],
+      "archived": false
+    },
+    {
+      "id": "lh-fifth",
+      "name": "Root and fifth",
+      "hand": "LH",
+      "metre": "4/4",
+      "unit": "crotchet",
+      "notation": "R F R F",
+      "bars": 1,
+      "description": "",
+      "accents": [],
+      "sizes": [],
+      "archived": false
+    },
+    {
+      "id": "lh-octave",
+      "name": "Sustained octave",
+      "hand": "LH",
+      "metre": "4/4",
+      "unit": "crotchet",
+      "notation": "(RO) – – –",
+      "bars": 1,
+      "description": "",
+      "accents": [],
+      "sizes": [],
+      "archived": false
+    },
+    {
+      "id": "lh-waltz",
+      "name": "Waltz accompaniment",
+      "hand": "LH",
+      "metre": "3/4",
+      "unit": "crotchet",
+      "notation": "R F O",
+      "bars": 1,
+      "description": "",
+      "accents": [],
+      "sizes": [],
+      "archived": false
+    },
+    {
+      "id": "lh-bass-13",
+      "name": "Bass on beats 1 and 3",
+      "hand": "LH",
+      "metre": "4/4",
+      "unit": "crotchet",
+      "notation": "B – B –",
+      "bars": 1,
+      "description": "Play the prescribed bass on beats 1 and 3.",
+      "accents": [],
+      "sizes": [],
+      "archived": false
+    },
+    {
+      "id": "rh-legacy-1",
+      "name": "LMHM",
+      "hand": "RH",
+      "metre": "4/4",
+      "unit": "crotchet",
+      "notation": "L M H M",
+      "bars": 1,
+      "accents": [],
+      "sizes": [
+        3
+      ],
+      "description": "Let each note ring until the chord changes.",
+      "holdToChordEnd": true,
+      "archived": false
+    },
+    {
+      "id": "rh-legacy-2",
+      "name": "LHMH",
+      "hand": "RH",
+      "metre": "4/4",
+      "unit": "crotchet",
+      "notation": "L H M H",
+      "bars": 1,
+      "accents": [],
+      "sizes": [
+        3
+      ],
+      "description": "Let each note ring until the chord changes.",
+      "holdToChordEnd": true,
+      "archived": false
+    },
+    {
+      "id": "rh-legacy-3",
+      "name": "LMHL",
+      "hand": "RH",
+      "metre": "4/4",
+      "unit": "crotchet",
+      "notation": "L M H L",
+      "bars": 1,
+      "accents": [],
+      "sizes": [
+        3
+      ],
+      "description": "Let each note ring until the chord changes.",
+      "holdToChordEnd": true,
+      "archived": false
+    },
+    {
+      "id": "rh-legacy-4",
+      "name": "HMLM",
+      "hand": "RH",
+      "metre": "4/4",
+      "unit": "crotchet",
+      "notation": "H M L M",
+      "bars": 1,
+      "accents": [],
+      "sizes": [
+        3
+      ],
+      "description": "Let each note ring until the chord changes.",
+      "holdToChordEnd": true,
+      "archived": false
+    },
+    {
+      "id": "rh-legacy-5",
+      "name": "LMHMLMHM",
+      "hand": "RH",
+      "metre": "4/4",
+      "unit": "quaver",
+      "notation": "L M H M L M H M",
+      "bars": 1,
+      "accents": [],
+      "sizes": [
+        3
+      ],
+      "description": "Let each note ring until the chord changes.",
+      "holdToChordEnd": true,
+      "archived": false
+    },
+    {
+      "id": "rh-legacy-6",
+      "name": "LMHHMLMH",
+      "hand": "RH",
+      "metre": "4/4",
+      "unit": "quaver",
+      "notation": "L M H H M L M H",
+      "bars": 1,
+      "accents": [],
+      "sizes": [
+        3
+      ],
+      "description": "Let each note ring until the chord changes.",
+      "holdToChordEnd": true,
+      "archived": false
+    },
+    {
+      "id": "rh-legacy-7",
+      "name": "LMHMLHMH",
+      "hand": "RH",
+      "metre": "4/4",
+      "unit": "quaver",
+      "notation": "L M H M L H M H",
+      "bars": 1,
+      "accents": [],
+      "sizes": [
+        3
+      ],
+      "description": "Let each note ring until the chord changes.",
+      "holdToChordEnd": true,
+      "archived": false
+    },
+    {
+      "id": "rh-legacy-8",
+      "name": "LHLMLHLM",
+      "hand": "RH",
+      "metre": "4/4",
+      "unit": "quaver",
+      "notation": "L H L M L H L M",
+      "bars": 1,
+      "accents": [],
+      "sizes": [
+        3
+      ],
+      "description": "Let each note ring until the chord changes.",
+      "holdToChordEnd": true,
+      "archived": false
+    },
+    {
+      "id": "rh-legacy-9",
+      "name": "L M H (MH)",
+      "hand": "RH",
+      "metre": "4/4",
+      "unit": "crotchet",
+      "notation": "L M H (MH)",
+      "bars": 1,
+      "accents": [],
+      "sizes": [
+        3
+      ],
+      "description": "Let each note ring until the chord changes.",
+      "holdToChordEnd": true,
+      "archived": false
+    },
+    {
+      "id": "rh-legacy-10",
+      "name": "L (MH) M H",
+      "hand": "RH",
+      "metre": "4/4",
+      "unit": "crotchet",
+      "notation": "L (MH) M H",
+      "bars": 1,
+      "accents": [],
+      "sizes": [
+        3
+      ],
+      "description": "Let each note ring until the chord changes.",
+      "holdToChordEnd": true,
+      "archived": false
+    },
+    {
+      "id": "rh-legacy-11",
+      "name": "L H (LM) H",
+      "hand": "RH",
+      "metre": "4/4",
+      "unit": "crotchet",
+      "notation": "L H (LM) H",
+      "bars": 1,
+      "accents": [],
+      "sizes": [
+        3
+      ],
+      "description": "Let each note ring until the chord changes.",
+      "holdToChordEnd": true,
+      "archived": false
+    },
+    {
+      "id": "lh-legacy-13",
+      "name": "Bass on 1 and 3, held to chord change",
+      "hand": "LH",
+      "metre": "4/4",
+      "unit": "crotchet",
+      "notation": "B – B –",
+      "bars": 1,
+      "description": "Play the prescribed bass on beats 1 and 3.",
+      "accents": [],
+      "sizes": [],
+      "archived": false,
+      "holdToChordEnd": true
+    }
+  ],
+  "lessons": [
+    {
+      "type": "structured",
+      "category": "Chord fluency",
+      "preamble": "Change voicings with a steady pulse.",
+      "instructions": "Read the chord names and keep the notes close together.",
+      "considerations": "Relax between changes.",
+      "success": "Keep the pulse steady through a complete cycle.",
+      "reference": "",
+      "key": "C",
+      "keys": [
+        "C",
+        "G",
+        "F"
+      ],
+      "metre": "4/4",
+      "beatUnit": "crotchet",
+      "tempo": 60,
+      "targetTempo": 90,
+      "count": 1,
+      "octave": 4,
+      "bassOctave": 3,
+      "rh": "rh-block",
+      "lh": "lh-root",
+      "rhAllowed": [
+        "rh-block",
+        "rh-roll",
+        "rh-upper",
+        "rh-rise-roll"
+      ],
+      "lhAllowed": [
+        "lh-root",
+        "lh-13",
+        "lh-silence"
+      ],
+      "minutes": 5,
+      "archived": false,
+      "id": "lesson-ballad",
+      "name": "Classic Ballad Progression",
+      "variations": [
+        {
+          "id": "smooth-a",
+          "name": "Smooth transitions A",
+          "sections": [
+            {
+              "id": "verse-a",
+              "name": "Progression",
+              "events": [
+                {"chord": {"root": "C", "quality": ""}, "inversion": 0, "octave": 4, "ticks": 384, "custom": null, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "A", "quality": "m"}, "inversion": 1, "octave": 4, "ticks": 384, "custom": null, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "F", "quality": ""}, "inversion": 2, "octave": 4, "ticks": 384, "custom": null, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "G", "quality": ""}, "inversion": 1, "octave": 4, "ticks": 384, "custom": null, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+              ],
+              "rh": "",
+              "lh": "",
+              "instructions": ""
+            }
+          ],
+          "description": "",
+          "objective": "",
+          "considerations": "",
+          "tempo": 0,
+          "rhAllowed": [],
+          "lhAllowed": []
+        },
+        {
+          "id": "smooth-b",
+          "name": "Smooth transitions B",
+          "sections": [
+            {
+              "id": "verse-b",
+              "name": "Progression",
+              "events": [
+                {"chord": {"root": "C", "quality": ""}, "inversion": 1, "octave": 4, "ticks": 384, "custom": null, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "A", "quality": "m"}, "inversion": 2, "octave": 4, "ticks": 384, "custom": null, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "F", "quality": ""}, "inversion": 0, "octave": 4, "ticks": 384, "custom": null, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "G", "quality": ""}, "inversion": 2, "octave": 4, "ticks": 384, "custom": null, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+              ],
+              "rh": "",
+              "lh": "",
+              "instructions": ""
+            }
+          ],
+          "description": "",
+          "objective": "",
+          "considerations": "",
+          "tempo": 0,
+          "rhAllowed": [],
+          "lhAllowed": []
+        }
+      ],
+      "stages": [
+        {
+          "id": "default",
+          "name": "Classic Ballad Progression",
+          "variation": "smooth-a",
+          "section": "",
+          "firstChord": 0,
+          "lastChord": 0,
+          "key": "C",
+          "rh": "rh-block",
+          "lh": "lh-root",
+          "mode": "authored",
+          "tempo": 60,
+          "count": 1,
+          "completion": "reps",
+          "reps": 4,
+          "retries": 1,
+          "minutes": 5,
+          "partial": 0,
+          "instructions": "",
+          "success": ""
+        },
+        {
+          "id": "rhythmic-fluency",
+          "name": "Develop rhythmic fluency",
+          "variation": "smooth-a",
+          "section": "",
+          "firstChord": 0,
+          "lastChord": 0,
+          "key": "C",
+          "rh": "rh-roll",
+          "lh": "lh-root",
+          "mode": "authored",
+          "tempo": 60,
+          "count": 1,
+          "completion": "reps",
+          "reps": 4,
+          "retries": 1,
+          "minutes": 5,
+          "partial": 0,
+          "instructions": "",
+          "success": ""
+        }
+      ]
+    },
+    {
+      "type": "song",
+      "category": "Chord fluency",
+      "preamble": "Change voicings with a steady pulse.",
+      "instructions": "Read the chord names and keep the notes close together.",
+      "considerations": "Relax between changes.",
+      "success": "Keep the pulse steady through a complete cycle.",
+      "reference": "",
+      "key": "C",
+      "keys": [
+        "C",
+        "G",
+        "F"
+      ],
+      "metre": "4/4",
+      "beatUnit": "crotchet",
+      "tempo": 60,
+      "targetTempo": 90,
+      "count": 1,
+      "octave": 4,
+      "bassOctave": 3,
+      "rh": "rh-block",
+      "lh": "lh-root",
+      "rhAllowed": [
+        "rh-block",
+        "rh-roll",
+        "rh-upper",
+        "rh-rise-roll"
+      ],
+      "lhAllowed": [
+        "lh-root",
+        "lh-13",
+        "lh-silence"
+      ],
+      "minutes": 5,
+      "archived": false,
+      "id": "song-changing-rhythms",
+      "name": "Ballad with a changing accompaniment",
+      "variations": [
+        {
+          "id": "arrangement",
+          "name": "Authored arrangement",
+          "sections": [
+            {
+              "id": "opening",
+              "name": "Opening",
+              "events": [
+                {"chord": {"root": "C", "quality": ""}, "inversion": 0, "octave": 4, "ticks": 384, "custom": null, "rh": "rh-upper", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "A", "quality": "m"}, "inversion": 1, "octave": 4, "ticks": 384, "custom": null, "rh": "rh-upper", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "F", "quality": ""}, "inversion": 2, "octave": 4, "ticks": 384, "custom": null, "rh": "rh-upper", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "G", "quality": ""}, "inversion": 1, "octave": 4, "ticks": 384, "custom": null, "rh": "rh-upper", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+              ],
+              "rh": "",
+              "lh": "",
+              "instructions": ""
+            },
+            {
+              "id": "ending",
+              "name": "Arpeggio and resolution",
+              "events": [
+                {"chord": {"root": "D", "quality": ""}, "inversion": 0, "octave": 4, "ticks": 1536, "custom": null, "rh": "rh-rise-roll", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "D", "quality": "7"}, "inversion": 0, "octave": 4, "ticks": 384, "custom": [4, 7, 10], "rh": "rh-rise-roll", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "G", "quality": ""}, "inversion": 1, "octave": 4, "ticks": 384, "custom": null, "rh": "rh-block", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+              ],
+              "rh": "",
+              "lh": "",
+              "instructions": ""
+            }
+          ],
+          "description": "",
+          "objective": "",
+          "considerations": "",
+          "tempo": 0,
+          "rhAllowed": [],
+          "lhAllowed": []
+        }
+      ],
+      "stages": [
+        {
+          "id": "default",
+          "name": "Ballad with a changing accompaniment",
+          "variation": "arrangement",
+          "section": "",
+          "firstChord": 0,
+          "lastChord": 0,
+          "key": "C",
+          "rh": "rh-block",
+          "lh": "lh-root",
+          "mode": "authored",
+          "tempo": 60,
+          "count": 1,
+          "completion": "reps",
+          "reps": 4,
+          "retries": 1,
+          "minutes": 5,
+          "partial": 0,
+          "instructions": "",
+          "success": ""
+        }
+      ]
+    },
+    {
+      "type": "structured",
+      "category": "Chord fluency",
+      "preamble": "Change voicings with a steady pulse.",
+      "instructions": "Read the chord names and keep the notes close together.",
+      "considerations": "Relax between changes.",
+      "success": "Keep the pulse steady through a complete cycle.",
+      "reference": "",
+      "key": "C",
+      "keys": [
+        "C",
+        "G",
+        "F"
+      ],
+      "metre": "6/8",
+      "beatUnit": "dotted crotchet",
+      "tempo": 60,
+      "targetTempo": 90,
+      "count": 1,
+      "octave": 4,
+      "bassOctave": 3,
+      "rh": "rh-flow",
+      "lh": "lh-silence",
+      "rhAllowed": [
+        "rh-flow"
+      ],
+      "lhAllowed": [
+        "lh-silence"
+      ],
+      "minutes": 5,
+      "archived": false,
+      "id": "lesson-six-eight",
+      "name": "Flowing chords in 6/8",
+      "variations": [
+        {
+          "id": "flowing",
+          "name": "Flowing voicings",
+          "sections": [
+            {
+              "id": "flow",
+              "name": "Progression",
+              "events": [
+                {"chord": {"root": "C", "quality": ""}, "inversion": 0, "octave": 4, "ticks": 288, "custom": null, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "A", "quality": "m"}, "inversion": 1, "octave": 4, "ticks": 288, "custom": null, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "F", "quality": ""}, "inversion": 2, "octave": 4, "ticks": 288, "custom": null, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "G", "quality": ""}, "inversion": 1, "octave": 4, "ticks": 288, "custom": null, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+              ],
+              "rh": "",
+              "lh": "",
+              "instructions": ""
+            }
+          ],
+          "description": "",
+          "objective": "",
+          "considerations": "",
+          "tempo": 0,
+          "rhAllowed": [],
+          "lhAllowed": []
+        }
+      ],
+      "stages": [
+        {
+          "id": "default",
+          "name": "Flowing chords in 6/8",
+          "variation": "flowing",
+          "section": "",
+          "firstChord": 0,
+          "lastChord": 0,
+          "key": "C",
+          "rh": "rh-flow",
+          "lh": "lh-silence",
+          "mode": "authored",
+          "tempo": 60,
+          "count": 1,
+          "completion": "reps",
+          "reps": 4,
+          "retries": 1,
+          "minutes": 5,
+          "partial": 0,
+          "instructions": "",
+          "success": ""
+        }
+      ]
+    },
+    {
+      "id": "legacy-e0",
+      "name": "Inversion warm-up",
+      "type": "structured",
+      "category": "Existing exercises",
+      "instructions": "Play root → first → second → next root, then descend. Rotate C F G; D A E; Dm Em Am; G D B.",
+      "considerations": "RH default 135 / 125 / 135. Relax the hand; name each inversion.",
+      "minutes": 3,
+      "reference": "",
+      "archived": false,
+      "variations": [
+        {
+          "id": "demo-1",
+          "name": "C inversions",
+          "sections": [
+            {
+              "id": "progression",
+              "name": "Progression",
+              "events": [
+                {"chord": {"root": "C", "quality": ""}, "octave": 4, "inversion": 0, "custom": [0, 4, 7], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "C", "quality": ""}, "octave": 4, "inversion": 0, "custom": [4, 7, 12], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "C", "quality": ""}, "octave": 4, "inversion": 0, "custom": [7, 12, 16], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "C", "quality": ""}, "octave": 4, "inversion": 0, "custom": [12, 16, 19], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+              ]
+            }
+          ],
+          "rhAllowed": [],
+          "lhAllowed": []
+        },
+        {
+          "id": "demo-2",
+          "name": "D inversions",
+          "sections": [
+            {
+              "id": "progression",
+              "name": "Progression",
+              "events": [
+                {"chord": {"root": "D", "quality": ""}, "octave": 4, "inversion": 0, "custom": [0, 4, 7], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "D", "quality": ""}, "octave": 4, "inversion": 0, "custom": [4, 7, 12], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "D", "quality": ""}, "octave": 4, "inversion": 0, "custom": [7, 12, 16], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "D", "quality": ""}, "octave": 4, "inversion": 0, "custom": [12, 16, 19], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+              ]
+            }
+          ],
+          "rhAllowed": [],
+          "lhAllowed": []
+        },
+        {
+          "id": "warm-up-1",
+          "name": "C · F · G",
+          "sections": [
+            {
+              "id": "progression",
+              "name": "Progression",
+              "events": [
+                {"chord": {"root": "C", "quality": ""}, "octave": 4, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "C", "quality": ""}, "octave": 4, "inversion": 1, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "C", "quality": ""}, "octave": 4, "inversion": 2, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "C", "quality": ""}, "octave": 5, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "C", "quality": ""}, "octave": 4, "inversion": 2, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "C", "quality": ""}, "octave": 4, "inversion": 1, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "C", "quality": ""}, "octave": 4, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "F", "quality": ""}, "octave": 4, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "F", "quality": ""}, "octave": 4, "inversion": 1, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "F", "quality": ""}, "octave": 4, "inversion": 2, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "F", "quality": ""}, "octave": 5, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "F", "quality": ""}, "octave": 4, "inversion": 2, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "F", "quality": ""}, "octave": 4, "inversion": 1, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "F", "quality": ""}, "octave": 4, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "G", "quality": ""}, "octave": 4, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "G", "quality": ""}, "octave": 4, "inversion": 1, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "G", "quality": ""}, "octave": 4, "inversion": 2, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "G", "quality": ""}, "octave": 5, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "G", "quality": ""}, "octave": 4, "inversion": 2, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "G", "quality": ""}, "octave": 4, "inversion": 1, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "G", "quality": ""}, "octave": 4, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+              ]
+            }
+          ],
+          "rhAllowed": [],
+          "lhAllowed": []
+        },
+        {
+          "id": "warm-up-2",
+          "name": "D · A · E",
+          "sections": [
+            {
+              "id": "progression",
+              "name": "Progression",
+              "events": [
+                {"chord": {"root": "D", "quality": ""}, "octave": 4, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "D", "quality": ""}, "octave": 4, "inversion": 1, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "D", "quality": ""}, "octave": 4, "inversion": 2, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "D", "quality": ""}, "octave": 5, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "D", "quality": ""}, "octave": 4, "inversion": 2, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "D", "quality": ""}, "octave": 4, "inversion": 1, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "D", "quality": ""}, "octave": 4, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "A", "quality": ""}, "octave": 4, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "A", "quality": ""}, "octave": 4, "inversion": 1, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "A", "quality": ""}, "octave": 4, "inversion": 2, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "A", "quality": ""}, "octave": 5, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "A", "quality": ""}, "octave": 4, "inversion": 2, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "A", "quality": ""}, "octave": 4, "inversion": 1, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "A", "quality": ""}, "octave": 4, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "E", "quality": ""}, "octave": 4, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "E", "quality": ""}, "octave": 4, "inversion": 1, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "E", "quality": ""}, "octave": 4, "inversion": 2, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "E", "quality": ""}, "octave": 5, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "E", "quality": ""}, "octave": 4, "inversion": 2, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "E", "quality": ""}, "octave": 4, "inversion": 1, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "E", "quality": ""}, "octave": 4, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+              ]
+            }
+          ],
+          "rhAllowed": [],
+          "lhAllowed": []
+        },
+        {
+          "id": "warm-up-3",
+          "name": "Dm · Em · Am",
+          "sections": [
+            {
+              "id": "progression",
+              "name": "Progression",
+              "events": [
+                {"chord": {"root": "D", "quality": "m"}, "octave": 4, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "D", "quality": "m"}, "octave": 4, "inversion": 1, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "D", "quality": "m"}, "octave": 4, "inversion": 2, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "D", "quality": "m"}, "octave": 5, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "D", "quality": "m"}, "octave": 4, "inversion": 2, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "D", "quality": "m"}, "octave": 4, "inversion": 1, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "D", "quality": "m"}, "octave": 4, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "E", "quality": "m"}, "octave": 4, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "E", "quality": "m"}, "octave": 4, "inversion": 1, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "E", "quality": "m"}, "octave": 4, "inversion": 2, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "E", "quality": "m"}, "octave": 5, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "E", "quality": "m"}, "octave": 4, "inversion": 2, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "E", "quality": "m"}, "octave": 4, "inversion": 1, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "E", "quality": "m"}, "octave": 4, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "A", "quality": "m"}, "octave": 4, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "A", "quality": "m"}, "octave": 4, "inversion": 1, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "A", "quality": "m"}, "octave": 4, "inversion": 2, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "A", "quality": "m"}, "octave": 5, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "A", "quality": "m"}, "octave": 4, "inversion": 2, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "A", "quality": "m"}, "octave": 4, "inversion": 1, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "A", "quality": "m"}, "octave": 4, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+              ]
+            }
+          ],
+          "rhAllowed": [],
+          "lhAllowed": []
+        },
+        {
+          "id": "warm-up-4",
+          "name": "G · D · B",
+          "sections": [
+            {
+              "id": "progression",
+              "name": "Progression",
+              "events": [
+                {"chord": {"root": "G", "quality": ""}, "octave": 4, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "G", "quality": ""}, "octave": 4, "inversion": 1, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "G", "quality": ""}, "octave": 4, "inversion": 2, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "G", "quality": ""}, "octave": 5, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "G", "quality": ""}, "octave": 4, "inversion": 2, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "G", "quality": ""}, "octave": 4, "inversion": 1, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "G", "quality": ""}, "octave": 4, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "D", "quality": ""}, "octave": 4, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "D", "quality": ""}, "octave": 4, "inversion": 1, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "D", "quality": ""}, "octave": 4, "inversion": 2, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "D", "quality": ""}, "octave": 5, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "D", "quality": ""}, "octave": 4, "inversion": 2, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "D", "quality": ""}, "octave": 4, "inversion": 1, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "D", "quality": ""}, "octave": 4, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "B", "quality": ""}, "octave": 4, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "B", "quality": ""}, "octave": 4, "inversion": 1, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "B", "quality": ""}, "octave": 4, "inversion": 2, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "B", "quality": ""}, "octave": 5, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "B", "quality": ""}, "octave": 4, "inversion": 2, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "B", "quality": ""}, "octave": 4, "inversion": 1, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "B", "quality": ""}, "octave": 4, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+              ]
+            }
+          ],
+          "rhAllowed": [],
+          "lhAllowed": []
+        }
+      ],
+      "stages": [
+        {
+          "id": "default",
+          "name": "Inversion warm-up",
+          "variation": "demo-1",
+          "section": "",
+          "firstChord": 0,
+          "lastChord": 0,
+          "key": "C",
+          "rh": "rh-block",
+          "lh": "lh-legacy-13",
+          "mode": "authored",
+          "tempo": 60,
+          "count": 1,
+          "completion": "time",
+          "reps": 4,
+          "retries": 0,
+          "minutes": 3,
+          "partial": 0,
+          "instructions": "",
+          "success": "",
+          "exactTime": true
+        }
+      ],
+      "key": "C",
+      "keys": [
+        "C"
+      ],
+      "metre": "4/4",
+      "beatUnit": "crotchet",
+      "tempo": 60,
+      "count": 1,
+      "octave": 4,
+      "bassOctave": 3,
+      "rh": "rh-block",
+      "rhAllowed": [
+        "rh-block",
+        "rh-legacy-1",
+        "rh-legacy-2",
+        "rh-legacy-3",
+        "rh-legacy-4",
+        "rh-legacy-5",
+        "rh-legacy-6",
+        "rh-legacy-7",
+        "rh-legacy-8"
+      ],
+      "lh": "lh-legacy-13",
+      "lhAllowed": [
+        "lh-legacy-13",
+        "lh-root",
+        "lh-silence"
+      ]
+    },
+    {
+      "id": "legacy-e1",
+      "name": "Two common notes",
+      "type": "structured",
+      "category": "Existing exercises",
+      "instructions": "Repeat each pair eight times, both directions:\nC (C E G) ↔ Am (C E A)\nG (G B D) ↔ Em (G B E)\nF (F A C) ↔ Dm (F A D)\nD (D F# A) ↔ Bm (D F# B)\nA (A C# E) ↔ F#m (A C# F#)\nC (C E G) ↔ Em (B E G)\nAm (A C E) ↔ F (A C F)",
+      "considerations": "Keep common pitches; fingers may change. Start RH only, then LH roots.",
+      "minutes": 4,
+      "reference": "",
+      "archived": false,
+      "variations": [
+        {
+          "id": "demo-1",
+          "name": "C–Am",
+          "sections": [
+            {
+              "id": "progression",
+              "name": "Progression",
+              "events": [
+                {"chord": {"root": "C", "quality": ""}, "octave": 4, "inversion": 0, "custom": [0, 4, 7], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "A", "quality": "m"}, "octave": 4, "inversion": 0, "custom": [-9, -5, 0], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+              ]
+            }
+          ],
+          "rhAllowed": [],
+          "lhAllowed": []
+        },
+        {
+          "id": "demo-2",
+          "name": "G–Em",
+          "sections": [
+            {
+              "id": "progression",
+              "name": "Progression",
+              "events": [
+                {"chord": {"root": "G", "quality": ""}, "octave": 4, "inversion": 0, "custom": [0, 4, 7], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "E", "quality": "m"}, "octave": 4, "inversion": 0, "custom": [3, 7, 12], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+              ]
+            }
+          ],
+          "rhAllowed": [],
+          "lhAllowed": []
+        },
+        {
+          "id": "demo-3",
+          "name": "F–Dm",
+          "sections": [
+            {
+              "id": "progression",
+              "name": "Progression",
+              "events": [
+                {"chord": {"root": "F", "quality": ""}, "octave": 4, "inversion": 0, "custom": [0, 4, 7], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "D", "quality": "m"}, "octave": 4, "inversion": 0, "custom": [3, 7, 12], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+              ]
+            }
+          ],
+          "rhAllowed": [],
+          "lhAllowed": []
+        }
+      ],
+      "stages": [
+        {
+          "id": "default",
+          "name": "Two common notes",
+          "variation": "demo-1",
+          "section": "",
+          "firstChord": 0,
+          "lastChord": 0,
+          "key": "C",
+          "rh": "rh-block",
+          "lh": "lh-legacy-13",
+          "mode": "authored",
+          "tempo": 60,
+          "count": 1,
+          "completion": "time",
+          "reps": 4,
+          "retries": 0,
+          "minutes": 4,
+          "partial": 0,
+          "instructions": "",
+          "success": "",
+          "exactTime": true
+        }
+      ],
+      "key": "C",
+      "keys": [
+        "C"
+      ],
+      "metre": "4/4",
+      "beatUnit": "crotchet",
+      "tempo": 60,
+      "count": 1,
+      "octave": 4,
+      "bassOctave": 3,
+      "rh": "rh-block",
+      "rhAllowed": [
+        "rh-block",
+        "rh-legacy-1",
+        "rh-legacy-2",
+        "rh-legacy-3",
+        "rh-legacy-4",
+        "rh-legacy-5",
+        "rh-legacy-6",
+        "rh-legacy-7",
+        "rh-legacy-8"
+      ],
+      "lh": "lh-legacy-13",
+      "lhAllowed": [
+        "lh-legacy-13",
+        "lh-root",
+        "lh-silence"
+      ]
+    },
+    {
+      "id": "legacy-e2",
+      "name": "One common note",
+      "type": "structured",
+      "category": "Existing exercises",
+      "instructions": "C (C E G) ↔ F (C F A)\nC (C E G) ↔ G (B D G)\nG (G B D) ↔ D (F# A D)\nD (D F# A) ↔ G (D G B)\nA (A C# E) ↔ E (G# B E)\nAm (A C E) ↔ Dm (A D F)\nEm (E G B) ↔ Am (E A C)",
+      "considerations": "Repeat selected pairs eight times. Keep the shared pitch in the same octave.",
+      "minutes": 3,
+      "reference": "",
+      "archived": false,
+      "variations": [
+        {
+          "id": "demo-1",
+          "name": "C–F",
+          "sections": [
+            {
+              "id": "progression",
+              "name": "Progression",
+              "events": [
+                {"chord": {"root": "C", "quality": ""}, "octave": 4, "inversion": 0, "custom": [0, 4, 7], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "F", "quality": ""}, "octave": 4, "inversion": 0, "custom": [-5, 0, 4], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+              ]
+            }
+          ],
+          "rhAllowed": [],
+          "lhAllowed": []
+        },
+        {
+          "id": "demo-2",
+          "name": "C–G",
+          "sections": [
+            {
+              "id": "progression",
+              "name": "Progression",
+              "events": [
+                {"chord": {"root": "C", "quality": ""}, "octave": 4, "inversion": 0, "custom": [0, 4, 7], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "G", "quality": ""}, "octave": 4, "inversion": 0, "custom": [-8, -5, 0], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+              ]
+            }
+          ],
+          "rhAllowed": [],
+          "lhAllowed": []
+        },
+        {
+          "id": "demo-3",
+          "name": "G–D",
+          "sections": [
+            {
+              "id": "progression",
+              "name": "Progression",
+              "events": [
+                {"chord": {"root": "G", "quality": ""}, "octave": 4, "inversion": 0, "custom": [0, 4, 7], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "D", "quality": ""}, "octave": 4, "inversion": 0, "custom": [4, 7, 12], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+              ]
+            }
+          ],
+          "rhAllowed": [],
+          "lhAllowed": []
+        }
+      ],
+      "stages": [
+        {
+          "id": "default",
+          "name": "One common note",
+          "variation": "demo-1",
+          "section": "",
+          "firstChord": 0,
+          "lastChord": 0,
+          "key": "C",
+          "rh": "rh-block",
+          "lh": "lh-legacy-13",
+          "mode": "authored",
+          "tempo": 60,
+          "count": 1,
+          "completion": "time",
+          "reps": 4,
+          "retries": 0,
+          "minutes": 3,
+          "partial": 0,
+          "instructions": "",
+          "success": "",
+          "exactTime": true
+        }
+      ],
+      "key": "C",
+      "keys": [
+        "C"
+      ],
+      "metre": "4/4",
+      "beatUnit": "crotchet",
+      "tempo": 60,
+      "count": 1,
+      "octave": 4,
+      "bassOctave": 3,
+      "rh": "rh-block",
+      "rhAllowed": [
+        "rh-block",
+        "rh-legacy-1",
+        "rh-legacy-2",
+        "rh-legacy-3",
+        "rh-legacy-4",
+        "rh-legacy-5",
+        "rh-legacy-6",
+        "rh-legacy-7",
+        "rh-legacy-8"
+      ],
+      "lh": "lh-legacy-13",
+      "lhAllowed": [
+        "lh-legacy-13",
+        "lh-root",
+        "lh-silence"
+      ]
+    },
+    {
+      "id": "legacy-e3",
+      "name": "Major to minor",
+      "type": "structured",
+      "category": "Existing exercises",
+      "instructions": "D F# A ↔ D F A\nG# B E ↔ G B E\nE A C# ↔ E A C\nF# A D ↔ F A D\nB E G# ↔ B E G\nA C# E ↔ A C E",
+      "considerations": "Move only the third of the chord.",
+      "minutes": 3,
+      "reference": "",
+      "archived": false,
+      "variations": [
+        {
+          "id": "demo-1",
+          "name": "D–Dm",
+          "sections": [
+            {
+              "id": "progression",
+              "name": "Progression",
+              "events": [
+                {"chord": {"root": "D", "quality": ""}, "octave": 4, "inversion": 0, "custom": [0, 4, 7], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "D", "quality": "m"}, "octave": 4, "inversion": 0, "custom": [0, 3, 7], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+              ]
+            }
+          ],
+          "rhAllowed": [],
+          "lhAllowed": []
+        },
+        {
+          "id": "demo-2",
+          "name": "E–Em",
+          "sections": [
+            {
+              "id": "progression",
+              "name": "Progression",
+              "events": [
+                {"chord": {"root": "E", "quality": ""}, "octave": 4, "inversion": 0, "custom": [4, 7, 12], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "E", "quality": "m"}, "octave": 4, "inversion": 0, "custom": [3, 7, 12], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+              ]
+            }
+          ],
+          "rhAllowed": [],
+          "lhAllowed": []
+        }
+      ],
+      "stages": [
+        {
+          "id": "default",
+          "name": "Major to minor",
+          "variation": "demo-1",
+          "section": "",
+          "firstChord": 0,
+          "lastChord": 0,
+          "key": "C",
+          "rh": "rh-block",
+          "lh": "lh-legacy-13",
+          "mode": "authored",
+          "tempo": 60,
+          "count": 1,
+          "completion": "time",
+          "reps": 4,
+          "retries": 0,
+          "minutes": 3,
+          "partial": 0,
+          "instructions": "",
+          "success": "",
+          "exactTime": true
+        }
+      ],
+      "key": "C",
+      "keys": [
+        "C"
+      ],
+      "metre": "4/4",
+      "beatUnit": "crotchet",
+      "tempo": 60,
+      "count": 1,
+      "octave": 4,
+      "bassOctave": 3,
+      "rh": "rh-block",
+      "rhAllowed": [
+        "rh-block",
+        "rh-legacy-1",
+        "rh-legacy-2",
+        "rh-legacy-3",
+        "rh-legacy-4",
+        "rh-legacy-5",
+        "rh-legacy-6",
+        "rh-legacy-7",
+        "rh-legacy-8"
+      ],
+      "lh": "lh-legacy-13",
+      "lhAllowed": [
+        "lh-legacy-13",
+        "lh-root",
+        "lh-silence"
+      ]
+    },
+    {
+      "id": "legacy-e4",
+      "name": "Common progressions",
+      "type": "structured",
+      "category": "Existing exercises",
+      "instructions": "I IV V I: C E G | C F A | B D G | C E G\nI V vi IV: C E G | B D G | C E A | C F A\nI vi IV V: C E G | C E A | C F A | B D G\nG D Em C: G B D | F# A D | G B E | G C E\nDm G C: D F A | D G B | E G C\nAm F C G: A C E | A C F | G C E | G B D",
+      "considerations": "60 BPM, four beats per chord. Add LH roots; progress to two beats, then one. Start in a different inversion and choose nearby voicings.",
+      "minutes": 10,
+      "reference": "",
+      "archived": false,
+      "variations": [
+        {
+          "id": "demo-1",
+          "name": "I–IV–V–I",
+          "sections": [
+            {
+              "id": "progression",
+              "name": "Progression",
+              "events": [
+                {"chord": {"root": "C", "quality": ""}, "octave": 4, "inversion": 0, "custom": [0, 4, 7], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "F", "quality": ""}, "octave": 4, "inversion": 0, "custom": [-5, 0, 4], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "G", "quality": ""}, "octave": 4, "inversion": 0, "custom": [-8, -5, 0], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "C", "quality": ""}, "octave": 4, "inversion": 0, "custom": [0, 4, 7], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+              ]
+            }
+          ],
+          "rhAllowed": [],
+          "lhAllowed": []
+        },
+        {
+          "id": "demo-2",
+          "name": "I–V–vi–IV",
+          "sections": [
+            {
+              "id": "progression",
+              "name": "Progression",
+              "events": [
+                {"chord": {"root": "C", "quality": ""}, "octave": 4, "inversion": 0, "custom": [0, 4, 7], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "G", "quality": ""}, "octave": 4, "inversion": 0, "custom": [-8, -5, 0], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "A", "quality": "m"}, "octave": 4, "inversion": 0, "custom": [-9, -5, 0], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "F", "quality": ""}, "octave": 4, "inversion": 0, "custom": [-5, 0, 4], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+              ]
+            }
+          ],
+          "rhAllowed": [],
+          "lhAllowed": []
+        },
+        {
+          "id": "demo-3",
+          "name": "I–vi–IV–V",
+          "sections": [
+            {
+              "id": "progression",
+              "name": "Progression",
+              "events": [
+                {"chord": {"root": "C", "quality": ""}, "octave": 4, "inversion": 0, "custom": [0, 4, 7], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "A", "quality": "m"}, "octave": 4, "inversion": 0, "custom": [-9, -5, 0], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "F", "quality": ""}, "octave": 4, "inversion": 0, "custom": [-5, 0, 4], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "G", "quality": ""}, "octave": 4, "inversion": 0, "custom": [-8, -5, 0], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+              ]
+            }
+          ],
+          "rhAllowed": [],
+          "lhAllowed": []
+        },
+        {
+          "id": "demo-4",
+          "name": "G–D–Em–C",
+          "sections": [
+            {
+              "id": "progression",
+              "name": "Progression",
+              "events": [
+                {"chord": {"root": "G", "quality": ""}, "octave": 4, "inversion": 0, "custom": [0, 4, 7], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "D", "quality": ""}, "octave": 4, "inversion": 0, "custom": [4, 7, 12], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "E", "quality": "m"}, "octave": 4, "inversion": 0, "custom": [3, 7, 12], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "C", "quality": ""}, "octave": 4, "inversion": 0, "custom": [7, 12, 16], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+              ]
+            }
+          ],
+          "rhAllowed": [],
+          "lhAllowed": []
+        },
+        {
+          "id": "demo-5",
+          "name": "Dm–G–C",
+          "sections": [
+            {
+              "id": "progression",
+              "name": "Progression",
+              "events": [
+                {"chord": {"root": "D", "quality": "m"}, "octave": 4, "inversion": 0, "custom": [0, 3, 7], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "G", "quality": ""}, "octave": 4, "inversion": 0, "custom": [-5, 0, 4], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "C", "quality": ""}, "octave": 4, "inversion": 0, "custom": [4, 7, 12], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+              ]
+            }
+          ],
+          "rhAllowed": [],
+          "lhAllowed": []
+        },
+        {
+          "id": "demo-6",
+          "name": "Am–F–C–G",
+          "sections": [
+            {
+              "id": "progression",
+              "name": "Progression",
+              "events": [
+                {"chord": {"root": "A", "quality": "m"}, "octave": 4, "inversion": 0, "custom": [0, 3, 7], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "F", "quality": ""}, "octave": 4, "inversion": 0, "custom": [4, 7, 12], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "C", "quality": ""}, "octave": 4, "inversion": 0, "custom": [7, 12, 16], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "G", "quality": ""}, "octave": 4, "inversion": 0, "custom": [0, 4, 7], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+              ]
+            }
+          ],
+          "rhAllowed": [],
+          "lhAllowed": []
+        }
+      ],
+      "stages": [
+        {
+          "id": "default",
+          "name": "Common progressions",
+          "variation": "demo-1",
+          "section": "",
+          "firstChord": 0,
+          "lastChord": 0,
+          "key": "C",
+          "rh": "rh-block",
+          "lh": "lh-legacy-13",
+          "mode": "authored",
+          "tempo": 60,
+          "count": 1,
+          "completion": "time",
+          "reps": 4,
+          "retries": 0,
+          "minutes": 10,
+          "partial": 0,
+          "instructions": "",
+          "success": "",
+          "exactTime": true
+        }
+      ],
+      "key": "C",
+      "keys": [
+        "C"
+      ],
+      "metre": "4/4",
+      "beatUnit": "crotchet",
+      "tempo": 60,
+      "count": 1,
+      "octave": 4,
+      "bassOctave": 3,
+      "rh": "rh-block",
+      "rhAllowed": [
+        "rh-block",
+        "rh-legacy-1",
+        "rh-legacy-2",
+        "rh-legacy-3",
+        "rh-legacy-4",
+        "rh-legacy-5",
+        "rh-legacy-6",
+        "rh-legacy-7",
+        "rh-legacy-8"
+      ],
+      "lh": "lh-legacy-13",
+      "lhAllowed": [
+        "lh-legacy-13",
+        "lh-root",
+        "lh-silence"
+      ]
+    },
+    {
+      "id": "legacy-e5",
+      "name": "Broken chords",
+      "type": "structured",
+      "category": "Existing exercises",
+      "instructions": "L/M/H = lowest/middle/highest RH note.\nSelect a right-hand rhythm in Playback and practice settings. Notes grouped in parentheses should be played together.\nChoose a voicing variation in Playback and practice settings and apply the same right-hand pattern to each chord in order. Start with C–Am–F–G, then try another progression.",
+      "considerations": "LH roots on beats 1 and 3. Accent beats 1 and 3 gently. Change pedal with harmony. Rotate patterns.",
+      "minutes": 5,
+      "reference": "",
+      "archived": false,
+      "variations": [
+        {
+          "id": "demo-1",
+          "name": "C–Am–F–G",
+          "sections": [
+            {
+              "id": "progression",
+              "name": "Progression",
+              "events": [
+                {"chord": {"root": "C", "quality": ""}, "octave": 4, "inversion": 0, "custom": [0, 4, 7], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "A", "quality": "m"}, "octave": 4, "inversion": 0, "custom": [-9, -5, 0], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "F", "quality": ""}, "octave": 4, "inversion": 0, "custom": [-5, 0, 4], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "G", "quality": ""}, "octave": 4, "inversion": 0, "custom": [-8, -5, 0], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+              ]
+            }
+          ],
+          "rhAllowed": [],
+          "lhAllowed": []
+        },
+        {
+          "id": "demo-2",
+          "name": "C–F–G–C",
+          "sections": [
+            {
+              "id": "progression",
+              "name": "Progression",
+              "events": [
+                {"chord": {"root": "C", "quality": ""}, "octave": 4, "inversion": 0, "custom": [0, 4, 7], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "F", "quality": ""}, "octave": 4, "inversion": 0, "custom": [-5, 0, 4], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "G", "quality": ""}, "octave": 4, "inversion": 0, "custom": [-8, -5, 0], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "C", "quality": ""}, "octave": 4, "inversion": 0, "custom": [0, 4, 7], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+              ]
+            }
+          ],
+          "rhAllowed": [],
+          "lhAllowed": []
+        },
+        {
+          "id": "demo-3",
+          "name": "C–G–Am–F",
+          "sections": [
+            {
+              "id": "progression",
+              "name": "Progression",
+              "events": [
+                {"chord": {"root": "C", "quality": ""}, "octave": 4, "inversion": 0, "custom": [0, 4, 7], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "G", "quality": ""}, "octave": 4, "inversion": 0, "custom": [-8, -5, 0], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "A", "quality": "m"}, "octave": 4, "inversion": 0, "custom": [-9, -5, 0], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "F", "quality": ""}, "octave": 4, "inversion": 0, "custom": [-5, 0, 4], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+              ]
+            }
+          ],
+          "rhAllowed": [],
+          "lhAllowed": []
+        },
+        {
+          "id": "demo-4",
+          "name": "G–D–Em–C",
+          "sections": [
+            {
+              "id": "progression",
+              "name": "Progression",
+              "events": [
+                {"chord": {"root": "G", "quality": ""}, "octave": 4, "inversion": 0, "custom": [0, 4, 7], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "D", "quality": ""}, "octave": 4, "inversion": 0, "custom": [4, 7, 12], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "E", "quality": "m"}, "octave": 4, "inversion": 0, "custom": [3, 7, 12], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "C", "quality": ""}, "octave": 4, "inversion": 0, "custom": [7, 12, 16], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+              ]
+            }
+          ],
+          "rhAllowed": [],
+          "lhAllowed": []
+        },
+        {
+          "id": "demo-5",
+          "name": "Dm–G–C",
+          "sections": [
+            {
+              "id": "progression",
+              "name": "Progression",
+              "events": [
+                {"chord": {"root": "D", "quality": "m"}, "octave": 4, "inversion": 0, "custom": [0, 3, 7], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "G", "quality": ""}, "octave": 4, "inversion": 0, "custom": [-5, 0, 4], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "C", "quality": ""}, "octave": 4, "inversion": 0, "custom": [4, 7, 12], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+              ]
+            }
+          ],
+          "rhAllowed": [],
+          "lhAllowed": []
+        },
+        {
+          "id": "demo-6",
+          "name": "Am–F–C–G",
+          "sections": [
+            {
+              "id": "progression",
+              "name": "Progression",
+              "events": [
+                {"chord": {"root": "A", "quality": "m"}, "octave": 4, "inversion": 0, "custom": [0, 3, 7], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "F", "quality": ""}, "octave": 4, "inversion": 0, "custom": [4, 7, 12], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "C", "quality": ""}, "octave": 4, "inversion": 0, "custom": [7, 12, 16], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "G", "quality": ""}, "octave": 4, "inversion": 0, "custom": [0, 4, 7], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+              ]
+            }
+          ],
+          "rhAllowed": [],
+          "lhAllowed": []
+        }
+      ],
+      "stages": [
+        {
+          "id": "default",
+          "name": "Broken chords",
+          "variation": "demo-1",
+          "section": "",
+          "firstChord": 0,
+          "lastChord": 0,
+          "key": "C",
+          "rh": "rh-legacy-5",
+          "lh": "lh-legacy-13",
+          "mode": "authored",
+          "tempo": 60,
+          "count": 1,
+          "completion": "time",
+          "reps": 4,
+          "retries": 0,
+          "minutes": 5,
+          "partial": 0,
+          "instructions": "",
+          "success": "",
+          "exactTime": true
+        }
+      ],
+      "key": "C",
+      "keys": [
+        "C"
+      ],
+      "metre": "4/4",
+      "beatUnit": "crotchet",
+      "tempo": 60,
+      "count": 1,
+      "octave": 4,
+      "bassOctave": 3,
+      "rh": "rh-legacy-5",
+      "rhAllowed": [
+        "rh-block",
+        "rh-legacy-1",
+        "rh-legacy-2",
+        "rh-legacy-3",
+        "rh-legacy-4",
+        "rh-legacy-5",
+        "rh-legacy-6",
+        "rh-legacy-7",
+        "rh-legacy-8",
+        "rh-legacy-9",
+        "rh-legacy-10",
+        "rh-legacy-11"
+      ],
+      "lh": "lh-legacy-13",
+      "lhAllowed": [
+        "lh-legacy-13",
+        "lh-root",
+        "lh-silence"
+      ]
+    },
+    {
+      "id": "legacy-e6",
+      "name": "Dominant seventh",
+      "type": "structured",
+      "category": "Existing exercises",
+      "instructions": "LH D: RH F# A D → F# A C; then LH G, RH G B D.\nLH G: RH G B D → F B D; then LH C, RH E G C.",
+      "considerations": "Listen to tension and resolution. Rootless RH dominant seventh is a diminished triad.",
+      "minutes": 3,
+      "reference": "",
+      "archived": false,
+      "variations": [
+        {
+          "id": "demo-1",
+          "name": "D–D7–G",
+          "sections": [
+            {
+              "id": "progression",
+              "name": "Progression",
+              "events": [
+                {"chord": {"root": "D", "quality": ""}, "octave": 4, "inversion": 0, "custom": [4, 7, 12], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "D", "quality": "7"}, "octave": 4, "inversion": 0, "custom": [4, 7, 10], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "G", "quality": ""}, "octave": 4, "inversion": 0, "custom": [0, 4, 7], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+              ]
+            }
+          ],
+          "rhAllowed": [],
+          "lhAllowed": []
+        },
+        {
+          "id": "demo-2",
+          "name": "G–G7–C",
+          "sections": [
+            {
+              "id": "progression",
+              "name": "Progression",
+              "events": [
+                {"chord": {"root": "G", "quality": ""}, "octave": 4, "inversion": 0, "custom": [0, 4, 7], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "G", "quality": "7"}, "octave": 4, "inversion": 0, "custom": [-2, 4, 7], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
+                {"chord": {"root": "C", "quality": ""}, "octave": 4, "inversion": 0, "custom": [4, 7, 12], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+              ]
+            }
+          ],
+          "rhAllowed": [],
+          "lhAllowed": []
+        }
+      ],
+      "stages": [
+        {
+          "id": "default",
+          "name": "Dominant seventh",
+          "variation": "demo-1",
+          "section": "",
+          "firstChord": 0,
+          "lastChord": 0,
+          "key": "C",
+          "rh": "rh-block",
+          "lh": "lh-legacy-13",
+          "mode": "authored",
+          "tempo": 60,
+          "count": 1,
+          "completion": "time",
+          "reps": 4,
+          "retries": 0,
+          "minutes": 3,
+          "partial": 0,
+          "instructions": "",
+          "success": "",
+          "exactTime": true
+        }
+      ],
+      "key": "C",
+      "keys": [
+        "C"
+      ],
+      "metre": "4/4",
+      "beatUnit": "crotchet",
+      "tempo": 60,
+      "count": 1,
+      "octave": 4,
+      "bassOctave": 3,
+      "rh": "rh-block",
+      "rhAllowed": [
+        "rh-block",
+        "rh-legacy-1",
+        "rh-legacy-2",
+        "rh-legacy-3",
+        "rh-legacy-4",
+        "rh-legacy-5",
+        "rh-legacy-6",
+        "rh-legacy-7",
+        "rh-legacy-8"
+      ],
+      "lh": "lh-legacy-13",
+      "lhAllowed": [
+        "lh-legacy-13",
+        "lh-root",
+        "lh-silence"
+      ]
+    },
+    {
+      "id": "legacy-e7",
+      "name": "Random inversion recall",
+      "type": "unstructured",
+      "category": "Existing exercises",
+      "instructions": "Find a randomly selected major or minor chord in first or second inversion without first playing root position. Then select the closest voicing of another chord.",
+      "considerations": "Accuracy before speed. Say the notes aloud if needed.",
+      "minutes": 5,
+      "reference": "",
+      "archived": false,
+      "variations": [],
+      "stages": [
+        {
+          "id": "default",
+          "name": "Random inversion recall",
+          "variation": "",
+          "section": "",
+          "firstChord": 0,
+          "lastChord": 0,
+          "key": "",
+          "rh": "",
+          "lh": "",
+          "mode": "authored",
+          "tempo": 60,
+          "count": 1,
+          "completion": "time",
+          "reps": 4,
+          "retries": 0,
+          "minutes": 5,
+          "partial": 0,
+          "instructions": "",
+          "success": ""
+        }
+      ]
+    },
+    {
+      "id": "legacy-e8",
+      "name": "Song practice",
+      "type": "unstructured",
+      "category": "Existing exercises",
+      "instructions": "Apply the week’s skills to your current piece. Isolate difficult bars and loop them before playing through.",
+      "considerations": "Record troublesome transitions in session notes.",
+      "minutes": 10,
+      "reference": "",
+      "archived": false,
+      "variations": [],
+      "stages": [
+        {
+          "id": "default",
+          "name": "Song practice",
+          "variation": "",
+          "section": "",
+          "firstChord": 0,
+          "lastChord": 0,
+          "key": "",
+          "rh": "",
+          "lh": "",
+          "mode": "authored",
+          "tempo": 60,
+          "count": 1,
+          "completion": "time",
+          "reps": 4,
+          "retries": 0,
+          "minutes": 10,
+          "partial": 0,
+          "instructions": "",
+          "success": ""
+        }
+      ]
+    }
+  ],
+  "plans": [
+    {
+      "id": "plan-chord-fluency",
+      "name": "Chord fluency practice",
+      "description": "Develop even changes, then follow a changing accompaniment.",
+      "instructions": "Take a moment to listen back and reflect after each stage.",
+      "week": "",
+      "target": 15,
+      "activities": [
+        {
+          "id": "activity-ballad",
+          "name": "Classic Ballad Progression",
+          "lesson": "lesson-ballad",
+          "stages": [
+            {
+              "id": "default",
+              "name": "Classic Ballad Progression",
+              "variation": "smooth-a",
+              "section": "",
+              "firstChord": 0,
+              "lastChord": 0,
+              "key": "C",
+              "rh": "rh-block",
+              "lh": "lh-root",
+              "mode": "authored",
+              "tempo": 60,
+              "count": 1,
+              "completion": "reps",
+              "reps": 4,
+              "retries": 1,
+              "minutes": 5,
+              "partial": 0,
+              "instructions": "",
+              "success": ""
+            },
+            {
+              "id": "rhythmic-fluency",
+              "name": "Develop rhythmic fluency",
+              "variation": "smooth-a",
+              "section": "",
+              "firstChord": 0,
+              "lastChord": 0,
+              "key": "C",
+              "rh": "rh-roll",
+              "lh": "lh-root",
+              "mode": "authored",
+              "tempo": 60,
+              "count": 1,
+              "completion": "reps",
+              "reps": 4,
+              "retries": 1,
+              "minutes": 5,
+              "partial": 0,
+              "instructions": "",
+              "success": ""
+            }
+          ]
+        },
+        {
+          "id": "activity-song",
+          "name": "Ballad with a changing accompaniment",
+          "lesson": "song-changing-rhythms",
+          "stages": [
+            {
+              "id": "resolution",
+              "name": "Practise the resolution",
+              "variation": "arrangement",
+              "section": "ending",
+              "firstChord": 0,
+              "lastChord": 0,
+              "key": "C",
+              "rh": "rh-block",
+              "lh": "lh-root",
+              "mode": "authored",
+              "tempo": 60,
+              "count": 1,
+              "completion": "reps",
+              "reps": 2,
+              "retries": 1,
+              "minutes": 5,
+              "partial": 0,
+              "instructions": "",
+              "success": ""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "plan-original-week",
+      "name": "Chord fluency and musical accompaniment",
+      "week": "",
+      "target": 0,
+      "description": "Build accurate, economical transitions and independent inversion recall. Start at 60 BPM.",
+      "instructions": "",
+      "activities": [
+        {
+          "id": "exercise-0",
+          "name": "Inversion warm-up",
+          "lesson": "legacy-e0",
+          "stages": [
+            {
+              "id": "default",
+              "name": "Inversion warm-up",
+              "variation": "demo-1",
+              "section": "",
+              "firstChord": 0,
+              "lastChord": 0,
+              "key": "C",
+              "rh": "rh-block",
+              "lh": "lh-legacy-13",
+              "mode": "authored",
+              "tempo": 60,
+              "count": 1,
+              "completion": "time",
+              "reps": 4,
+              "retries": 0,
+              "minutes": 3,
+              "partial": 0,
+              "instructions": "",
+              "success": "",
+              "exactTime": true
+            }
+          ]
+        },
+        {
+          "id": "exercise-1",
+          "name": "Two common notes",
+          "lesson": "legacy-e1",
+          "stages": [
+            {
+              "id": "default",
+              "name": "Two common notes",
+              "variation": "demo-1",
+              "section": "",
+              "firstChord": 0,
+              "lastChord": 0,
+              "key": "C",
+              "rh": "rh-block",
+              "lh": "lh-legacy-13",
+              "mode": "authored",
+              "tempo": 60,
+              "count": 1,
+              "completion": "time",
+              "reps": 4,
+              "retries": 0,
+              "minutes": 4,
+              "partial": 0,
+              "instructions": "",
+              "success": "",
+              "exactTime": true
+            }
+          ]
+        },
+        {
+          "id": "exercise-2",
+          "name": "One common note",
+          "lesson": "legacy-e2",
+          "stages": [
+            {
+              "id": "default",
+              "name": "One common note",
+              "variation": "demo-1",
+              "section": "",
+              "firstChord": 0,
+              "lastChord": 0,
+              "key": "C",
+              "rh": "rh-block",
+              "lh": "lh-legacy-13",
+              "mode": "authored",
+              "tempo": 60,
+              "count": 1,
+              "completion": "time",
+              "reps": 4,
+              "retries": 0,
+              "minutes": 3,
+              "partial": 0,
+              "instructions": "",
+              "success": "",
+              "exactTime": true
+            }
+          ]
+        },
+        {
+          "id": "exercise-4",
+          "name": "Common progressions",
+          "lesson": "legacy-e4",
+          "stages": [
+            {
+              "id": "default",
+              "name": "Common progressions",
+              "variation": "demo-1",
+              "section": "",
+              "firstChord": 0,
+              "lastChord": 0,
+              "key": "C",
+              "rh": "rh-block",
+              "lh": "lh-legacy-13",
+              "mode": "authored",
+              "tempo": 60,
+              "count": 1,
+              "completion": "time",
+              "reps": 4,
+              "retries": 0,
+              "minutes": 10,
+              "partial": 0,
+              "instructions": "",
+              "success": "",
+              "exactTime": true
+            }
+          ]
+        },
+        {
+          "id": "exercise-5",
+          "name": "Broken chords",
+          "lesson": "legacy-e5",
+          "stages": [
+            {
+              "id": "default",
+              "name": "Broken chords",
+              "variation": "demo-1",
+              "section": "",
+              "firstChord": 0,
+              "lastChord": 0,
+              "key": "C",
+              "rh": "rh-legacy-5",
+              "lh": "lh-legacy-13",
+              "mode": "authored",
+              "tempo": 60,
+              "count": 1,
+              "completion": "time",
+              "reps": 4,
+              "retries": 0,
+              "minutes": 5,
+              "partial": 0,
+              "instructions": "",
+              "success": "",
+              "exactTime": true
+            }
+          ]
+        },
+        {
+          "id": "exercise-7",
+          "name": "Random inversion recall",
+          "lesson": "legacy-e7",
+          "stages": [
+            {
+              "id": "default",
+              "name": "Random inversion recall",
+              "variation": "",
+              "section": "",
+              "firstChord": 0,
+              "lastChord": 0,
+              "key": "",
+              "rh": "",
+              "lh": "",
+              "mode": "authored",
+              "tempo": 60,
+              "count": 1,
+              "completion": "time",
+              "reps": 4,
+              "retries": 0,
+              "minutes": 5,
+              "partial": 0,
+              "instructions": "",
+              "success": ""
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

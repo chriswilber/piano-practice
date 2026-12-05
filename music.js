@@ -136,6 +136,7 @@ const Music = (() => {
     function rhythmEvents(rhythm) {
         need(object(rhythm) && label(rhythm.id) && label(rhythm.name) && ['LH','RH'].includes(rhythm.hand), 'Give the rhythm a name and hand.');
         if (rhythm.id === 'lh-silence') return [];
+        need(rhythm.holdToChordEnd === undefined || typeof rhythm.holdToChordEnd === 'boolean', rhythm.name + ': invalid chord hold setting.');
         need(owns(metres,rhythm.metre) && owns(units,rhythm.unit) && integer(rhythm.bars,1,32),
             rhythm.name + ': specify metre, subdivision and 1–32 bars.');
         const events = parsePattern(rhythm.notation,rhythm.hand);
@@ -175,7 +176,7 @@ const Music = (() => {
             id:'', name:lesson.name, variation:lesson.variations?.[0]?.id || '', section:'', firstChord:0, lastChord:0, key:lesson.key || '',
             rh:lesson.rh || '', lh:lesson.lh || '', mode:'authored', tempo:lesson.tempo || 60,
             count:lesson.count ?? 1, completion:lesson.type === 'unstructured' ? 'time' : 'reps',
-            reps:4, retries:1, minutes:lesson.minutes || 5, partial:0, instructions:'', success:''
+            reps:4, retries:1, minutes:lesson.minutes ?? 5, partial:0, instructions:'', success:''
         };
     }
 
@@ -183,7 +184,12 @@ const Music = (() => {
         need(object(stage) && label(stage.name), 'Give the stage a name.');
         need(['reps','time'].includes(stage.completion) && integer(stage.retries,0,10) &&
             number(stage.partial ?? 0,0,1), stage.name + ': invalid completion or retry settings.');
-        if (stage.completion === 'time') need(number(stage.minutes,.1,120), stage.name + ': duration must be between 0.1 and 120 minutes.');
+        need(stage.exactTime === undefined || typeof stage.exactTime === 'boolean', stage.name + ': invalid exact time setting.');
+        if (stage.completion === 'time') {
+            const exact = lesson.type === 'unstructured' || stage.exactTime;
+            need(number(stage.minutes,exact ? 0 : .1,exact ? Number.MAX_SAFE_INTEGER/60 : 120),
+                stage.name + (exact ? ': enter a non-negative practice duration.' : ': duration must be between 0.1 and 120 minutes.'));
+        }
         else need(integer(stage.reps,1,100), stage.name + ': choose 1–100 repetitions.');
         if (lesson.type === 'unstructured') {
             need(stage.completion === 'time', 'Use a timed stage for an unstructured lesson.');
@@ -272,7 +278,7 @@ const Music = (() => {
         need(label(lesson.id) && label(lesson.name) && ['structured','song','unstructured'].includes(lesson.type), 'Choose a lesson name and type.');
         need(!lesson.reference || (typeof lesson.reference === 'string' && /^https?:\/\/[^\s]+$/i.test(lesson.reference)), lesson.name + ': reference must be an HTTP or HTTPS link.');
         if (lesson.type === 'unstructured') {
-            need(number(lesson.minutes,.1,120), lesson.name + ': enter an estimated duration.');
+            need(number(lesson.minutes,0,Number.MAX_SAFE_INTEGER/60), lesson.name + ': enter an estimated duration.');
         } else {
             const metre = metres[lesson.metre];
             need(owns(metres,lesson.metre) && owns(units,lesson.beatUnit) &&
@@ -352,7 +358,7 @@ const Music = (() => {
             const score = resolve(stage,lesson,rhythms);
             const cycle = score.ticks * score.secondsPerTick;
             const specified = stage.completion === 'time' ? stage.minutes * 60 : stage.reps * cycle;
-            const attempt = stage.completion === 'time' && cycle ? Math.ceil(specified / cycle) * cycle : specified;
+            const attempt = stage.completion === 'time' && cycle && !stage.exactTime ? Math.ceil(specified / cycle) * cycle : specified;
             const attempts = 1 + stage.retries;
             playing += attempt * (attempts + (stage.partial || 0));
             counting += score.countTicks * score.secondsPerTick * (attempts + Number(Boolean(stage.partial)));
@@ -384,8 +390,14 @@ const Music = (() => {
         need(['prepare','transition','reset','reflect'].every(name => number(state.allowances?.[name],0,600)), 'Invalid practice allowances.');
         for (const rhythm of state.rhythms) rhythmEvents(rhythm);
         need(get(state.rhythms,'lh-silence')?.hand === 'LH', 'The No accompaniment rhythm is required.');
-        for (const lesson of state.lessons) validateLesson(lesson,state.rhythms);
-        for (const plan of state.plans) estimate(planStages(plan,state),state.allowances);
+        for (const lesson of state.lessons) {
+            try { validateLesson(lesson,state.rhythms); }
+            catch (error) { throw Error('Lesson “' + lesson.name + '”: ' + error.message); }
+        }
+        for (const plan of state.plans) {
+            try { estimate(planStages(plan,state),state.allowances); }
+            catch (error) { throw Error('Practice plan “' + plan.name + '”: ' + error.message); }
+        }
     }
 
     function hits(score, displaySlot) {
@@ -420,7 +432,8 @@ const Music = (() => {
                         while (duration < length && events[(position + duration / unit) % events.length].kind === 'hold') duration += unit;
                         const next = score.events[index+1];
                         const uninterrupted = event.carry && next?.phase === 'continue' && next.patterns[hand]?.id === rhythm.id;
-                        const end = Math.min(event.start + elapsed + duration, uninterrupted ? score.ticks : event.end);
+                        const end = rhythm.holdToChordEnd ? event.end :
+                            Math.min(event.start + elapsed + duration, uninterrupted ? score.ticks : event.end);
                         const notes = hand === 'rh' ?
                             rightPositions(item,event.rh.length,rhythm.name).map(i => event.rh[i]) :
                             item.positions.map(position => leftPitch(event,position));

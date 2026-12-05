@@ -1,8 +1,8 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Piano Practice Studio</title>
-<meta name="piano-app-version" content="11">
+<meta name="piano-app-version" content="12">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./piano-192.png">
-<meta name="theme-color" content="#245c4c"><style>body{font:17px system-ui;background:#f5f3ee;color:#20332e;margin:0}main{max-width:960px;margin:auto;padding:24px}h1{font-size:32px;margin-bottom:4px}h2{font-size:23px}nav{display:flex;gap:8px;flex-wrap:wrap;margin:24px 0}button,input,textarea,select{font:inherit}button{background:#245c4c;color:white;border:0;border-radius:9px;padding:11px 16px;cursor:pointer}button.alt{background:#e3e9e3;color:#20332e}article{background:white;border:1px solid #d9dfd8;border-radius:14px;padding:20px;margin:12px 0}label{display:block;margin:12px 0 4px}input,textarea,select{box-sizing:border-box;width:100%;padding:10px;border:1px solid #aebdb4;border-radius:7px;background:white}textarea{min-height:85px}small,.muted{color:#52665d}pre{white-space:pre-wrap;font:inherit;line-height:1.6} .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.timer{font-size:48px;font-variant-numeric:tabular-nums}audio{max-width:100%}button:disabled{opacity:.45} .studio-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:8px 16px}.studio-check input{width:auto}fieldset{border:1px solid #d9dfd8;border-radius:10px;margin:14px 0;padding:12px}#studioEditor button,#studioPlayer button{margin-block:3px} .studio-bar-beats{display:grid;color:#52665d;text-align:center}.studio-beat-active{font-weight:700;background:#e3e9e3}.studio-bar-track{position:relative;height:2.3rem;margin-bottom:8px;background:#edf0e9;border-radius:6px;overflow:hidden}.studio-beat-marker{position:absolute;top:0;bottom:0;width:3px;background:#245c4c;pointer-events:none} @media print{nav,button{display:none}}</style><link rel="stylesheet" href="./chord-chart.css"><main><h1>Piano Practice Studio</h1><div class="muted">Practice deliberately. Play musically.</div><aside id="updateBanner" hidden>
+<meta name="theme-color" content="#245c4c"><style>body{font:17px system-ui;background:#f5f3ee;color:#20332e;margin:0}main{max-width:960px;margin:auto;padding:24px}h1{font-size:32px;margin-bottom:4px}h2{font-size:23px}nav{display:flex;gap:8px;flex-wrap:wrap;margin:24px 0}button,input,textarea,select{font:inherit}button{background:#245c4c;color:white;border:0;border-radius:9px;padding:11px 16px;cursor:pointer}button.alt{background:#e3e9e3;color:#20332e}article{background:white;border:1px solid #d9dfd8;border-radius:14px;padding:20px;margin:12px 0}label{display:block;margin:12px 0 4px}input,textarea,select{box-sizing:border-box;width:100%;padding:10px;border:1px solid #aebdb4;border-radius:7px;background:white}textarea{min-height:85px}small,.muted{color:#52665d}pre{white-space:pre-wrap;font:inherit;line-height:1.6} .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.timer{font-size:48px;font-variant-numeric:tabular-nums}audio{max-width:100%}button:disabled{opacity:.45} .studio-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:8px 16px}.studio-check input{width:auto}fieldset{border:1px solid #d9dfd8;border-radius:10px;margin:14px 0;padding:12px}#studioEditor button,#studioPlayer button{margin-block:3px} .studio-bar-beats{display:grid;color:#52665d;text-align:center}.studio-beat-active{font-weight:700;background:#e3e9e3}.studio-bar-track{position:relative;height:2.3rem;margin-bottom:8px;background:#edf0e9;border-radius:6px;overflow:hidden}.studio-beat-marker{position:absolute;top:0;bottom:0;width:3px;background:#245c4c;pointer-events:none} @media print{nav,button{display:none}}</style><link rel="stylesheet" href="./chord-chart.css"><link rel="stylesheet" href="./navigation.css"><main><h1>Piano Practice Studio</h1><aside id="updateBanner" hidden>
 <p role="status">New version detected.</p>
 <button id="restartApp">Restart to complete the upgrade</button>
 </aside><aside id="installBanner" hidden>
@@ -11,63 +11,113 @@
 <button id="installAction" hidden>Install app</button>
 <button id="installDismiss" class="alt">Dismiss</button>
 </div>
-</aside><nav id="nav"></nav><section id="view"></section></main><script src="./music.js"></script><script src="./chord-chart.js"></script><script src="./piano-instrument.js"></script><script src="./lessons.js"></script><script>
-const brokenChordPatternInstruction = 'Select a broken chord pattern from the dropdown. Notes grouped in parentheses should be played together.';
-const brokenChordInstruction = 'Choose a progression in Listen & practise and apply the same right-hand pattern to each chord in order. Start with C–Am–F–G, then try another progression.';
-const seed=[
-['Inversion warm-up',3,'Play root → first → second → next root, then descend. Rotate C F G; D A E; Dm Em Am; G D B.','RH default 135 / 125 / 135. Relax the hand; name each inversion.'],
-['Two common notes',4,'Repeat each pair eight times, both directions:\nC (C E G) ↔ Am (C E A)\nG (G B D) ↔ Em (G B E)\nF (F A C) ↔ Dm (F A D)\nD (D F# A) ↔ Bm (D F# B)\nA (A C# E) ↔ F#m (A C# F#)\nC (C E G) ↔ Em (B E G)\nAm (A C E) ↔ F (A C F)','Keep common pitches; fingers may change. Start RH only, then LH roots.'],
-['One common note',3,'C (C E G) ↔ F (C F A)\nC (C E G) ↔ G (B D G)\nG (G B D) ↔ D (F# A D)\nD (D F# A) ↔ G (D G B)\nA (A C# E) ↔ E (G# B E)\nAm (A C E) ↔ Dm (A D F)\nEm (E G B) ↔ Am (E A C)','Repeat selected pairs eight times. Keep the shared pitch in the same octave.'],
-['Major to minor',3,'D F# A ↔ D F A\nG# B E ↔ G B E\nE A C# ↔ E A C\nF# A D ↔ F A D\nB E G# ↔ B E G\nA C# E ↔ A C E','Move only the third of the chord.'],
-['Common progressions',10,'I IV V I: C E G | C F A | B D G | C E G\nI V vi IV: C E G | B D G | C E A | C F A\nI vi IV V: C E G | C E A | C F A | B D G\nG D Em C: G B D | F# A D | G B E | G C E\nDm G C: D F A | D G B | E G C\nAm F C G: A C E | A C F | G C E | G B D','60 BPM, four beats per chord. Add LH roots; progress to two beats, then one. Start in a different inversion and choose nearby voicings.'],
-['Broken chords',5,'L/M/H = lowest/middle/highest RH note.\n' + brokenChordPatternInstruction + '\n' + brokenChordInstruction,'LH roots on beats 1 and 3. Accent beats 1 and 3 gently. Change pedal with harmony. Rotate patterns.'],
-['Dominant seventh',3,'LH D: RH F# A D → F# A C; then LH G, RH G B D.\nLH G: RH G B D → F B D; then LH C, RH E G C.','Listen to tension and resolution. Rootless RH dominant seventh is a diminished triad.'],
-['Random inversion recall',5,'Find a randomly selected major or minor chord in first or second inversion without first playing root position. Then select the closest voicing of another chord.','Accuracy before speed. Say the notes aloud if needed.'],
-['Song practice',10,'Apply the week’s skills to your current piece. Isolate difficult bars and loop them before playing through.','Record troublesome transitions in session notes.']];
-const initial={library:seed.map((x,i)=>({id:'e'+i,title:x[0],duration:x[1],exercise:x[2],variations:x[3]})),plans:[],history:[]};
-const key = 'pianoStudio.local.v1:' + new URL('./', location.href).pathname;
-let data = initial;
-try {
-    data = JSON.parse(localStorage.getItem(key)) || initial;
-} catch {}
+</aside><nav id="nav"></nav><section id="view"></section></main><script src="./music.js"></script><script src="./chord-chart.js"></script><script src="./piano-instrument.js"></script><script src="./content-library.js"></script><script src="./lessons.js"></script><script>
+const key = 'pianoStudio.local.v1:' + new URL('./',location.href).pathname;
+let data, supplied, tab = 'Practice', active = null, idx = 0, inSession = false;
+let reviewingSession = false;
+let endedAt = 0;
+let capture = null;
+const $ = id => document.getElementById(id);
+const esc = value => String(value ?? '').replace(/[&<>"']/g,char =>
+    ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+const btn = (label,action,alt = false) =>
+    `<button class="${alt ? 'alt' : ''}" onclick="${action}">${label}</button>`;
 
-function cache(snapshot = data) {
+function uid() {
+    return Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+}
+
+function today() {
+    const local = new Date();
+    return new Date(local - local.getTimezoneOffset()*60000).toISOString().slice(0,10);
+}
+
+function cache(snapshot) {
     try {
-        localStorage.setItem(key, JSON.stringify(snapshot));
+        localStorage.setItem(key,JSON.stringify(snapshot));
         return true;
     } catch {
         return false;
     }
 }
 
-function save() {
-    if (!cache()) alert('Device storage is unavailable or full. Export a full backup before closing.');
+function commitData(snapshot) {
+    if (!cache(snapshot)) throw Error('Device storage is unavailable or full. Export a full backup before closing.');
+    data = snapshot;
 }
 
-function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}function today(){let d=new Date();return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)}function monday(){let d=new Date();d.setDate(d.getDate()-(d.getDay()+6)%7);return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)}if(!data.plans.length){data.plans.push({id:uid(),week:monday(),title:'Chord fluency and musical accompaniment',description:'Build accurate, economical transitions and independent inversion recall. Start at 60 BPM.',sections:[0,1,2,4,5,7].map(i=>({...data.library[i]}))});cache()}let tab='Practice',active=null,idx=0,remaining=0,clock=null,deadline=0;
-let reviewingSession = false;
-let endedAt = 0;
-let capture = null;
-const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const btn=(s,fn,alt=false)=>`<button class="${alt?'alt':''}" onclick="${fn}">${s}</button>`;function plan(){return data.plans[data.plans.length-1]}function card(e){return `<article><h3>${esc(e.title)} · ${ChordChart.formatEstimate(e.duration*60)}</h3><pre>${formatVoicings(exerciseText(e))}</pre><small>${formatVoicings(e.variations)}</small>${voicingPicker(e.id)}</article>`}function go(t){
-    if (active) {
-        if (t !== 'Practice') alert('Save or discard your current session first.');
-        return;
-    }
-    tab = t;
+const primary = [
+    ['Practice','Start or resume a practice session.','<path d="M3 3h18l-2 12H5L3 3ZM7 6h10M7 8h10M7 10h10M7 12h10M12 15v6m-4 0h8M11 10V6l3-1v4m-3 1c0 1-2 1-2 0s2-1 2 0m3-1c0 1-2 1-2 0s2-1 2 0"/>'],
+    ['Practice planner','Create and organise practice plans.','<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18M7 14h3m4 0h3M7 17h3"/>'],
+    ['Lesson library','Manage exercises, songs and instructions.','<path d="M12 6c-3-2-6-2-10-1v14c4-1 7-1 10 1 3-2 6-2 10-1V5c-4-1-7-1-10 1Zm0 0v14"/>'],
+    ['Rhythm library','Manage reusable rhythm patterns.','<path d="M2 12h3l2-6 3 12 3-15 3 17 2-8h4"/>']
+];
+const secondary = [
+    ['History','','<path d="M3 12a9 9 0 1 1 3 7M3 6v6h6m3-5v5l3 2"/>'],
+    ['Data & review','','<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/>'],
+    ['Settings','','<path d="M10 2h4l.7 3 2 .9 2.7-1.4 2 3.5-2 2.3v2.4l2 2.3-2 3.5-2.7-1.4-2 .9-.7 3h-4l-.7-3-2-.9-2.7 1.4-2-3.5 2-2.3v-2.4l-2-2.3 2-3.5 2.7 1.4 2-.9.7-3Z"/><circle cx="12" cy="12" r="3"/>']
+];
+
+function navItem([name,subtitle,paths]) {
+    return `<button type="button" class="nav-item ${name === 'Practice' ? 'nav-practice' : ''}" data-tab="${esc(name)}"
+        ${tab === name ? 'aria-current="page"' : ''}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"
+            stroke-linejoin="round" aria-hidden="true">${paths}</svg>
+        <span class="nav-label">${esc(name)}${subtitle ? `<small>${esc(subtitle)}</small>` : ''}</span></button>`;
+}
+
+function go(destination) {
+    if (recordingInProgress()) return;
+    if (inSession) Studio.pause(true);
+    inSession = false;
+    tab = destination;
     render();
-}function render(){Studio.stopTransport();stopAudio(); $('nav').innerHTML=['Practice','Practice planner','Lesson library','Exercise library','Rhythm library','History','Data & review'].map(t=>btn(t,`go('${t}')`,tab!==t)).join('');let v=$('view');
-const newViews = {'Lesson library':'lessons','Rhythm library':'rhythms','Practice planner':'plans'};
-if (newViews[tab]) return Studio.show(newViews[tab]);
-if(tab==='Practice'){if(active){
-    v.innerHTML = reviewingSession ? sessionReview() : practiceSection();
-    if (!reviewingSession) {
-        tick();
-        Studio.connectPlayer();
+}
+
+function backToHub() {
+    go('Practice');
+}
+
+function resumeSession() {
+    inSession = true;
+    tab = 'Practice';
+    render();
+}
+
+function render() {
+    Studio.stopTransport();
+    stopAudio();
+    const nav = $('nav');
+    nav.innerHTML = `<div class="nav-primary">${primary.map(navItem).join('')}</div>
+        <div class="nav-secondary">${secondary.map(navItem).join('')}</div>`;
+    nav.onclick = event => {
+        const destination = event.target.closest('[data-tab]')?.dataset.tab;
+        if (destination) go(destination);
+    };
+    const view = $('view');
+    const libraries = {'Lesson library':'lessons','Rhythm library':'rhythms','Practice planner':'plans'};
+    if (libraries[tab]) return Studio.show(libraries[tab]);
+    if (tab === 'Practice') {
+        if (!inSession || !active) return Studio.practiceHome();
+        view.innerHTML = reviewingSession ? sessionReview() : practiceSection();
+        if (!reviewingSession) Studio.connectPlayer();
+    } else if (tab === 'History') {
+        view.innerHTML = '<h2>Practice history</h2>' + (data.history.length ?
+            data.history.slice().reverse().map(historyEntry).join('') : '<p>No sessions yet.</p>');
+    } else if (tab === 'Settings') {
+        view.innerHTML = '<h2>Settings</h2><article id="pianoSettings"></article>';
+        PianoInstrument.mount($('pianoSettings'));
+    } else {
+        view.innerHTML = `<h2>Data & weekly review</h2>
+            <p>Practice data is saved on this device. Full backups include available recordings.</p>
+            ${btn('Export full backup','exportData()')} ${btn('Export review text','exportReview()',true)}
+            <label for="backupFile">Import full backup (JSON, replaces data on this device)</label>
+            <input id="backupFile" type="file" accept=".json,application/json" onchange="restore(this.files[0]); this.value = ''">
+            <p class="muted">Export a backup before importing if you want to keep your current practice data.</p>
+            ${Studio.importMarkup()}`;
     }
-}else{let p=plan();v.innerHTML=`<h2>${esc(p.title)}</h2><p>Week of ${esc(p.week)} · ${ChordChart.formatEstimate(p.sections.reduce((a,e)=>a+e.duration,0)*60)}</p><p>${esc(p.description)}</p>${btn('Start practice session','begin()')} ${btn('Choose a practice plan',`go('Practice planner')`,true)}${p.sections.map(card).join('')}`}}else if(tab==='Exercise library'){v.innerHTML=`<h2>Exercise library</h2>${btn('New exercise','editExercise(-1)')}${data.library.map((e,i)=>card(e)+btn('Edit',`editExercise(${i})`,true)).join('')}`}else if(tab==='Weekly plans'){v.innerHTML=`<h2>Weekly plans</h2>${btn('Create next plan','editPlan(-1)')}${data.plans.slice().reverse().map(p=>`<article><h3>${esc(p.week)} · ${esc(p.title)}</h3><p>${esc(p.description)}</p><p>${p.sections.map(e=>esc(e.title)+' ('+e.duration+' min)').join(' · ')}</p>${btn('Edit plan',`editPlan(${data.plans.indexOf(p)})`,true)}</article>`).join('')}`}else if(tab==='History'){v.innerHTML = '<h2>Practice history</h2>' +
-    (data.history.length ? data.history.slice().reverse().map(historyEntry).join('') : '<p>No sessions yet.</p>')}else{v.innerHTML=`<h2>Data & weekly review</h2><p>Practice data is saved on this device. To move it, export a full backup here and import it on the other device. Full backups include available recordings.</p>${btn('Export full backup','exportData()')}${btn('Export review text','exportReview()',true)}<label for="backupFile">Import full backup (JSON, replaces data on this device)</label><input id="backupFile" type="file" accept=".json,application/json" onchange="restore(this.files[0]); this.value = ''"><p class="muted">Export a backup before importing if you want to keep any practice already saved here.</p>${Studio.importMarkup()}<article id="pianoSettings"></article>`;PianoInstrument.mount($('pianoSettings'));}}
-function editExercise(i){let e=data.library[i]||{title:'',duration:5,exercise:'',variations:''};$('view').innerHTML=`<h2>${i<0?'New':'Edit'} exercise</h2><label>Title</label><input id="et" value="${esc(e.title)}"><label>Minutes</label><input id="ed" type="number" min="1" value="${esc(e.duration)}"><label for="ee">Exercise</label><small id="voicingHelp">Write voicings like G (B D G), or mark the root yourself with **G**.</small><textarea id="ee" aria-describedby="voicingHelp">${esc(e.exercise)}</textarea><label>Considerations / variations</label><textarea id="ev">${esc(e.variations)}</textarea>${btn('Save',`saveExercise(${i})`)} ${btn('Cancel','render()',true)}`}function saveExercise(i){let e={id:i<0?uid():data.library[i].id,title:$('et').value.trim(),duration:Number($('ed').value),exercise:$('ee').value,variations:$('ev').value};if(!e.title||!e.exercise||!(e.duration>0))return alert('Enter a title, positive duration and exercise.');if(i<0)data.library.push(e);else data.library[i]=e;save();render()}
-let draft;function editPlan(i){let p=i<0?plan():data.plans[i];let d=new Date(p.week+'T12:00:00');d.setDate(d.getDate()+7);draft=JSON.parse(JSON.stringify(p));if(i<0){draft.id=uid();draft.week=d.toISOString().slice(0,10)}draft.index=i;drawDraft()}function readDraft(){draft.title=$('pt').value;draft.week=$('pw').value;draft.description=$('pd').value;draft.sections.forEach((e,i)=>{e.duration=Number($('dur'+i).value);e.variations=$('var'+i).value})}function drawDraft(){$('view').innerHTML=`<h2>Build weekly plan</h2><label>Week commencing</label><input type="date" id="pw" value="${esc(draft.week)}"><label>Title</label><input id="pt" value="${esc(draft.title)}"><label>Overall description</label><textarea id="pd">${esc(draft.description)}</textarea>${draft.sections.map((e,i)=>`<article><b>${esc(e.title)}</b><label>Minutes</label><input id="dur${i}" type="number" min="1" value="${esc(e.duration)}"><label>Variations for this week</label><textarea id="var${i}">${esc(e.variations)}</textarea><div class="row">${btn('↑',`reorder(${i},-1)`,true)}${btn('↓',`reorder(${i},1)`,true)}${btn('Remove',`removeSection(${i})`,true)}</div></article>`).join('')}<label>Add from library</label><select id="add">${data.library.map((e,i)=>`<option value="${i}">${esc(e.title)}</option>`).join('')}</select>${btn('Add exercise','addSection()',true)} ${btn('Save plan','savePlan()')} ${btn('Cancel','render()',true)}`}function reorder(i,n){readDraft();if(i+n>=0&&i+n<draft.sections.length)[draft.sections[i],draft.sections[i+n]]=[draft.sections[i+n],draft.sections[i]];drawDraft()}function removeSection(i){readDraft();draft.sections.splice(i,1);drawDraft()}function addSection(){readDraft();draft.sections.push({...data.library[Number($('add').value)]});drawDraft()}function savePlan(){readDraft();if(!draft.title||!draft.week||!draft.sections.length||draft.sections.some(e=>!(e.duration>0)))return alert('Complete plan fields and positive durations.');let i=draft.index;delete draft.index;if(i<0)data.plans.push(draft);else data.plans[i]=draft;save();render()}
+}
+
 const ratingOptions = ['Difficult', 'Developing', 'Fluent'];
 
 function ratingsMarkup(value) {
@@ -82,13 +132,10 @@ function recordingPlayer(recording, label) {
 function practiceSection() {
     const section = active.sections[idx];
     return `<h2>${esc(active.title)}</h2>
-<p>${section.studio ? 'Stage' : 'Section'} ${idx + 1} of ${active.sections.length}</p>
-${section.studio && section.studio.lesson.type !== 'unstructured' ? '' : card(section)}${section.studio ? Studio.playerMarkup(section) : `${audioPanel(section)}
-<div class="timer" id="timer"></div>
-<div class="row">
-    ${btn('Start / resume', 'startTimer()')}${btn('Pause', 'pauseTimer()', true)}${btn('Reset', 'resetTimer()', true)}
-</div>`}
-${section.studio && section.studio.lesson.type !== 'unstructured' ? card(section) : ''}
+<p>Stage ${idx + 1} of ${active.sections.length}</p>
+${Studio.playerMarkup(section)}
+<article><h3>${esc(section.title)} · ${ChordChart.formatEstimate(section.duration*60)}</h3>
+<pre>${formatVoicings(section.exercise)}</pre><small>${formatVoicings(section.variations)}</small></article>
 <article>
     <h3>Section recording (optional)</h3>
     <div class="row">
@@ -103,9 +150,10 @@ ${section.studio && section.studio.lesson.type !== 'unstructured' ? card(section
 <label for="sectionNotes">Section comments</label>
 <textarea id="sectionNotes" oninput="active.notes[idx]=this.value">${esc(active.notes[idx])}</textarea>
 <div class="row">
-    ${idx > 0 ? btn(section.studio ? 'Previous stage' : 'Previous section', 'move(-1)', true) : ''}
-    ${idx + 1 < active.sections.length ? btn(section.studio ? 'Next stage' : 'Next section', 'move(1)') : ''}
+    ${idx > 0 ? btn('Previous stage', 'move(-1)', true) : ''}
+    ${idx + 1 < active.sections.length ? btn('Next stage', 'move(1)') : ''}
     ${btn('End session', 'endSession()', idx + 1 < active.sections.length)}
+    ${btn('Back to Practice home', 'backToHub()', true)}
 </div>`;
 }
 
@@ -136,7 +184,8 @@ ${session.audio.map(recording => recordingPlayer(recording, 'Play session record
 </article>`;
 }
 
-function begin(selectedPlan = plan()) {
+function begin(selectedPlan) {
+    if (active) throw Error('Resume and finish or discard the current session before starting another.');
     active = {
         ...JSON.parse(JSON.stringify(selectedPlan)),
         date: today(), started: Date.now(), notes: [], ratings: [], sectionAudio: [],
@@ -144,10 +193,10 @@ function begin(selectedPlan = plan()) {
     };
     reviewingSession = false;
     idx = 0;
-    remaining = active.sections[0].duration * 60;
-    render();
+    resumeSession();
 }
-function tick(){if(clock)remaining=Math.max(0,Math.ceil((deadline-Date.now())/1000));if($('timer'))$('timer').textContent=Math.floor(remaining/60)+':'+String(remaining%60).padStart(2,'0');if(!remaining&&clock){clearInterval(clock);clock=null}}function startTimer(){if(clock||!remaining)return;deadline=Date.now()+remaining*1000;clock=setInterval(tick,200);tick()}function pauseTimer(){tick();clearInterval(clock);clock=null}function resetTimer(){pauseTimer();remaining=active.sections[idx].duration*60;tick()}function recordingInProgress() {
+
+function recordingInProgress() {
     if (!capture) return false;
     alert('Stop the recording and wait for it to finish first.');
     return true;
@@ -157,9 +206,7 @@ function move(offset) {
     const next = idx + offset;
     if (next < 0 || next >= active.sections.length || recordingInProgress()) return;
     Studio.pause(true);
-    pauseTimer();
     idx = next;
-    remaining = active.sections[idx].duration * 60;
     render();
 }
 
@@ -236,7 +283,6 @@ function stopSectionRecording() {
 function endSession() {
     if (recordingInProgress()) return;
     Studio.pause(true);
-    pauseTimer();
     endedAt = Date.now();
     reviewingSession = true;
     render();
@@ -249,10 +295,11 @@ function backToPractice() {
 
 function finish() {
     if (!reviewingSession || !active) return;
-    data.history.push({...active, id: uid(), elapsed: (endedAt - active.started) / 1000});
-    save();
+    const session = {...active,id:uid(),elapsed:(endedAt-active.started)/1000};
+    try { commitData({...data,history:[...data.history,session]}); }
+    catch (error) { alert(error.message); return; }
     active = null;
-    reviewingSession = false;
+    reviewingSession = inSession = false;
     tab = 'History';
     render();
 }
@@ -260,82 +307,45 @@ function finish() {
 function discardSession() {
     if (!confirm('Discard this session? All of its ratings, comments, and recordings will be lost.')) return;
     active = null;
-    reviewingSession = false;
+    reviewingSession = inSession = false;
     render();
 }
-function download(name,content,type){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([content],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}function exportData(){download('piano-backup.json',JSON.stringify(data,null,2),'application/json')}function exportReview(){let h=data.history.map(({audio,sectionAudio,...x})=>x);download('piano-weekly-review.txt','Review my piano practice history and propose next week’s plan using the exercise library. Prioritise difficult transitions, retain successful exercises with appropriate progression, and suggest new exercises if needed.\n\n'+JSON.stringify({library:data.library,plans:data.plans,history:h},null,2),'text/plain')}function validBackup(backup) {
-    const exercises = items => Array.isArray(items) && items.every(item =>
-        item && typeof item === 'object' && Number.isFinite(item.duration) && item.duration >= 0
-    );
-    const plan = item => item && exercises(item.sections) && item.sections.length > 0;
+function download(name,content,type) {
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([content],{type}));
+    link.download = name;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href),1000);
+}
 
-    const recording = value => typeof value === 'string' &&
-        /^data:(?:audio\/|video\/(?:webm|mp4)[;,]|application\/octet-stream[;,])/i.test(value);
-    const recordings = (items, check) => items === undefined ||
-        (Array.isArray(items) && items.every(check));
+function exportData() {
+    download('piano-backup.json',JSON.stringify(data,null,2),'application/json');
+}
 
-    return backup && exercises(backup.library) &&
-        Array.isArray(backup.plans) && backup.plans.length > 0 && backup.plans.every(plan) &&
-        Array.isArray(backup.history) && backup.history.every(session =>
-            plan(session) && Array.isArray(session.notes) && Array.isArray(session.ratings) &&
-            recordings(session.audio, recording) &&
-            recordings(session.sectionAudio, value => value === null || recording(value))
-        );
+function exportReview() {
+    const history = data.history.map(({audio,sectionAudio,...session}) => session);
+    download('piano-weekly-review.txt','Review my practice history and propose a practice plan using the lesson library. ' +
+        'Prioritise difficult transitions and retain successful exercises with appropriate progression.\n\n' +
+        JSON.stringify({lessons:data.music.lessons,plans:data.music.plans,history},null,2),'text/plain');
 }
 
 async function restore(file) {
     if (!file) return;
     try {
         const backup = JSON.parse(await file.text());
-        if (active) throw new Error('Finish your session before importing a backup.');
-        if (backup?.schemaVersion !== undefined && ![2,3,4].includes(backup.schemaVersion)) {
-            throw new Error('This full backup uses an unsupported version.');
-        }
-        if (backup?.music !== undefined) {
-            backup.music = Studio.upgradeMusic(backup.music);
-            Music.validateState(backup.music);
-        }
-        if (!validBackup(backup)) throw new Error('Choose a full Piano Practice Studio JSON backup.');
+        if (!backup || typeof backup !== 'object') throw Error('Choose a full Piano Practice Studio JSON backup.');
+        if (active) throw Error('Finish or discard your current session before importing a backup.');
+        const snapshot = ContentLibrary.prepare(backup,supplied);
         if (!confirm('Replace all practice data on this device with this backup?')) return;
-        if (!cache(backup)) throw new Error('This backup could not be saved. Check available browser storage.');
-        data = backup;
-        Studio.load();
-        render();
+        commitData(snapshot);
+        go('Practice');
         alert('Backup imported on this device.');
     } catch (error) {
         alert(error.message);
     }
 }
 
-let ac, audioJob=null, audioNodes=[], audioGeneration=0;
-let audioMode = null;
-const demos={e0:['C inversions: C4 E4 G4 | E4 G4 C5 | G4 C5 E5 | C5 E5 G5','D inversions: D4 F#4 A4 | F#4 A4 D5 | A4 D5 F#5 | D5 F#5 A5'],e1:['C–Am: C4 E4 G4 | C4 E4 A4','G–Em: G4 B4 D5 | G4 B4 E5','F–Dm: F4 A4 C5 | F4 A4 D5'],e2:['C–F: C4 E4 G4 | C4 F4 A4','C–G: C4 E4 G4 | B3 D4 G4','G–D: G4 B4 D5 | F#4 A4 D5'],e3:['D–Dm: D4 F#4 A4 | D4 F4 A4','E–Em: G#4 B4 E5 | G4 B4 E5'],e4:['I–IV–V–I: C4 E4 G4 | C4 F4 A4 | B3 D4 G4 | C4 E4 G4','I–V–vi–IV: C4 E4 G4 | B3 D4 G4 | C4 E4 A4 | C4 F4 A4','I–vi–IV–V: C4 E4 G4 | C4 E4 A4 | C4 F4 A4 | B3 D4 G4','G–D–Em–C: G4 B4 D5 | F#4 A4 D5 | G4 B4 E5 | G4 C5 E5','Dm–G–C: D4 F4 A4 | D4 G4 B4 | E4 G4 C5','Am–F–C–G: A4 C5 E5 | A4 C5 F5 | G4 C5 E5 | G4 B4 D5'],e6:['D–D7–G: F#4 A4 D5 | F#4 A4 C5 | G4 B4 D5','G–G7–C: G4 B4 D5 | F4 B4 D5 | E4 G4 C5']};
-const bass={e0:['C C C C','D D D D'],e1:['C A','G E','F D'],e2:['C F','C G','G D'],e3:['D D','E E'],e4:['C F G C','C G A F','C A F G','G D E C','D G C','A F C G'],e6:['D D G','G G C']};
-const warmupGroups = [
-    ['C', 'F', 'G'],
-    ['D', 'A', 'E'],
-    ['Dm', 'Em', 'Am'],
-    ['G', 'D', 'B']
-];
-const warmupTriads = {
-    C: 'C E G', F: 'F A C', G: 'G B D', D: 'D F# A', A: 'A C# E', E: 'E G# B',
-    Dm: 'D F A', Em: 'E G B', Am: 'A C E', B: 'B D# F#'
-};
-const progressionChords = [
-    ['C', 'F', 'G', 'C'],
-    ['C', 'G', 'Am', 'F'],
-    ['C', 'Am', 'F', 'G'],
-    ['G', 'D', 'Em', 'C'],
-    ['Dm', 'G', 'C'],
-    ['Am', 'F', 'C', 'G']
-];
-
-const brokenChordOrder = [2, 0, 1, 3, 4, 5];
-demos.e5 = brokenChordOrder.map(index => {
-    const voicings = demos.e4[index].split(': ')[1];
-    return progressionChords[index].join('–') + ': ' + voicings;
-});
-bass.e5 = brokenChordOrder.map(index => bass.e4[index]);
+let ac, audioNodes = [], audioGeneration = 0;
 
 const noteToken = '[A-G][#♯b♭]?(?:-?\\d+)?';
 const voicingTokens = noteToken + '(?:[ \\t]+' + noteToken + '){2,}';
@@ -408,109 +418,15 @@ function formatVoicings(text) {
     }).join('\n');
 }
 
-function boldRoot(notes, root) {
-    return notes.map(note => {
-        const pitch = esc(note.replace('#', '♯'));
-        return note === root ? `<strong>${pitch}</strong>` : pitch;
-    }).join(' ');
-}
-
-function warmupHints(index) {
-    const chords = warmupGroups[index].map(chord => {
-        const [root, third, fifth] = warmupTriads[chord].split(' ');
-        return `<li>${esc(chord)}: ${boldRoot([root, third, fifth], root)} →
-            ${boldRoot([third, fifth, root], root)} →
-            ${boldRoot([fifth, root, third], root)}</li>`;
-    });
-    return `<p>Root position → 1st inversion → 2nd inversion. Play the same chord
-        in root position an octave higher, then retrace the sequence before moving to the next chord.</p>
-        <ul>${chords.join('')}</ul>`;
-}
-
-function exerciseText(exercise) {
-    if (exercise.id !== 'e5' || typeof exercise.exercise !== 'string') return exercise.exercise;
-    const original = 'Apply to C–Am–F–G: C E G | C E A | C F A | B D G.';
-    const originalPatterns = 'Crotchets: LMHM, LHMH, LMHL, HMLM.\nQuavers: LMHM LMHM; LMHH MLMH; LMHM LHMH; LHLM LHLM.\nMixed crotchets: L M H (M+H); L (M+H) M H; L H (L+M) H.';
-    return exercise.exercise
-        .replace(originalPatterns, brokenChordPatternInstruction)
-        .split('\n')
-        .map(line => {
-            if (line === original) return brokenChordInstruction;
-            if (line === 'Select a broken chord pattern from the dropdown.') return brokenChordPatternInstruction;
-            return line;
-        })
-        .join('\n');
-}
-
-function progressionHints(index) {
-    const position = ['root position', '2nd inversion', '1st inversion'];
-    const voicings = demos.e4[index].split(': ')[1].split(' | ');
-    const chords = voicings.map((voicing, step) => {
-        const notes = voicing.split(' ').map(pitch => pitch.slice(0, -1));
-        const chord = progressionChords[index][step];
-        const root = chord.replace(/m$/, '');
-        return `<li>${esc(chord)} · ${position[notes.indexOf(root)]} · ${boldRoot(notes, root)}</li>`;
-    });
-    return `<ol>${chords.join('')}</ol>`;
-}
-
-function voicingPicker(id) {
-    if (id !== 'e0' && id !== 'e4') return '';
-    const warmup = id === 'e0';
-    const choices = warmup
-        ? warmupGroups.map(group => group.join(' · '))
-        : demos.e4.map((demo, i) => {
-            const chords = progressionChords[i].join(' · ');
-            return i < 3 ? demo.split(':')[0] + ' · ' + chords : chords;
-        });
-    const label = warmup ? 'Chord group' : 'Progression';
-    const options = choices.map((choice, i) => `<option value="${i}">${esc(choice)}</option>`);
-    return `<label>${label}<select data-voicing-picker="${id}" onchange="updateVoicingHints(this)">
-        ${options.join('')}</select></label>
-        <p>The <strong>bold note</strong> is the chord root.</p>
-        <div data-voicing-hints>${warmup ? warmupHints(0) : progressionHints(0)}</div>`;
-}
-
-function updateVoicingHints(select) {
-    const index = Number(select.value);
-    const hints = select.closest('article').querySelector('[data-voicing-hints]');
-    const warmup = select.dataset.voicingPicker === 'e0';
-    hints.innerHTML = warmup ? warmupHints(index) : progressionHints(index);
-    if (!warmup && audioMode === 'demo') stopAudio('Progression changed. Start the demo to hear it.');
-}
-function updateBrokenChordHints(select) {
-    const index = brokenChordOrder[Number(select.value)];
-    $('brokenChordHints').innerHTML = progressionHints(index);
-    if (audioMode === 'demo') stopAudio('Progression changed. Start the demo to hear it.');
-}
-
-function audioPanel(e){let ds=demos[e.id]||[];return `<article><h3>Listen & practise</h3><label><span id="tempoLabel">Tempo (BPM, quarter-note beats)</span></label><input id="bpm" type="number" min="30" max="240" value="60"><label for="meter">Metre (metronome and demo)</label><select id="meter" onchange="updateMetreControls()"><option>4/4</option><option>3/4</option><option>6/8</option><option>2/4</option></select><label><input style="width:auto" type="checkbox" id="sub"> Subdivide beats</label><div class="row"><button id="metronomeToggle" onclick="toggleAudio('metronome')">Start metronome</button></div>${ds.length?`${e.id==='e4'?'':`<label for="demo">${e.id==='e5'?'Progression':'Demonstration'}</label><select id="demo" ${e.id==='e5'?'onchange="updateBrokenChordHints(this)"':''}>${ds.map((d,i)=>`<option value="${i}">${esc(d.split(':')[0])}</option>`).join('')}</select>${e.id==='e5'?`<div id="brokenChordHints">${progressionHints(brokenChordOrder[0])}</div>`:''}`}<label for="pattern">${e.id==='e5'?'Broken chord pattern':'Right-hand pattern'}</label><select id="pattern">${demoPatterns('4/4', e.id==='e5').map(p=>`<option ${e.id==='e5'&&p==='LMHMLMHM'?'selected':''}>${p}</option>`).join('')}</select><label><input style="width:auto" type="checkbox" id="lh" checked> <span id="bassLabel">Left-hand bass (beats 1 and 3)</span></label><label><input style="width:auto" type="checkbox" id="loop" checked> Repeat demonstration</label><label><input style="width:auto" type="checkbox" id="clickDemo"> Metronome with demonstration</label><button id="demoToggle" onclick="toggleAudio('demo')">Start demo</button>`:'<p class="muted">No fixed demonstration for this exercise.</p>'}<p id="audioStatus" aria-live="polite" class="muted">Playback stopped</p></article>`}
-function updateAudioControls(message) {
-    const metronome = $('metronomeToggle');
-    const demo = $('demoToggle');
-    const status = $('audioStatus');
-    if (metronome) metronome.textContent = audioMode === 'metronome' ? 'Stop metronome' : 'Start metronome';
-    if (demo) demo.textContent = audioMode === 'demo' ? 'Stop demo' : 'Start demo';
-    if (status) status.textContent = message;
-}
-
-function toggleAudio(mode) {
-    if (audioMode === mode) stopAudio();
-    else playAudio(mode);
-}
-
-function stopAudio(message = 'Playback stopped', letPianoRelease = false) {
+function stopAudio(letPianoRelease = false) {
     if (!letPianoRelease) PianoInstrument.stop();
     audioGeneration++;
-    clearInterval(audioJob);
-    audioJob = null;
     for (const node of audioNodes) {
         try { node.stop(); } catch {}
     }
     audioNodes = [];
-    audioMode = null;
-    updateAudioControls(message);
 }
+
 function strike(frequency, start, end, level, decay) {
     const oscillator = ac.createOscillator();
     const gain = ac.createGain();
@@ -538,135 +454,6 @@ function strike(frequency, start, end, level, decay) {
     };
     oscillator.start(start);
     oscillator.stop(end);
-}
-
-const metres = {
-    '4/4': {beats: 4, ticks: 8, subdivisions: 2, bassBeats: [0, 2]},
-    '3/4': {beats: 3, ticks: 6, subdivisions: 2, bassBeats: [0]},
-    '6/8': {beats: 2, ticks: 6, subdivisions: 3, bassBeats: [0, 1]},
-    '2/4': {beats: 2, ticks: 8, subdivisions: 2, bassBeats: [0]}
-};
-
-function demoPatterns(metre, brokenChords) {
-    if (metre === '6/8') return ['Block chord', 'LMHLMH', 'LHMLHM'];
-    if (metre === '3/4') return ['Block chord', 'LMH', 'LHM'];
-    const patterns = ['Block chord', 'LMHM', 'LHMH', 'LMHL', 'HMLM',
-        'LMHMLMHM', 'LMHHMLMH', 'LMHMLHMH', 'LHLMLHLM'];
-    if (metre === '4/4' && brokenChords) {
-        patterns.push('L M H (M+H)', 'L (M+H) M H', 'L H (L+M) H');
-    }
-    return patterns;
-}
-
-function updateMetreControls() {
-    stopAudio('Metre changed. Start playback to hear it.');
-    const metre = $('meter').value;
-    $('tempoLabel').textContent = metre === '6/8'
-        ? 'Tempo (BPM, dotted-quarter beats in 6/8)'
-        : 'Tempo (BPM, quarter-note beats)';
-    const pattern = $('pattern');
-    if (!pattern) return;
-    const previous = pattern.value;
-    const choices = demoPatterns(metre, active.sections[idx].id === 'e5');
-    pattern.replaceChildren(...choices.map(choice => new Option(choice, choice)));
-    if (choices.includes(previous)) pattern.value = previous;
-    const bassBeats = metres[metre].bassBeats.map(beat => beat + 1);
-    $('bassLabel').textContent = bassBeats.length === 1
-        ? 'Left-hand bass (beat 1)'
-        : 'Left-hand bass (beats ' + bassBeats.join(' and ') + ')';
-}
-
-async function playAudio(mode) {
-    stopAudio();
-    const isDemo = mode === 'demo';
-    const generation = audioGeneration;
-    audioMode = mode;
-    updateAudioControls(isDemo ? 'Starting demo…' : 'Starting metronome…');
-
-    try {
-        ac = ac || new (window.AudioContext || window.webkitAudioContext)();
-        await ac.resume();
-        if (generation !== audioGeneration) return;
-        let instrumentMessage = '';
-        const instrument = isDemo ? await PianoInstrument.prepare(ac, message => {
-            if (generation !== audioGeneration) return;
-            instrumentMessage = message;
-            updateAudioControls(message);
-        }) : null;
-        if (generation !== audioGeneration) return;
-        const bpm = Number($('bpm').value);
-        if (!(bpm >= 30 && bpm <= 240)) throw Error('Choose a tempo between 30 and 240 BPM.');
-
-        const metre = $('meter').value;
-        const {beats, ticks, subdivisions, bassBeats} = metres[metre];
-        const beat = 60 / bpm;
-        const ticksPerBeat = ticks / beats;
-        const step = beat / ticksPerBeat;
-        const clickEvery = ticksPerBeat / ($('sub').checked ? subdivisions : 1);
-        const click = !isDemo || $('clickDemo').checked;
-        const pattern = isDemo ? $('pattern').value : 'Block chord';
-        const block = pattern === 'Block chord';
-        const strikes = pattern.includes(' ') ? pattern.split(' ') : [...pattern];
-        const noteEvery = block ? ticks : ticks / strikes.length;
-        const loop = isDemo && $('loop').checked;
-        const leftHand = isDemo && $('lh').checked;
-        const exerciseId = isDemo ? active.sections[idx].id : null;
-        const demoSelect = exerciseId === 'e4'
-            ? $('view').querySelector('[data-voicing-picker="e4"]')
-            : $('demo');
-        const demoIndex = isDemo ? Number(demoSelect.value) : 0;
-        const voicings = isDemo ? demos[exerciseId][demoIndex].split(': ')[1].split(' | ') : [];
-        const roots = leftHand ? bass[exerciseId][demoIndex].split(' ') : [];
-        let tick = 0;
-        let time = ac.currentTime + .08;
-
-        function schedule() {
-            while (time < ac.currentTime + .12) {
-                const position = tick % ticks;
-                const bar = Math.floor(tick / ticks);
-                if (isDemo && !loop && bar >= voicings.length) {
-                    if (ac.currentTime >= time) stopAudio(instrumentMessage || 'Demo complete', true);
-                    return;
-                }
-
-                const pedalUp = time + (ticks - position) * step;
-
-                if (isDemo && position % noteEvery === 0) {
-                    const notes = voicings[bar % voicings.length].split(' ');
-                    if (block) {
-                        for (const note of notes) instrument.note(note, time, pedalUp, .06);
-                    } else {
-                        const keys = strikes[position / noteEvery].match(/[LMH]/g);
-                        for (const key of keys) {
-                            instrument.note(notes['LMH'.indexOf(key)], time, pedalUp, .085);
-                        }
-                    }
-                }
-
-                if (leftHand && bassBeats.includes(position / ticksPerBeat)) {
-                    const root = roots[bar % roots.length] + '3';
-                    instrument.note(root, time, pedalUp, position === 0 ? .11 : .075);
-                }
-
-                if (click && position % clickEvery === 0) {
-                    const mainBeat = position % ticksPerBeat === 0;
-                    strike(position === 0 ? 1500 : mainBeat ? 950 : 650,
-                        time, time + .045, mainBeat ? .14 : .06, .009);
-                }
-                tick++;
-                time += step;
-            }
-        }
-
-        updateAudioControls(instrumentMessage || (isDemo ? 'Playing demo…' : 'Metronome running…'));
-        audioJob = setInterval(schedule, 25);
-        schedule();
-    } catch (error) {
-        if (generation === audioGeneration) {
-            stopAudio();
-            alert(error.message);
-        }
-    }
 }
 
 function setupInstallBanner() {
@@ -723,8 +510,34 @@ function setupInstallBanner() {
     window.addEventListener('appinstalled', () => { banner.hidden = true; });
 }
 
-Studio.load();
-render();
+async function initialise() {
+    const view = $('view');
+    view.textContent = 'Loading practice library…';
+    let raw;
+    try {
+        try { supplied = await ContentLibrary.suppliedContent(); } catch (error) {
+            console.warn('Could not load supplied content:',error);
+        }
+        raw = localStorage.getItem(key);
+        const previous = raw ? JSON.parse(raw) : null;
+        try {
+            const next = ContentLibrary.prepare(previous,supplied);
+            if (next !== previous) commitData(next);
+            else data = next;
+        } catch (error) {
+            if (previous?.schemaVersion !== ContentLibrary.schemaVersion) throw error;
+            data = ContentLibrary.prepare(previous,null);
+            console.warn('Continuing with the saved library:',error);
+        }
+        render();
+    } catch (error) {
+        view.innerHTML = `<h2>Could not open the practice library</h2><p role="alert">${esc(error.message)}</p>
+            <button id="retryLibrary">Try again</button>${raw ? ' <button id="exportPrevious">Export saved data</button>' : ''}`;
+        $('retryLibrary').onclick = initialise;
+        if (raw) $('exportPrevious').onclick = () => download('piano-recovery-backup.json',raw,'application/json');
+    }
+}
+initialise();
 setupInstallBanner();
 if ('serviceWorker' in navigator) {
     const version = Number(document.querySelector('meta[name="piano-app-version"]').content);
@@ -747,7 +560,7 @@ if ('serviceWorker' in navigator) {
         }
     });
     $('restartApp').onclick = () => {
-        if (active || $('ee') || $('pt') || Studio.editing()) {
+        if (active || Studio.editing()) {
             alert('Finish or save your current work before restarting.');
             return;
         }
