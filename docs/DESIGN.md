@@ -43,3 +43,7 @@ The architecture and design chat owns requirements, design choices, priorities a
 - [Sampled piano, sustain and expression](design/audio.md)
 
 The central implementation plan remains authoritative for priorities and acceptance status. Detailed designs distinguish agreed direction from proposals and do not imply implementation or device verification.
+
+## Agreed practice screen redesign (5 December 2026)
+
+See [Chord chart and practice screen redesign](design/chord-chart-and-practice-screen.md) for the authoritative new presentation requirements, hint authoring, compact note notation, progressive disclosure and reference lesson. This supersedes earlier practice-screen presentation descriptions, not the musical model or timing engine.
