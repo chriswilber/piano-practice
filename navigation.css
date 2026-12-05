@@ -22,3 +22,48 @@
     #nav .nav-item { padding-inline: .6rem; }
 }
 @media print { #nav { display: none; } }
+
+/* The launcher gives Practice a larger target. Other views keep the
+   compact navigation so the working area stays close to the top. */
+main:has(> #nav.nav-home) > h1 { text-align: center; }
+#nav.nav-home { gap: 1rem; }
+#nav.nav-home .nav-primary { grid-template-columns: minmax(0,1fr); gap: .75rem; }
+#nav.nav-home .nav-item { align-items: center; }
+#nav.nav-home .nav-primary .nav-item {
+    min-height: 4.4rem;
+    padding: .8rem clamp(.8rem,3vw,1.4rem);
+    border-color: #d9dfd8;
+    border-radius: 14px;
+    background: white;
+}
+#nav.nav-home .nav-primary .nav-item:not(.nav-practice)::after {
+    content: "";
+    width: .45rem;
+    height: .45rem;
+    margin-inline-start: auto;
+    border-top: 2px solid currentColor;
+    border-right: 2px solid currentColor;
+    transform: rotate(45deg);
+    flex: none;
+}
+#nav.nav-home .nav-primary .nav-practice {
+    flex-direction: column;
+    justify-content: center;
+    gap: .6rem;
+    min-height: 10rem;
+    padding-block: 1.15rem;
+    background: #e3eee7;
+    border-color: #527e6c;
+    color: #20332e;
+    outline: none;
+    text-align: center;
+}
+#nav.nav-home .nav-practice svg { width: 3.4rem; height: 3.4rem; }
+#nav.nav-home .nav-practice .nav-label { font-size: 1.55rem; }
+#nav.nav-home .nav-label small { font-size: .9rem; color: #52665d; }
+#nav.nav-home .nav-secondary {
+    justify-content: center;
+    border-top: 1px solid #d9dfd8;
+    padding-top: .6rem;
+}
+#nav.nav-home .nav-item:focus-visible { outline: 2px solid #245c4c; outline-offset: 2px; }
