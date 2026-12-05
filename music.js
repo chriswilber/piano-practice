@@ -460,6 +460,13 @@ const Music = (() => {
         return [...patternHits,...figures].sort((a,b) => a.tick - b.tick);
     }
 
+    function passage(score,start,end) {
+        need(integer(start,0,score.ticks-1) && integer(end,start+1,score.ticks),'Select a valid musical passage.');
+        return {...score,ticks:end-start,gridOffset:start % score.metre.bar,
+            playbackHits:hits(score).filter(hit => hit.tick < end && hit.end > start).map(hit =>
+                ({...hit,tick:Math.max(hit.tick,start)-start,end:Math.min(hit.end,end)-start}))};
+    }
+
     return {version,metres,units,qualities,allowances,copy,need,number,integer,get,parseNote,parseChord,parseChordSymbol,durationTicks,leftPitch,
-        pitchName,eventNotes,resolveFigures,parsePattern,rhythmEvents,stageDefaults,resolve,estimate,planStages,validateState,hits,validateChartLayout,validateChartHints};
+        pitchName,eventNotes,resolveFigures,parsePattern,rhythmEvents,stageDefaults,resolve,estimate,planStages,validateState,hits,passage,validateChartLayout,validateChartHints};
 })();

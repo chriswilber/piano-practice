@@ -35,6 +35,8 @@ The [migration plan and acceptance evidence](design/library-consolidation-implem
 record legacy conversion decisions, verification of backup and offline
 behaviour, and the remaining physical iPad checks.
 
-## Next functional package: Musical preview and transport separation (5 December 2026)
+## Musical preview and transport separation (5 December 2026)
 
-**Agreed, pending implementation; PTU estimate outstanding.** Implement [requirements and acceptance](design/musical-preview-and-transport.md) after release 12 library consolidation. Prioritize this functional package before further expression enhancements; existing P0 acceptance remains outstanding. Verify editor audition of unsaved chord/bar/passage, demo seeking and looping, independent settings and practice-state isolation. Record browser evidence and physical iPad acceptance separately.
+Release 14 implements [the agreed package](design/musical-preview-and-transport.md)
+at an estimated 6 PTUs. Automated and Chromium verification passed. Physical
+iPad acceptance remains open. See the [acceptance record](design/musical-preview-and-transport.md#verification).

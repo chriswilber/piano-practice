@@ -1,6 +1,6 @@
 # Musical preview and transport separation
 
-Agreed 5 December 2026. Next functional development package after library consolidation. Implementation and device acceptance pending.
+Agreed 5 December 2026. Implemented in release 14. Physical iPad acceptance remains open.
 
 ## Purpose and current gap
 
@@ -23,3 +23,32 @@ Support bar-by-bar authoring from instructional videos, particularly Life Before
 4. Test multi-chord bars, timed figures, transposition, rhythm phase/carry, 6/8, sampled and fallback audio, offline use and existing practice/recording/history behaviour. Check iPad portrait and landscape, touch targets and accessible control labels.
 5. Record automated/browser evidence and outstanding physical iPad acceptance separately. Estimate PTUs before implementation; update central plan and README when delivered.
 
+
+
+## Implementation and estimate
+
+Estimated effort was 6 PTUs. Both activities use the existing Web Audio scheduler.
+Each has its own transport and controls, and starting one pauses or stops the
+other. The demo chart has its own cursor. Passage playback clips the full
+resolved hit list so rhythm phase, carried notes and timed figures survive
+range boundaries. Demo settings are session-local. No content or backup schema
+change was required.
+
+The lesson builder validates the draft before opening a preview. A later edit
+invalidates the open preview so the next audition uses a fresh resolution.
+
+## Verification
+
+- Chromium imported the private Level 5 fixture and auditioned the unsaved
+  D7 voicing A3 C4 F♯4, bar 3, and bars 2–4. Invalid pitches produced an error,
+  and Cancel left the saved lesson byte-for-byte intact.
+- Chromium tested seek to bar 3, restart, bar stepping, stop, pause/resume
+  and range looping. It checked that seeking cancelled scheduled playback.
+  Demo tempo, hand and click controls were independent. Practice paused at
+  bar 6, demo loops played bars 5–6, and practice resumed at bar 6 with
+  identical saved statistics, settings and recording data across the audition.
+- Automated coverage checks transposition, 6/8, rhythm continuation,
+  carried hits and timed figures at a clipped range boundary.
+- Chromium checked portrait and landscape at iPad viewport sizes, saved
+  practice history, synthesized fallback and sampled grand playback offline.
+  Physical iPad audio, touch and Home Screen checks remain open.
