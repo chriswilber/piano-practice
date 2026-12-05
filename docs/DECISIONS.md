@@ -9,3 +9,7 @@
 | Capture practice snapshots and use self-assessment | Results should remain interpretable after a plan or lesson changes. Playback progress and the pianist's assessment serve different purposes. |
 | Keep audio rendering in the browser | The proposed acoustic samples and pedal improvements can use the existing Web Audio clock. Local sample caching and synthesized fallback preserve offline usefulness. Sample pack, cache technology and any audio library are open implementation choices. |
 | Keep architecture and development chats separate and use GitHub for handoff | Requirements and acceptance can evolve alongside implementation. Committed documents let either chat restart with a compact, current context. |
+| Conventional chord chart with generated, creator-curated hints | Teach independent performance; suppress/edit/add hints without changing musical content. |
+| Whole-bar guidance in LH/RH columns, compact root-only octave notation | Avoid mid-bar instruction changes and redundant inversion/rhythm labels; retain precise pitches internally. |
+| Progressive disclosure and rounded duration display | Independent hint visibility and guidance modes; round estimates to five seconds without changing timing. |
+| Life Before standalone working arrangement as authoring acceptance case | Compare and correct in editor; provisional interpretation, not verified transcription or replacement of existing lessons. |

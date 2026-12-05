@@ -1026,21 +1026,23 @@ const Studio = (() => {
             Math.ceil(stage.minutes * 60 / (cycle * tickSeconds)) * cycle;
         const finish = loop && cycle ? Infinity : target;
         const clickUnit = score.metre ? score.metre.beat / (subdivide ? score.metre.subdivision : 1) : 1;
-        let position = initial ?? -count;
+        const musicFrom = restartAtBar ? initial : 0;
+        const countFrom = musicFrom-count;
+        let position = restartAtBar ? countFrom : initial ?? countFrom;
         let origin = 0;
         let timer;
         let frame;
         let generation = 0;
         let started = false;
         let preparing = false;
-        let restoreHolds = restartAtBar;
+        let restoreHolds = false;
         let noteIndex = 0;
         let playCycle = 0;
         let nextClick = 0;
         let instrument;
 
         function lengthAt(time) {
-            return Math.min(finish,Math.max(-count,(time-origin)/tickSeconds));
+            return Math.min(finish,Math.max(countFrom,(time-origin)/tickSeconds));
         }
 
         function schedule() {
@@ -1049,7 +1051,7 @@ const Studio = (() => {
                 while (nextClick < until && nextClick < finish) {
                     const accent = nextClick % score.metre.bar === 0;
                     const main = nextClick % score.metre.beat === 0;
-                    if (volume && (nextClick < 0 || click)) {
+                    if (volume && (nextClick < musicFrom || click)) {
                         const at = origin + nextClick * tickSeconds;
                         if (at >= ac.currentTime - .01) strike(accent ? 1550 : main ? 1000 : 650,at,at+.045,
                             volume * (main ? .14 : .054),.009);
@@ -1057,11 +1059,21 @@ const Studio = (() => {
                     nextClick += clickUnit;
                 }
             }
+            if (restoreHolds && until > musicFrom) {
+                restoreHolds = false;
+                const start = origin + musicFrom*tickSeconds;
+                for (const note of music) {
+                    if (note.tick >= musicFrom) break;
+                    if (note.end <= musicFrom || (sound !== 'both' && sound !== note.hand)) continue;
+                    const level = (note.hand === 'lh' ? .08 : .062) * (note.accent ? 1.25 : 1);
+                    for (const pitch of note.notes) instrument.note(pitch,start,origin + note.end*tickSeconds,level);
+                }
+            }
             while (music.length && sound !== 'metronome') {
                 const note = music[noteIndex];
                 const tick = playCycle * cycle + note.tick;
                 if (tick >= until || tick >= finish) break;
-                if (tick >= position && (sound === 'both' || sound === note.hand)) {
+                if (tick >= Math.max(position,musicFrom) && (sound === 'both' || sound === note.hand)) {
                     const at = origin + tick * tickSeconds;
                     const end = origin + (playCycle * cycle + note.end) * tickSeconds;
                     if (at >= ac.currentTime - .01 && end > at) {
@@ -1078,9 +1090,9 @@ const Studio = (() => {
             const here = lengthAt(ac.currentTime);
             if (here >= finish) {
                 pause(true);
-                update(finish,true);
+                update(finish,true,musicFrom);
             } else {
-                update(here,false);
+                update(here,false,musicFrom);
                 frame = requestAnimationFrame(paint);
             }
         }
@@ -1104,16 +1116,7 @@ const Studio = (() => {
                 noteIndex = 0;
                 nextClick = Math.ceil(position/clickUnit)*clickUnit;
                 started = true;
-                if (restoreHolds && sound !== 'metronome') {
-                    const start = origin + position*tickSeconds;
-                    for (const note of music) {
-                        if (note.tick >= position) break;
-                        if (note.end <= position || (sound !== 'both' && sound !== note.hand)) continue;
-                        const level = (note.hand === 'lh' ? .08 : .062) * (note.accent ? 1.25 : 1);
-                        for (const pitch of note.notes) instrument.note(pitch,start,origin + note.end*tickSeconds,level);
-                    }
-                }
-                restoreHolds = false;
+                restoreHolds = Boolean(restartAtBar && position <= musicFrom && sound !== 'metronome');
                 schedule();
                 timer = setInterval(schedule,25);
                 frame = requestAnimationFrame(paint);
@@ -1130,7 +1133,7 @@ const Studio = (() => {
                 return;
             }
             const here = lengthAt(ac.currentTime);
-            played?.(Math.max(0,Math.max(0,here)-Math.max(0,position))*tickSeconds,here);
+            played?.(Math.max(0,here-Math.max(musicFrom,position))*tickSeconds,musicFrom ? Math.max(here,musicFrom) : here);
             position = here;
             started = false;
             clearInterval(timer);
@@ -1393,7 +1396,7 @@ const Studio = (() => {
         const status = $('studioPosition');
         let chart, measures, guidanceBar, activeBar, activeChord;
 
-        function paint(score, position, done) {
+        function paint(score, position, done, musicFrom = 0) {
             const target = stage.completion === 'reps' ? stage.reps + ' cycles' : timeText(stage.minutes*60);
             if (!score.ticks) {
                 status.textContent = done ? 'Practice time complete. Assess your stage below.' :
@@ -1401,8 +1404,8 @@ const Studio = (() => {
                 return;
             }
             const {bar,beat} = score.metre;
-            const countIn = position < 0;
-            const tick = done ? score.ticks-.001 : Math.max(0,position) % score.ticks;
+            const countIn = position < musicFrom;
+            const tick = done ? score.ticks-.001 : Math.max(musicFrom,position) % score.ticks;
             const barIndex = Math.floor(tick/bar);
             const chordIndex = chart.measures[barIndex].segments.find(segment => tick < segment.to).index;
             const measure = measures[barIndex];
@@ -1417,13 +1420,14 @@ const Studio = (() => {
                 chord.classList.add('is-active');
                 activeChord = chord;
             }
-            const indicator = countIn ? position : tick;
+            const indicator = countIn ? position-musicFrom : tick;
             const number = Math.floor(((indicator % bar + bar) % bar) / beat)+1;
             if (prefs.mode !== 'chart') paintBeatIndicator(score,indicator);
+            const next = score.events.length > 1 ? ' · Next ' + score.events[(chordIndex+1)%score.events.length].name : '';
             const text = done ? 'Playback complete. Record the cycles you played and confirm your result below.' :
                 countIn ? 'Count-in · beat ' + number :
                     'Cycle ' + (Math.floor(Math.max(0,position-(done ? .001 : 0))/score.ticks)+1) +
-                    ' · Bar ' + (barIndex+1) + ' · Beat ' + number + ' · Target ' + target;
+                    ' · Bar ' + (barIndex+1) + ' · Beat ' + number + next + ' · Target ' + target;
             if (status.textContent !== text) status.textContent = text;
             if (prefs.mode !== 'guided') return;
             if (guidanceBar !== barIndex) {
@@ -1458,6 +1462,7 @@ const Studio = (() => {
             state.visiblePosition = selected != null ? chart.measures[selected].start :
                 state.result.position ?? -score.countTicks;
             state.visibleDone = false;
+            state.musicFrom = 0;
             paint(score,state.visiblePosition,false);
             if (state.result.position == null && score.ticks && selected == null) {
                 status.textContent = 'Ready · ' + stage.count + ' count-in bar(s)';
@@ -1469,6 +1474,7 @@ const Studio = (() => {
             state.inspectedBar = Number(measure.dataset.chartBar);
             state.visiblePosition = chart.measures[state.inspectedBar].start;
             state.visibleDone = false;
+            state.musicFrom = 0;
             paint(chart.score,state.visiblePosition,false);
             error.textContent = 'Bar ' + (state.inspectedBar+1) + ' selected.';
         }
@@ -1499,7 +1505,7 @@ const Studio = (() => {
                 else prefs.hints = value;
                 ChordChart.savePreferences(prefs);
                 applyDisplay();
-                if (chart) paint(chart.score,state.visiblePosition ?? chart.measures[state.inspectedBar ?? 0].start,state.visibleDone);
+                if (chart) paint(chart.score,state.visiblePosition ?? chart.measures[state.inspectedBar ?? 0].start,state.visibleDone,state.musicFrom);
                 return;
             }
             const previous = M.copy(stage);
@@ -1577,11 +1583,12 @@ const Studio = (() => {
                     click:!demo || state.click,subdivide:state.subdivide,loop:demo && state.loop,
                     report: text => { error.textContent = text; },
                     initial,restartAtBar:fromBar,
-                    update(position,done) {
-                        if (!demo) state.result.position = position;
+                    update(position,done,musicFrom) {
+                        if (!demo) state.result.position = position < musicFrom ? musicFrom || position : position;
                         state.visiblePosition = position;
                         state.visibleDone = done;
-                        paint(score,position,done);
+                        state.musicFrom = musicFrom;
+                        paint(score,position,done,musicFrom);
                     },
                     played: demo ? null : (seconds,position) => { state.result.activeSeconds += seconds; state.result.position = position; }
                 });

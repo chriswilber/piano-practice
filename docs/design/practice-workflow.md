@@ -11,3 +11,7 @@ The player shows a complete chord chart for the selected stage, optional hints a
 History records date, plan/stage, estimated and actual duration, settings, tempo, repetitions/retries, completion, self-assessment, notes and optional takes. Preserve snapshots after source edits. Do not infer accuracy from playback completion. Automatic assessment/adaptation and MIDI are deferred.
 
 Acceptance: verify estimate, compound metre, retries, whole-cycle timed stage, pause/resume/restart, stage overrides, recording replacement, history snapshots and user confirmation on iPad. Review gaps in source before scheduling new implementation. See [implementation plan](../IMPLEMENTATION-PLAN.md).
+
+## Updated presentation decision (5 December 2026)
+
+The agreed [chord chart and practice screen redesign](chord-chart-and-practice-screen.md) supersedes the earlier player presentation paragraph: conventional full chart with curated hints, whole-bar LH/RH guidance, existing play-along, compact root-only octave notation, optional guidance and hints, bar inspection/restart and rounded displayed estimates. Timing, history and review requirements remain unchanged.
