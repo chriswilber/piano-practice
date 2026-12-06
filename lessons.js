@@ -1005,9 +1005,15 @@ const Studio = (() => {
                 settings.first = bar;
                 if (command === 'audition-bar') settings.last = bar;
             }
-            const play = mountDemo(panel,chart,settings);
+            const lesson = cleanLesson(item);
+            const stage = {...M.stageDefaults(lesson),variation:lesson.variations[editor.variation].id,key:chart.key,rh:'',lh:'',tempo:settings.tempo};
+            const section = {studio:{lesson,stage,rhythms:current().rhythms}};
+            const previewState = {section,result:{settings:M.copy(stage),completed:0,activeSeconds:0,elapsedSeconds:0},activity:'demo',volume:.65,click:true,subdivide:false,loop:false,first:settings.first,last:settings.last};
+            if (settings.chord) { previewState.locked = settings.chord; }
+            panel.innerHTML = playerMarkup(section,previewState);
+            connectPlayer(previewState);
             panel.scrollIntoView({block:'nearest'});
-            if (command !== 'audition-passage') play().catch(msg);
+            if (command !== 'audition-passage') panel.querySelector('[data-action="start"]').click();
             return;
         }
         if (command === 'save') {
@@ -1106,7 +1112,7 @@ const Studio = (() => {
         draw();
     }
 
-    let transport, suspendDemo;
+    let transport;
 
     function stopPractice() {
         transport?.pause();
@@ -1119,9 +1125,7 @@ const Studio = (() => {
             stopAudio();
         }
         transport = undefined;
-        const notify = suspendDemo;
-        suspendDemo = undefined;
-        notify?.();
+
     }
 
     function stopTransport() {
@@ -1142,201 +1146,6 @@ const Studio = (() => {
     function show(kind) {
         stopTransport();
         listView(kind);
-    }
-
-    function mountDemo(host,chart,settings = {}) {
-        const {score,measures} = chart;
-        const bars = measures.map((_,i) => [i,'Bar ' + (i+1)]);
-        const config = {tempo:settings.tempo || 60,sound:'both',click:false,subdivide:false,count:0,repeat:false,...settings};
-        const locked = config.chord;
-        let first = config.first ?? 0;
-        let last = config.last ?? bars.length-1;
-        let selected = first, position = locked?.start ?? measures[first].start;
-        let current, running = false, paused = false, completed = false;
-        let highlighted, harmony;
-        host.innerHTML = `<section class="demo-panel" aria-label="Demonstration">
-            <div class="chart-lines demo-chart">${ChordChart.markup(chart,true)}</div>
-            <p role="status" data-demo-readout></p>
-            <div class="row">
-                <button data-demo-action="play">Play demo</button>
-                <button data-demo-action="pause" class="alt">Pause demo</button>
-                <button data-demo-action="resume" class="alt">Resume demo</button>
-                <button data-demo-action="restart" class="alt">Restart demo</button>
-                <button data-demo-action="stop" class="alt">Stop demo</button>
-                <button data-demo-action="previous" class="alt">Previous demo bar</button>
-                <button data-demo-action="next" class="alt">Next demo bar</button>
-            </div>
-            <div class="studio-grid">
-                <label>Demo first bar<select data-demo-setting="first" ${locked ? 'disabled' : ''}>${options(bars,first)}</select></label>
-                <label>Demo last bar<select data-demo-setting="last" ${locked ? 'disabled' : ''}>${options(bars,last)}</select></label>
-                <label>Demo tempo (BPM)<input data-demo-setting="tempo" type="number" min="30" max="240" value="${esc(config.tempo)}"></label>
-                <label>Demo sound<select data-demo-setting="sound">${options([['both','Both hands'],['rh','Right hand'],
-                    ['lh','Left hand'],['metronome','Metronome only']],config.sound)}</select></label>
-                <label>Demo count-in<select data-demo-setting="count">${options([[0,'Off'],[1,'One bar'],[2,'Two bars']],config.count)}</select></label>
-                ${[['click','Demo metronome'],['subdivide','Demo click subdivisions'],['repeat','Repeat demo range']]
-                    .map(([key,title]) => `<label class="studio-check"><input type="checkbox" data-demo-setting="${key}" ${config[key] ? 'checked' : ''}> ${title}</label>`).join('')}
-            </div><p role="status" data-demo-message></p></section>`;
-        const nodes = [...host.querySelectorAll('[data-chart-bar]')];
-        const message = host.querySelector('[data-demo-message]');
-        const readout = host.querySelector('[data-demo-readout]');
-        const action = name => host.querySelector('[data-demo-action="' + name + '"]');
-        const field = name => host.querySelector('[data-demo-setting="' + name + '"]');
-        const startTick = () => locked?.start ?? measures[first].start;
-        const endTick = () => locked?.end ?? measures[last].end;
-        const seconds = () => score.secondsPerTick * (settings.sourceTempo ?? settings.tempo ?? 60)/config.tempo;
-        const selectedTick = () => locked?.start ?? measures[selected].start;
-
-        function paint() {
-            const tick = Math.min(endTick()-.001,Math.max(startTick(),position));
-            const bar = Math.floor(tick/score.metre.bar);
-            const measure = nodes[bar];
-            const index = measures[bar].segments.find(segment => tick < segment.to).index;
-            const chord = measure.querySelector('[data-chart-chord="' + index + '"]');
-            if (measure !== highlighted) {
-                highlighted?.removeAttribute('aria-current');
-                measure.setAttribute('aria-current','true');
-                highlighted = measure;
-            }
-            if (chord !== harmony) {
-                harmony?.classList.remove('is-active');
-                chord.classList.add('is-active');
-                harmony = chord;
-            }
-            const status = completed ? 'Demo complete' : position < selectedTick() && running ? 'Demo count-in' :
-                running ? 'Demo playing' : paused ? 'Demo paused' : 'Demo ready';
-            const elapsed = Math.max(0,position-startTick())*seconds();
-            const summary = status + ' · Bar ' + (bar+1) + ' · ' + timeText(elapsed) +
-                ' / ' + timeText((endTick()-startTick())*seconds());
-            if (readout.textContent !== summary) readout.textContent = summary;
-            action('pause').disabled = !running;
-            action('resume').disabled = !paused;
-            action('previous').disabled = Boolean(locked) || bar <= 0;
-            action('next').disabled = Boolean(locked) || bar >= measures.length-1;
-        }
-
-        function release() {
-            if (current && transport === current) {
-                current.pause();
-                transport = undefined;
-                suspendDemo = undefined;
-                stopAudio();
-            }
-            current = undefined;
-            running = paused = completed = false;
-        }
-
-        function select(bar) {
-            release();
-            if (bar < first || bar > last) {
-                first = Math.min(first,bar);
-                last = Math.max(last,bar);
-                field('first').value = first;
-                field('last').value = last;
-            }
-            selected = bar;
-            position = selectedTick();
-            message.textContent = '';
-            paint();
-        }
-
-        async function play(resume = false) {
-            M.need(!capture,'Finish the recording before starting a demonstration.');
-            if (!resume) {
-                release();
-                if (transport) stopDemo();
-                const slice = M.passage(score,startTick(),endTick());
-                slice.secondsPerTick = seconds();
-                slice.countTicks = config.count * slice.metre.bar;
-                // Snapshot the range and settings for this transport. Subsequent selections stop it.
-                const offset = startTick();
-                current = createTransport({
-                    score:slice,stage:{completion:'reps',reps:1},sound:config.sound,volume:.65,
-                    click:config.click || config.sound === 'metronome',subdivide:config.subdivide,
-                    loop:config.repeat,initial:selectedTick()-offset,restartAtBar:true,resumeHolds:true,
-                    report: text => { message.textContent = text; },
-                    update(tick,done,musicFrom) {
-                        position = offset + (done ? slice.ticks : tick < musicFrom ? tick :
-                            ((tick % slice.ticks) + slice.ticks) % slice.ticks);
-                        running = !done && current?.running;
-                        completed = done;
-                        paint();
-                    }
-                });
-                transport = current;
-                suspendDemo = () => {
-                    if (!host.isConnected) return;
-                    current = undefined;
-                    running = paused = false;
-                    paint();
-                };
-            }
-            suspendPractice();
-            stopAudio();
-            running = true;
-            paused = completed = false;
-            paint();
-            const starting = current;
-            try { await starting.start(); }
-            catch (error) {
-                if (current === starting) { release(); paint(); throw error; }
-            }
-        }
-
-        function seek(event) {
-            const bar = event.target.closest('[data-chart-bar]');
-            if (bar && !locked) select(Number(bar.dataset.chartBar));
-        }
-        host.onclick = async event => {
-            const name = event.target.closest('[data-demo-action]')?.dataset.demoAction;
-            if (!name) return seek(event);
-            try {
-                message.textContent = '';
-                if (name === 'play' || name === 'restart') return await play();
-                if (name === 'resume') return await play(true);
-                if (name === 'pause') {
-                    current?.pause();
-                    running = false;
-                    paused = true;
-                }
-                if (name === 'stop') {
-                    release();
-                    position = selectedTick();
-                }
-                if (name === 'previous' || name === 'next') {
-                    const bar = Math.floor(Math.min(endTick()-.001,Math.max(startTick(),position))/score.metre.bar);
-                    return select(bar + (name === 'previous' ? -1 : 1));
-                }
-                paint();
-            } catch (error) { message.textContent = error.message; }
-        };
-        host.onkeydown = event => {
-            if (event.target.matches('[data-chart-bar]') && ['Enter',' '].includes(event.key)) {
-                event.preventDefault();
-                seek(event);
-            }
-        };
-        host.onchange = event => {
-            const control = event.target;
-            const name = control.dataset.demoSetting;
-            if (!name) return;
-            const value = control.type === 'checkbox' ? control.checked : name === 'sound' ? control.value : Number(control.value);
-            if (name === 'tempo' && !M.number(value,30,240)) {
-                control.value = config.tempo;
-                message.textContent = 'Choose a demo tempo between 30 and 240 BPM.';
-                return;
-            }
-            release();
-            if (name === 'first') { first = value; last = Math.max(first,last); selected = first; }
-            else if (name === 'last') { last = value; first = Math.min(first,last); selected = first; }
-            else config[name] = value;
-            if (settings.saved && !['first','last'].includes(name)) settings.saved[name] = value;
-            field('first').value = first;
-            field('last').value = last;
-            position = selectedTick();
-            paint();
-        };
-        paint();
-        return play;
     }
 
     function previewStage(item,stage,rhythms = current().rhythms) {
@@ -1376,7 +1185,7 @@ const Studio = (() => {
         const target = !cycle ? stage.minutes * 60 : stage.completion === 'reps' ? stage.reps * cycle :
             stage.exactTime ? stage.minutes*60/tickSeconds : Math.ceil(stage.minutes*60/(cycle*tickSeconds))*cycle;
         const finish = loop && cycle ? Infinity : target;
-        const repeatClickGrid = loop && !score.gridOffset;
+        const repeatClickGrid = Boolean(cycle) && !score.gridOffset;
         const clickGrid = score.metre || M.metres[clickMetre];
         const stepsPerBeat = clickGrid && subdivide ? clickGrid.subdivision : 1;
         const stepsPerBar = clickGrid ? clickGrid.bar/clickGrid.beat*stepsPerBeat : 1;
@@ -1659,7 +1468,7 @@ const Studio = (() => {
             stopTransport();
         } else {
             transport?.pause();
-            if (player) player.phase = 'paused';
+            if (player?.phase === 'running') player.phase = 'paused';
             player?.refreshControls?.();
         }
     }
@@ -1812,6 +1621,7 @@ const Studio = (() => {
             });
             if (field('handMode')) field('handMode').closest('label').hidden = state.activity === 'demo';
             if (previewState && field('activity')) field('activity').disabled = true;
+            if (state.locked) { field('first').disabled = field('last').disabled = true; }
             const rec = $('recordSectionButton');
             if (rec && !previewState) rec.disabled = state.activity === 'demo' || Boolean(capture);
         }
@@ -1843,7 +1653,7 @@ const Studio = (() => {
             display();
         }
         function inspect(measure) {
-            if (!measure || state.phase === 'running') return;
+            if (!measure || state.locked || state.phase === 'running') return;
             state.first = Number(measure.dataset.chartBar);
             state.last = Math.max(state.first,state.last);
             stop();
@@ -1900,7 +1710,8 @@ const Studio = (() => {
                 if (name === 'resume' && transport) { state.phase = 'running'; controls(); await transport.start(); return; }
                 const resume = name === 'resume';
                 score = scoreFor();
-                slice = chart ? M.passage(score,chart.measures[state.first].start,chart.measures[state.last].end) : score;
+                slice = chart ? M.passage(score,state.locked?.start ?? chart.measures[state.first].start,state.locked?.end ?? chart.measures[state.last].end) : score;
+                if (state.locked) offset = state.locked.start;
                 slice.countTicks = score.countTicks;
                 const full = !chart || (state.first === 0 && state.last === measures.length-1);
                 const demo = state.activity === 'demo';
