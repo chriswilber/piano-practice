@@ -1458,8 +1458,16 @@ const Studio = (() => {
             const replacement = $('replaceStudioContent');
             const status = $('studioImportError');
             const commit = $('commitStudioContent');
+            const importError = problem => {
+                status.setAttribute('role','alert');
+                status.style.cssText = 'color:#a12626;border:1px solid currentColor;border-radius:8px;padding:12px;white-space:pre-wrap';
+                status.textContent = 'Import failed – validation errors\n\n'+problem.message+'\n\nNo content has been imported. Your existing library is unchanged.';
+                commit.disabled = true;
+            };
             const verify = () => {
                 try {
+                    status.setAttribute('role','status');
+                    status.style.cssText = '';
                     const replace = Boolean(replacement?.checked);
                     ContentLibrary.merge(current(),ContentLibrary.inspect(bundle,current()),replace);
                     commit.disabled = !additions && !replace;
@@ -1469,8 +1477,7 @@ const Studio = (() => {
                         differences ? 'Your library stays as it is unless you choose to replace the differing items.' :
                         all.length ? 'Everything in this file is already in your library.' : 'The file has no items to import.';
                 } catch (problem) {
-                    status.textContent = problem.message;
-                    commit.disabled = true;
+                    importError(problem);
                 }
             };
             if (replacement) replacement.onchange = verify;
@@ -1482,11 +1489,11 @@ const Studio = (() => {
                     write(ContentLibrary.merge(current(),ContentLibrary.inspect(bundle,current()),replace));
                     host.textContent = replace ? 'Content imported and the differing items replaced.' : 'New content added to your library.';
                 } catch (error) {
-                    status.textContent = error.message;
+                    importError(error);
                 }
             };
         } catch (error) {
-            if (host.isConnected && request === importRequest) host.textContent = error.message;
+            if (host.isConnected && request === importRequest) { host.innerHTML = '<p role="alert" style="color:#a12626;border:1px solid currentColor;padding:12px;border-radius:8px">Import failed: '+esc(error.message)+'<br>No content has been imported.</p>'; }
         }
     }
 
