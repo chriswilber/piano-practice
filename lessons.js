@@ -1491,6 +1491,7 @@ const Studio = (() => {
     }
 
     function startLesson(item) {
+        item = withTechniques(item);
         const plan = {id:'individual-' + item.id,name:item.name,target:0,
             activities:[{id:'individual',name:item.name,lesson:item.id,stages:item.stages}]};
         startPlan(plan,false);
