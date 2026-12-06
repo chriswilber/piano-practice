@@ -98,6 +98,52 @@ const Music = (() => {
         return {B:event.lhBass,R:event.lhRoot,F:event.lhRoot+7,T:event.lhRoot+event.third,O:event.lhBass+12}[position];
     }
 
+    function validateTechnique(t) {
+        need(object(t) && label(t.id) && label(t.name) && label(t.lesson) &&
+            ['RH','LH'].includes(t.hand) && integer(t.ticks,1,98304) &&
+            ['category','description','instructions','purpose'].every(k => typeof t[k] === 'string') &&
+            list(t.qualities) && t.qualities.length && t.qualities.every(q => owns(qualities,q)) &&
+            list(t.inversions) && t.inversions.length && t.inversions.every(i => integer(i,0,3)) &&
+            list(t.notes) && t.notes.length && t.notes.length <= 64, 'Invalid technique definition.');
+        for (const n of t.notes) {
+            need(object(n) && integer(n.offset,0,t.ticks-1) && integer(n.ticks,1,t.ticks-n.offset) &&
+                integer(n.interval,-96,96) && (n.finger === undefined || integer(n.finger,1,5)) &&
+                (n.fingeringByRoot === undefined || object(n.fingeringByRoot) &&
+                    Object.values(n.fingeringByRoot).every(f => integer(f,1,5))), t.name + ': invalid note or fingering.');
+        }
+    }
+
+    function techniqueFigures(event, notes, definitions = []) {
+        const applications = event.techniques || [];
+        need(list(applications), 'Invalid technique applications.');
+        const windows = [], figures = [];
+        const ids = new Set();
+        for (const a of applications) {
+            const t = get(definitions,a.technique);
+            need(t, 'Missing technique: ' + a.technique);
+            validateTechnique(t);
+            need(label(a.id) && !ids.has(a.id) && a.hand === t.hand && a.ticks === t.ticks &&
+                integer(a.offset,0,event.ticks-a.ticks), t.name + ': invalid application window or hand.');
+            ids.add(a.id);
+            need(t.qualities.includes(event.chord.quality) && (event.custom ? t.allowCustom === true :
+                t.inversions.includes(event.inversion)), t.name + ': incompatible chord or voicing.');
+            const overlaps = f => f.hand === a.hand && f.offset < a.offset+a.ticks && f.offset+f.ticks > a.offset;
+            need(!windows.some(overlaps) && !(event.figures || []).some(f => f.mode === 'replace' && overlaps(f)),
+                t.name + ': overlapping replacement windows.');
+            windows.push({...a});
+            const root = a.hand === 'RH' ? notes.rhRoot : notes.lhRoot;
+            const spelling = notes.name.split('/')[0].replace(/[♯]/g,'#').replace(/[♭]/g,'b').match(/^[A-G][#b]?/)[0];
+            for (const [i,n] of t.notes.entries()) {
+                const pitch = root+n.interval;
+                need(integer(pitch,21,108),t.name + ': note outside keyboard.');
+                figures.push({id:'technique:'+a.id+':'+i,hand:a.hand,mode:'replace',offset:a.offset+n.offset,
+                    ticks:n.ticks,notes:[n.interval],pitches:[pitch],fingers:[n.fingeringByRoot?.[spelling] ?? n.finger ?? null],
+                    technique:t.id,techniqueName:t.hint || t.name,application:a.id,applicationOffset:a.offset});
+            }
+        }
+        return {figures,windows};
+    }
+
     function resolveFigures(event, notes) {
         const figures = event.figures ?? [];
         need(list(figures) && figures.length <= 64, 'Use up to 64 timed figures per chord.');
@@ -245,8 +291,9 @@ const Music = (() => {
                 }
                 patterns[hand] = rhythm;
             }
-            const figures = stage.mode === 'block' ? [] : resolveFigures(event,notes);
-            events.push({...event,...notes,section:part.name,sectionInstructions:part.instructions,
+            const applied = stage.mode === 'block' ? {figures:[],windows:[]} : techniqueFigures(event,notes,lesson.techniqueDefinitions);
+            const figures = stage.mode === 'block' ? [] : [...resolveFigures(event,notes),...applied.figures];
+            events.push({...event,...notes,techniqueWindows:applied.windows,section:part.name,sectionInstructions:part.instructions,
                 start:ticks,end:ticks + event.ticks,sourceStart,sourceBassOctave:event.bassOctave ?? lesson.bassOctave,patterns,figures});
             ticks += event.ticks;
         }
@@ -453,9 +500,9 @@ const Music = (() => {
         });
         const figures = score.events.flatMap(event => (event.figures || []).map(figure => ({
             tick:event.start + figure.offset,end:event.start + figure.offset + figure.ticks,
-            notes:figure.pitches,hand:figure.hand.toLowerCase(),accent:false,mode:figure.mode
+            notes:figure.pitches,hand:figure.hand.toLowerCase(),accent:false,mode:figure.mode,fingers:figure.fingers,technique:figure.technique
         }))).sort((a,b) => a.tick-b.tick);
-        const replacements = figures.filter(figure => figure.mode === 'replace');
+        const replacements = [...figures.filter(figure => figure.mode === 'replace' && !figure.technique),...score.events.flatMap(event => (event.techniqueWindows || []).map(w => ({hand:w.hand.toLowerCase(),tick:event.start+w.offset,end:event.start+w.offset+w.ticks})))];
         const patternHits = output.filter(hit => {
             const replacement = replacements.find(figure => figure.hand === hit.hand &&
                 figure.tick < hit.end && figure.end > hit.tick);
@@ -475,5 +522,5 @@ const Music = (() => {
     }
 
     return {version,metres,units,qualities,allowances,copy,need,number,integer,get,parseNote,parseChord,parseChordSymbol,durationTicks,leftPitch,
-        pitchName,eventNotes,resolveFigures,parsePattern,rhythmEvents,stageDefaults,effectiveVariation,defaultRhythm,resolve,estimate,planStages,validateState,hits,passage,validateChartLayout,validateChartHints};
+        pitchName,eventNotes,resolveFigures,validateTechnique,techniqueFigures,parsePattern,rhythmEvents,stageDefaults,effectiveVariation,defaultRhythm,resolve,estimate,planStages,validateState,hits,passage,validateChartLayout,validateChartHints};
 })();
