@@ -40,3 +40,7 @@ behaviour, and the remaining physical iPad checks.
 Release 14 implements [the agreed package](design/musical-preview-and-transport.md)
 at an estimated 6 PTUs. Automated and Chromium verification passed. Physical
 iPad acceptance remains open. See the [acceptance record](design/musical-preview-and-transport.md#verification).
+
+## Application navigation and UI framework (6 December 2026)
+
+Agreed, awaiting implementation. Next scoped development package: [requirements and acceptance criteria](design/application-navigation-and-ui.md). Review current shell, library editors and navigation state; estimate PTUs before implementation. Deliver dedicated Home/module layouts, shared visual conventions and progressive disclosure, reusable contextual library selection, nested draft preservation, independent save/selection and unsaved-change protection. Reuse existing functionality where possible. Preserve musical preview and practice separation, local data and backward compatibility. Run all six acceptance scenarios in the detailed design plus regression tests; record browser evidence and outstanding physical iPad checks separately. Update README and implementation status on completion. Existing P0 device and transfer acceptance remains outstanding.
