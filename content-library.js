@@ -2,11 +2,11 @@
 
 const ContentLibrary = (() => {
     const M = Music;
-    const kinds = ['rhythms','lessons','plans'];
+    const kinds = ['rhythms','lessons','plans','techniques'];
     const schemaVersion = 5;
     const silence = {id:'lh-silence',name:'No accompaniment',hand:'LH',metre:'',unit:'',
         notation:'.',bars:1,accents:[],sizes:[],description:'',archived:false};
-    const emptyState = () => ({version:M.version,rhythms:[M.copy(silence)],lessons:[],plans:[],allowances:{...M.allowances}});
+    const emptyState = () => ({version:M.version,rhythms:[M.copy(silence)],lessons:[],plans:[],techniques:[],allowances:{...M.allowances}});
 
     function same(a,b) {
         if (a === b) return true;
@@ -19,13 +19,14 @@ const ContentLibrary = (() => {
         M.need(bundle?.format === 'piano-studio-content' && [1,2,M.version].includes(bundle.version),
             'Choose a supported Piano Practice Studio content file.');
         return Object.fromEntries(kinds.map(kind => {
-            M.need(Array.isArray(bundle[kind]), 'Missing ' + kind + ' list.');
+            const items = kind === 'techniques' ? bundle[kind] ?? [] : bundle[kind];
+            M.need(Array.isArray(items), 'Missing ' + kind + ' list.');
             const ids = new Set();
-            return [kind,bundle[kind].map(item => {
+            return [kind,items.map(item => {
                 M.need(item && typeof item.id === 'string' && item.id.trim() && !ids.has(item.id),
                     'Invalid or duplicate ID in ' + kind + '.');
                 ids.add(item.id);
-                const existing = M.get(state[kind],item.id);
+                const existing = M.get(state[kind] || [],item.id);
                 const status = !existing ? 'add' :
                     (kind === 'rhythms' && item.id === 'lh-silence') || same(item,existing) ? 'same' : 'different';
                 return {item,status};
@@ -35,6 +36,7 @@ const ContentLibrary = (() => {
 
     function merge(state,groups,replace = false) {
         const next = M.copy(state);
+        next.techniques ??= [];
         for (const kind of kinds) for (const {item,status} of groups[kind]) {
             if (status === 'add') next[kind].push(M.copy(item));
             if (status === 'different' && replace) next[kind][next[kind].findIndex(entry => entry.id === item.id)] = M.copy(item);
@@ -45,7 +47,7 @@ const ContentLibrary = (() => {
 
     function upgradeState(state) {
         M.need([1,2,M.version].includes(state?.version),'Unsupported lesson data version.');
-        return {...M.copy(state),version:M.version};
+        return {...M.copy(state),techniques:M.copy(state.techniques || []),version:M.version};
     }
 
     function validBackup(backup) {
@@ -88,9 +90,9 @@ const ContentLibrary = (() => {
         M.need(validBackup(snapshot),'Choose a full Piano Practice Studio JSON backup.');
         if (snapshot.schemaVersion === schemaVersion) {
             M.validateState(snapshot.music);
-            if (!Object.hasOwn(snapshot,'suppliedSeen')) return snapshot;
+            if (!Object.hasOwn(snapshot,'suppliedSeen')) return {...snapshot,music:upgradeState(snapshot.music)};
             const {suppliedSeen,...saved} = snapshot;
-            return saved;
+            return {...saved,music:upgradeState(saved.music)};
         }
         const music = snapshot.music === undefined ? emptyState() : upgradeState(snapshot.music);
         if (!M.get(music.rhythms,silence.id)) music.rhythms.push(M.copy(silence));
