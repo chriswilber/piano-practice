@@ -173,11 +173,19 @@ const Music = (() => {
 
     function stageDefaults(lesson) {
         return {
-            id:'', name:lesson.name, variation:lesson.variations?.[0]?.id || '', section:'', firstChord:0, lastChord:0, key:lesson.key || '',
-            rh:lesson.rh || '', lh:lesson.lh || '', mode:'authored', tempo:lesson.tempo || 60,
+            id:'', name:lesson.name, variation:'', section:'', firstChord:0, lastChord:0, key:lesson.key || '',
+            rh:'', lh:'', mode:'authored', tempo:lesson.tempo || 60,
             count:lesson.count ?? 1, completion:lesson.type === 'unstructured' ? 'time' : 'reps',
             reps:4, retries:1, minutes:lesson.minutes ?? 5, partial:0, instructions:'', success:''
         };
+    }
+
+    function effectiveVariation(lesson, stage) {
+        return get(lesson.variations || [],stage.variation || lesson.defaultVariation || lesson.variations?.[0]?.id);
+    }
+
+    function defaultRhythm(lesson, variation, hand) {
+        return variation?.[hand] || lesson[hand] || '';
     }
 
     function resolve(stage, lesson, rhythms) {
@@ -201,7 +209,7 @@ const Music = (() => {
         need(lesson.keys.includes(stage.key) && number(stage.tempo,30,240) && integer(stage.count,0,2),
             stage.name + ': select a permitted key, tempo between 30 and 240 and count-in of 0–2 bars.');
         need(['authored','block'].includes(stage.mode), stage.name + ': invalid rhythm mode.');
-        const variation = get(lesson.variations,stage.variation);
+        const variation = effectiveVariation(lesson,stage);
         need(variation, stage.name + ': select a voicing variation.');
         const section = stage.section ? get(variation.sections,stage.section) : null;
         need(!stage.section || section, stage.name + ': the selected song section does not exist.');
@@ -227,8 +235,7 @@ const Music = (() => {
             const patterns = {};
             for (const hand of ['rh','lh']) {
                 const rhythmId = stage.mode === 'block' ? '' : event[hand] || part[hand] || stage[hand] ||
-                    (stage.variation && variation[hand + 'Allowed'].length && !variation[hand + 'Allowed'].includes(lesson[hand])
-                        ? variation[hand + 'Allowed'][0] : lesson[hand]);
+                    defaultRhythm(lesson,variation,hand);
                 const rhythm = rhythmId ? get(rhythms,rhythmId) : null;
                 need(!rhythmId || rhythm, 'Missing rhythm: ' + rhythmId);
                 compatible(rhythm, hand.toUpperCase(), lesson.metre, notes.rh.length);
@@ -468,5 +475,5 @@ const Music = (() => {
     }
 
     return {version,metres,units,qualities,allowances,copy,need,number,integer,get,parseNote,parseChord,parseChordSymbol,durationTicks,leftPitch,
-        pitchName,eventNotes,resolveFigures,parsePattern,rhythmEvents,stageDefaults,resolve,estimate,planStages,validateState,hits,passage,validateChartLayout,validateChartHints};
+        pitchName,eventNotes,resolveFigures,parsePattern,rhythmEvents,stageDefaults,effectiveVariation,defaultRhythm,resolve,estimate,planStages,validateState,hits,passage,validateChartLayout,validateChartHints};
 })();
