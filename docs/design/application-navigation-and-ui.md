@@ -25,3 +25,54 @@ Support nested contextual navigation (plan draft -> lesson library/editor -> rhy
 4. Save a rhythm then cancel lesson; rhythm remains. Save lesson then cancel plan; lesson remains. Cancel unsaved resource creation; no resource created. Save resource but select another; only selected ID is associated.
 5. Exercise Home, contextual Back and browser Back with clean/dirty and nested drafts; no silent loss or implicit save. Resume unfinished practice with unchanged position/statistics; demo and practice remain separate.
 6. Verify touch targets, visual hierarchy and layout on iPad portrait/landscape and desktop. Test existing musical preview, practice, library CRUD, dependency validation, history, backup/import/export and offline regression. Record automated/browser evidence separately from physical iPad acceptance.
+
+## Compact library and planner presentation — refinement, 6 December 2026
+
+Physical iPad screenshots show oversized cards and inline expanding action rows. Hiding buttons alone does not improve information density. This refinement supersedes the earlier compact-card wording.
+
+Use a single compact list with subtle row separators for Lesson library, Rhythm library and Practice planner, with resource name and relevant metadata/description on the left and primary actions plus vertical ellipsis aligned on the right. Avoid large per-item card padding, unnecessary blank space and separate action rows on sufficiently wide screens. Keep comfortable touch targets (at least 44 CSS px for interactive targets), allow wrapping on narrow screens, and retain all existing actions. Home is the only general navigation control at standalone module root; contextual Back/Return is shown only when it has a distinct destination. Make the module title the dominant heading and application name secondary. Align New lesson (or equivalent) with module heading where space allows; use a compact search field with accessible label.
+
+Overflow is an anchored floating menu, not an inline disclosure or expanding row. Opening/closing it must not change row height, list position or scroll position. Use a vertical ellipsis without a disclosure triangle, readable menu labels, optional meaningful icons, distinct destructive styling, dismissal on outside tap/Escape and appropriate keyboard/focus handling. Keep menus within viewport, including bottom rows. Preserve confirmation and dependency checks. In contextual selection mode retain selection controls and originating context; do not confuse selecting with editing.
+
+Reference wireframe (illustrative, not exact pixel specification):
+
+```text
+⌂ Home                                      Piano Practice Studio
+
+Lesson library                                      [+ New lesson]
+[ Search lessons…                                                ]
+
+┌─────────────────────────────────────────────────────────────────┐
+│ Classic Ballad Progression                        [Edit]  ⋮    │
+│ Structured exercise · Chord fluency                             │
+│ Change voicings with a steady pulse.                            │
+├─────────────────────────────────────────────────────────────────┤
+│ Ballad with a changing accompaniment               [Edit]  ⋮    │
+│ Song · Chord fluency                                            │
+│ Change voicings with a steady pulse.                            │
+├─────────────────────────────────────────────────────────────────┤
+│ Flowing chords in 6/8                              [Edit]  ⋮    │
+│ Structured exercise · Chord fluency                             │
+│ Change voicings with a steady pulse.                            │
+├─────────────────────────────────────────────────────────────────┤
+│ Inversion warm-up                                 [Edit]  ⋮    │
+│ Unstructured exercise · Existing exercises                     │
+├─────────────────────────────────────────────────────────────────┤
+│ Two common notes                                  [Edit]  ⋮    │
+│ Unstructured exercise · Existing exercises                     │
+└─────────────────────────────────────────────────────────────────┘
+
+Floating menu anchored to the selected row's ⋮:
+                         ┌─────────────────┐
+                         │ View            │
+                         │ Practise        │
+                         │ Duplicate       │
+                         │ Archive         │
+                         │ Export JSON     │
+                         │ Delete          │
+                         └─────────────────┘
+```
+
+Use large activity tiles only on Home; compact scannable lists in libraries/planner; spacious grouped controls in editors; large readable musical information in player. Planner retains visible Start practice and Edit. Rhythm rows show relevant rhythm metadata rather than lesson metadata. Practise is a contextual lesson action as already agreed; retain existing actions and permissions.
+
+Additional acceptance: compare before/after at the same iPad portrait viewport and text scale with the same data. Aim to fit at least six ordinary lesson rows where the reported layout showed five, without clipping information or reducing touch targets; long descriptions may wrap. Verify menu opening causes zero list reflow, dismissal and action execution, viewport edge positioning, keyboard and touch operation, standalone and contextual modes, and equivalent compact presentation in all three modules. Capture before/after screenshots and report actual visible row counts; physical iPad acceptance remains separate from browser emulation.
