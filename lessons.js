@@ -121,7 +121,7 @@ const Studio = (() => {
     }
 
     function viewItem(kind,item) {
-        const content = kind === 'plans' ? `<p>${esc(planSummary(item))}</p>
+        const content = kind === 'techniques' ? `<p>${esc(item.hand)} · ${esc(item.category)}</p><p>${esc(item.purpose)}</p><p>${esc(item.applicability || '')}</p><p>${esc(item.reference || '')}</p><div class="row"><button id="techPractice">Practise example</button><button id="techDemo">Demonstrate</button></div><div id="studioPreview"></div>` : kind === 'plans' ? `<p>${esc(planSummary(item))}</p>
             ${item.activities.map(activity => `<h4>${esc(activity.name)}</h4><ul>${activity.stages.map(stage =>
                 `<li>${esc(stage.name)} · ${stage.completion === 'time' ? ChordChart.formatEstimate(stage.minutes*60) :
                     esc(stage.reps) + ' cycles'}</li>`).join('')}</ul>`).join('')}` :
@@ -141,6 +141,10 @@ const Studio = (() => {
         syncBack();
         $('viewItemBack').onclick = () => listView(kind);
         $('viewItemEdit').onclick = () => openEditor(kind,M.copy(item));
+        if (kind === 'techniques') {
+            $('techPractice').onclick = () => startLesson(lesson(item.lesson));
+            $('techDemo').onclick = () => { const example = lesson(item.lesson); previewStage(example,example.stages[0]); };
+        }
     }
 
     function deleteItem(kind,item) {
@@ -207,11 +211,11 @@ const Studio = (() => {
     }
     function listView(kind) {
         editor = undefined;
-        const titles = {lessons:'Lesson library',rhythms:'Rhythm library',plans:'Practice planner'};
+        const titles = {lessons:'Lesson library',rhythms:'Rhythm library',plans:'Practice planner',techniques:'Technique library'};
         const ctx = context();
         const selecting = ctx?.kind === kind;
         const items = current()[kind].filter(item => (kind !== 'rhythms' || item.id !== 'lh-silence') && (!selecting || ctx.compatible(item)));
-        const tool = kind === 'plans' ? 'plan' : kind === 'rhythms' ? 'rhythm' : 'lesson';
+        const tool = kind === 'plans' ? 'plan' : kind === 'rhythms' ? 'rhythm' : kind === 'techniques' ? 'technique' : 'lesson';
         $('view').innerHTML = `<section id="studioEditor" class="library-screen"><header class="library-heading"><h2>${titles[kind]}</h2>${button('+ New ' + tool,'new')}</header>
             ${selecting ? `<p>Choose for ${esc(ctx.parent.item.name || 'unsaved draft')}</p>${button('Return without selection','return',true)} ${button('Use selected ' + tool,'use')}${kind === 'rhythms' ? button('Use inherited rhythm','inherit',true) : ''}` : ''}
             ${kind === 'plans' ? button('Learning allowances','allowances',true) : ''}
@@ -272,6 +276,7 @@ const Studio = (() => {
     }
 
     function newItem(kind) {
+        if (kind === 'techniques') return {id:uid(),name:'',category:'',description:'',instructions:'',purpose:'',applicability:'',reference:'',hint:'',lesson:current().lessons[0]?.id || '',hand:'RH',ticks:96,qualities:[''],inversions:[0],allowCustom:false,notes:[{offset:0,ticks:96,interval:0}],archived:false};
         if (kind === 'rhythms') return {id:uid(),name:'',description:'',hand:'RH',metre:'4/4',unit:'crotchet',
             notation:'(LMH) – – –',bars:1,accents:[],sizes:[3],archived:false};
         if (kind === 'plans') return {id:uid(),name:'',description:'',instructions:'',week:'',target:20,activities:[]};
@@ -291,6 +296,18 @@ const Studio = (() => {
     const newPart = item => ({id:uid(),name:'Section',rh:'',lh:'',instructions:'',events:[newEvent(item)]});
     const newVariation = item => ({id:uid(),name:'Voicing variation',description:'',objective:'',considerations:'',
         tempo:0,rhAllowed:[],lhAllowed:[],sections:[newPart(item)]});
+
+    function editTechnique(item) {
+        return input('name','Name',item.name) + input('category','Category',item.category) +
+            ['description','instructions','purpose','applicability','reference','hint'].map(k=>area(k,k,item[k] || '')).join('') +
+            sel('lesson','Example lesson',pairs(current().lessons),item.lesson) +
+            sel('hand','Hand',[['RH','Right hand'],['LH','Left hand']],item.hand) +
+            input('ticks','Duration in ticks',item.ticks,'number') +
+            area('qualities','Compatible chord qualities (JSON array)',JSON.stringify(item.qualities)) +
+            area('inversions','Compatible inversions (JSON array)',JSON.stringify(item.inversions)) +
+            check('allowCustom','Allow custom voicings',item.allowCustom) +
+            area('notes','Relative notes (JSON: offset, ticks, interval, optional finger)',JSON.stringify(item.notes,null,2));
+    }
 
     function editRhythms(item) {
         return `<div class="studio-grid">${input('name','Name',item.name)}
@@ -561,11 +578,11 @@ const Studio = (() => {
     function draw() {
         stopTransport();
         const {kind,item} = editor;
-        const body = kind === 'rhythms' ? editRhythms(item) : kind === 'lessons' ? lessonForm(item) :
+        const body = kind === 'techniques' ? editTechnique(item) : kind === 'rhythms' ? editRhythms(item) : kind === 'lessons' ? lessonForm(item) :
             kind === 'plans' ? planForm(item) : `<div class="studio-grid">
                 ${[['prepare','Initial preparation'],['transition','Between stages'],['reset','Before retry'],['reflect','Reflection']]
                     .map(([key,title]) => input(key,title + ' (seconds)',item[key],'number','min="0" max="600"')).join('')}</div>`;
-        const title = {rhythms:'Rhythm editor',lessons:'Lesson builder',plans:'Practice plan',allowances:'Learning allowances'}[kind];
+        const title = {rhythms:'Rhythm editor',lessons:'Lesson builder',plans:'Practice plan',allowances:'Learning allowances',techniques:'Technique editor'}[kind];
         $('view').innerHTML = `<section id="studioEditor"><h2>${title}</h2><div id="studioFields">${body}</div>
             <p id="studioMessage" role="status"></p>
             <div class="row">${button('Save','save')}${button('Cancel','cancel',true)}</div></section>`;
@@ -678,6 +695,13 @@ const Studio = (() => {
         const {kind,item} = editor;
         const host = $('studioFields');
         if (kind === 'allowances') return take(host,item,Object.keys(M.allowances));
+        if (kind === 'techniques') {
+            take(host,item,['name','category','description','instructions','purpose','applicability','reference','hint','lesson','hand','ticks','allowCustom']);
+            item.qualities = JSON.parse(fieldReader(host,'qualities'));
+            item.inversions = JSON.parse(fieldReader(host,'inversions'));
+            item.notes = JSON.parse(fieldReader(host,'notes'));
+            return;
+        }
         if (kind === 'rhythms') {
             take(host,item,['name','description','hand','metre','unit','bars','notation','holdToChordEnd']);
             item.accents = readInts(fieldReader(host,'accents'));
@@ -1020,6 +1044,7 @@ const Studio = (() => {
             if (kind === 'allowances') next.allowances = M.copy(item);
             else {
                 const saved = kind === 'lessons' ? cleanLesson(item) : M.copy(item);
+                next[kind] ??= [];
                 const index = next[kind].findIndex(existing => existing.id === item.id);
                 if (index < 0) next[kind].push(saved);
                 else { if (kind === 'rhythms' && !confirm('Save changes to this shared rhythm? All lessons and plans using it will use the updated pattern.')) return; next[kind][index] = saved; }
