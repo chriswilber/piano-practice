@@ -775,7 +775,18 @@
           "then": {
             "required": [
               "minutes"
-            ]
+            ],
+            "properties": {
+              "stages": {
+                "items": {
+                  "properties": {
+                    "completion": {
+                      "const": "time"
+                    }
+                  }
+                }
+              }
+            }
           },
           "else": {
             "allOf": [
@@ -797,6 +808,11 @@
                 "properties": {
                   "variations": {
                     "minItems": 1
+                  },
+                  "stages": {
+                    "items": {
+                      "$ref": "#/$defs/musicalStage"
+                    }
                   }
                 }
               }
@@ -1038,6 +1054,26 @@
           "maximum": 98304
         }
       }
+    },
+    "musicalStage": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/stage"
+        },
+        {
+          "required": [
+            "key",
+            "tempo",
+            "count",
+            "mode"
+          ],
+          "properties": {
+            "key": {
+              "$ref": "#/$defs/key"
+            }
+          }
+        }
+      ]
     }
   }
 }
