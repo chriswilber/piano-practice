@@ -301,7 +301,7 @@ const Studio = (() => {
             ${sel('count','Count-in bars',[[0,0],[1,1],[2,2]],item.count)}
             ${input('octave','Default right-hand octave',item.octave,'number','min="0" max="8"')}
             ${input('bassOctave','Left-hand root octave',item.bassOctave,'number','min="0" max="6"')}
-            ${hands.map(hand => multi(hand + 'Allowed','Permitted ' + hand.toUpperCase() + ' rhythms',optionsFor(item,hand),item[hand + 'Allowed']) +
+            ${hands.map(hand => multi(hand + 'Allowed','Permitted ' + hand.toUpperCase() + ' rhythms',optionsFor(item,hand),item[hand + 'Allowed']) + button('Add permitted rhythm →','permit-rhythm:lesson:'+hand,true) +
                 rhythmAssociation(hand,'Default ' + hand.toUpperCase(),item,'default')).join('')}
             </div>
             <h3>Voicing variations</h3>
@@ -323,7 +323,7 @@ const Studio = (() => {
             ${area('considerations','Technical considerations',variation.considerations)}
             ${input('tempo','Recommended BPM (optional)',variation.tempo || '','number','min="30" max="240"')}
             <div class="studio-grid">${hands.map(hand => multi(hand + 'Allowed','Restrict ' + hand.toUpperCase() + ' rhythms (optional)',
-                optionsFor(item,hand,item[hand + 'Allowed']),variation[hand + 'Allowed'])).join('')}</div>
+                optionsFor(item,hand,item[hand + 'Allowed']),variation[hand + 'Allowed']) + button('Add permitted rhythm →','permit-rhythm:variation:'+hand,true)).join('')}</div>
             <h4>Sections</h4>
             <div class="row">${variation.sections.map((choice,i) => button(choice.name,'part:' + i,i !== editor.part)).join('')}
             ${button('Add section','add-part',true)} ${button('Remove variation','remove-variation',true)}</div>
@@ -436,8 +436,8 @@ const Studio = (() => {
                 ${input('firstChord','First chord (optional)',stage.firstChord || '','number','min="1" step="1"')}
                 ${input('lastChord','Last chord (optional)',stage.lastChord || '','number','min="1" step="1"')}
                 ${sel('key','Practice key',item.keys.map(key => [key,key]),stage.key)}
-                ${sel('rh','Right-hand rhythm',empty(pairs(optionsFor(item,'rh',rhythmChoices('rh'))),'Lesson default'),stage.rh)}
-                ${sel('lh','Left-hand rhythm',empty(pairs(optionsFor(item,'lh',rhythmChoices('lh'))),'Lesson default'),stage.lh)}
+                ${rhythmAssociation('rh','Right-hand rhythm',stage,'stage-'+suffix.replace(':','_'))}
+                ${rhythmAssociation('lh','Left-hand rhythm',stage,'stage-'+suffix.replace(':','_'))}
                 ${sel('mode','Rhythm mode',[['authored','Authored arrangement'],['block','Simplified block chords']],stage.mode)}
                 ${input('tempo','Tempo (BPM)',stage.tempo,'number','min="30" max="240"')}
                 ${sel('count','Count-in bars',[[0,0],[1,1],[2,2]],stage.count)}
@@ -896,19 +896,35 @@ const Studio = (() => {
         const returnView = kind === 'allowances' ? 'plans' : kind;
         if (command === 'cancel') { if (confirm('Discard unsaved changes?')) return show(returnView); return; }
         readEditor();
+        if (command === 'permit-rhythm') {
+            const hand = second;
+            const owner = first === 'variation' ? item.variations[editor.variation] : item;
+            return selectResource('rhythms','',r => r.hand === hand.toUpperCase() && r.metre === item.metre && !r.archived,r => {
+                if (!r) return;
+                if (!item[hand+'Allowed'].includes(r.id)) item[hand+'Allowed'].push(r.id);
+                if (!owner[hand+'Allowed'].includes(r.id)) owner[hand+'Allowed'].push(r.id);
+            },r => { r.hand = hand.toUpperCase(); r.metre = item.metre; r.notation = Array(M.metres[item.metre].bar / M.units[r.unit]).fill(hand === 'rh' ? '(LMH)' : 'B').join(' '); });
+        }
         if (command === 'choose-rhythm') {
             const hand = second;
-            const variation = item.variations[editor.variation];
-            const part = variation.sections[editor.part];
-            const target = first === 'default' ? item : first === 'section' ? part : part.events[Number(first.slice(6))];
-            const allowed = item[hand+'Allowed'];
-            const restricted = first !== 'default' && variation[hand+'Allowed'].length ? variation[hand+'Allowed'] : null;
-            return selectResource('rhythms',target[hand],r => r.hand === hand.toUpperCase() && r.metre === item.metre && (!r.archived || r.id === target[hand]),r => {
+            const stageScope = first.startsWith('stage-');
+            const indices = stageScope ? first.slice(6).split('_').map(Number) : [];
+            const activity = kind === 'plans' ? item.activities[indices[0]] : null;
+            const owner = activity ? lesson(activity.lesson) : item;
+            const stage = stageScope ? (activity ? activity.stages[indices[1]] : item.stages[indices[0]]) : null;
+            const variation = stage ? M.get(owner.variations,stage.variation) : owner.variations[editor.variation];
+            const part = variation?.sections[editor.part];
+            const target = stage || (first === 'default' ? owner : first === 'section' ? part : part.events[Number(first.slice(6))]);
+            const allowed = owner[hand+'Allowed'];
+            const restricted = first !== 'default' && variation?.[hand+'Allowed'].length ? variation[hand+'Allowed'] : null;
+            return selectResource('rhythms',target[hand],r => r.hand === hand.toUpperCase() && r.metre === owner.metre && (!r.archived || r.id === target[hand]) && (!activity || (restricted || allowed).includes(r.id)),r => {
                 if (!r) { target[hand] = ''; return; }
-                if (restricted && !restricted.includes(r.id)) restricted.push(r.id);
-                if (!allowed.includes(r.id)) allowed.push(r.id);
+                if (!activity) {
+                    if (restricted && !restricted.includes(r.id)) restricted.push(r.id);
+                    if (!allowed.includes(r.id)) allowed.push(r.id);
+                }
                 target[hand] = r.id;
-            },r => { r.hand = hand.toUpperCase(); r.metre = item.metre; r.notation = Array(M.metres[item.metre].bar / M.units[r.unit]).fill(hand === 'rh' ? '(LMH)' : 'B').join(' '); });
+            },r => { r.hand = hand.toUpperCase(); r.metre = owner.metre; r.notation = Array(M.metres[owner.metre].bar / M.units[r.unit]).fill(hand === 'rh' ? '(LMH)' : 'B').join(' '); });
         }
         if (command.startsWith('audition-')) {
             const chart = editorChartModel(true);
