@@ -7,6 +7,28 @@ const Studio = (() => {
         ['considerations','Considerations'],['success','Success criteria'],['reference','Reference URL']];
     const hands = ['rh','lh'];
     let editor;
+    const contexts = [];
+    const context = () => contexts[contexts.length-1];
+    function selectResource(kind, selected, compatible, apply, prepare) {
+        readEditor();
+        contexts.push({kind, selected, compatible, apply, prepare, parent:editor, scroll:window.scrollY});
+        stopTransport(); listView(kind); window.scrollTo(0,0);
+    }
+    function returnResource(use) {
+        const ctx = context();
+        if (!ctx) return;
+        if (use) { const item = M.get(current()[ctx.kind],ctx.selected); M.need(item && ctx.compatible(item),'Choose a compatible resource.'); ctx.apply(item); }
+        contexts.pop(); editor = ctx.parent; draw(); window.scrollTo(0,ctx.scroll);
+    }
+    function leaveEditors() {
+        if ((editing() || contexts.length) && !confirm('Discard all open unsaved drafts? Saved resources will remain.')) return false;
+        contexts.length = 0; editor = undefined; return true;
+    }
+    function back() {
+        if (editing()) { if (!confirm('Discard unsaved editor changes?')) return; return show(editor.kind === 'allowances' ? 'plans' : editor.kind); }
+        if (context()) return returnResource(false);
+        go('Home');
+    }
     let importRequest = 0;
     let player;
 
@@ -134,9 +156,12 @@ const Studio = (() => {
     function listView(kind) {
         editor = undefined;
         const titles = {lessons:'Lesson library',rhythms:'Rhythm library',plans:'Practice planner'};
-        const items = current()[kind].filter(item => kind !== 'rhythms' || item.id !== 'lh-silence');
+        const ctx = context();
+        const selecting = ctx?.kind === kind;
+        const items = current()[kind].filter(item => (kind !== 'rhythms' || item.id !== 'lh-silence') && (!selecting || ctx.compatible(item)));
         const tool = kind === 'plans' ? 'plan' : kind === 'rhythms' ? 'rhythm' : 'lesson';
         $('view').innerHTML = `<section id="studioEditor"><h2>${titles[kind]}</h2>
+            ${selecting ? `<p>Choose for ${esc(ctx.parent.item.name || 'unsaved draft')}</p>${button('Return without selection','return',true)} ${button('Use selected ' + tool,'use')}` : ''}
             ${button('New ' + tool,'new')}${kind === 'plans' ? ' ' + button('Learning allowances','allowances',true) : ''}
             ${kind === 'lessons' ? input('filter','Filter by name, type or category','','search') : ''}
             <p id="studioMessage" role="status"></p>
@@ -144,16 +169,16 @@ const Studio = (() => {
                 <h3>${esc(item.name)}${item.archived ? ' · archived' : ''}</h3>
                 <p>${esc(kind === 'lessons' ? [typeNames[item.type],item.category,item.preamble].filter(Boolean).join(' · ') :
                     kind === 'rhythms' ? [item.hand,item.metre,item.notation].join(' · ') : item.description)}</p>
-                ${kind === 'plans' ? button('Start practice session','start:' + index) + ' ' : ''}
-                ${button('View','view:' + index,true)}
-                ${button('Edit','edit:' + index,true)} ${button('Duplicate','duplicate:' + index,true)}
+                ${selecting ? `<label><input style="width:auto" type="radio" name="resource" data-resource="${index}" ${ctx.selected === item.id ? 'checked' : ''}> Select</label>` : kind === 'plans' ? button('Start practice','start:' + index) + ' ' : ''}
+                ${button('Edit','edit:' + index,true)} <details class="card-actions"><summary aria-label="More actions">⋯</summary>${button('View','view:' + index,true)} ${button('Duplicate','duplicate:' + index,true)}
                 ${kind !== 'plans' ? button(item.archived ? 'Restore' : 'Archive', 'archive:' + index,true) : ''}
-                ${button('Export JSON','export:' + index,true)} ${button('Delete','delete:' + index,true)}
+                ${button('Export JSON','export:' + index,true)} ${button('Delete','delete:' + index,true)}</details>
             </article>`).join('')}
             ${kind !== 'plans' ? check('archived','Show archived',false) + ' ' + button('Export library','export-all',true) : ''}
             </section>`;
         const host = $('studioEditor');
-        host.oninput = () => {
+        host.oninput = event => {
+            if (selecting && event.target.dataset.resource !== undefined) ctx.selected = items[Number(event.target.dataset.resource)].id;
             const query = host.querySelector('[data-field="filter"]')?.value.toLowerCase() || '';
             const archived = host.querySelector('[data-field="archived"]')?.checked;
             items.forEach((item,i) => {
@@ -167,7 +192,9 @@ const Studio = (() => {
             try {
                 const [command,index] = action.split(':');
                 const item = items[Number(index)];
-                if (command === 'new') return openEditor(kind,newItem(kind));
+                if (command === 'return') return returnResource(false);
+                if (command === 'use') return returnResource(true);
+                if (command === 'new') { const item = newItem(kind); if (selecting) ctx.prepare?.(item); return openEditor(kind,item); }
                 if (command === 'view') return viewItem(kind,item);
                 if (command === 'delete') return deleteItem(kind,item);
                 if (command === 'edit') return openEditor(kind,M.copy(item));
@@ -434,10 +461,9 @@ const Studio = (() => {
             ${area('description','Overall objectives',plan.description)}
             ${area('instructions','General instructions',plan.instructions)}
             <p id="studioEstimate">${esc(estimate)}</p>
-            <label>Lesson to add<select data-field="addLesson">${nameList(choices)}</select></label>
-            ${button('Add lesson with default stages','add-lesson')}
+            ${button('Add lesson','add-lesson')}
             ${plan.activities.map((item,i) => `<article data-activity="${i}">
-                <h3>${esc(item.name)}</h3>
+                <h3>${esc(item.name)}</h3>${button('Change lesson','change-lesson:' + i,true)}
                 ${item.stages.length ? stageList(lesson(item.lesson),item.stages,i) : ''}
                 ${button('Add stage','add-stage:' + i)} ${button('Move activity up','activity-up:' + i,true)}
                 ${button('Move activity down','activity-down:' + i,true)}
@@ -863,7 +889,7 @@ const Studio = (() => {
         const {kind,item} = editor;
         const i = Number(first);
         const returnView = kind === 'allowances' ? 'plans' : kind;
-        if (command === 'cancel') return show(returnView);
+        if (command === 'cancel') { if (confirm('Discard unsaved changes?')) return show(returnView); return; }
         readEditor();
         if (command.startsWith('audition-')) {
             const chart = editorChartModel(true);
@@ -908,11 +934,14 @@ const Studio = (() => {
             return changeChartHint(command,row);
         }
         if (command === 'preview') return previewRhythm(item,fieldReader($('studioFields'),'previewChord'));
-        if (command === 'add-lesson') {
-            const selected = lesson(fieldReader($('studioFields'),'addLesson'));
-            M.need(selected,'Select a lesson first.');
-            item.activities.push({id:uid(),name:selected.name,lesson:selected.id,
-                stages:selected.stages.map(stage => ({...M.copy(stage),id:uid()}))});
+        if (command === 'add-lesson' || command === 'change-lesson') {
+            const previous = command === 'change-lesson' ? item.activities[i] : null;
+            return selectResource('lessons',previous?.lesson,r => !r.archived,r => {
+                if (previous?.lesson === r.id) return;
+                if (previous && !confirm('Replace this activity’s lesson and its lesson-specific stages?')) throw Error('Selection not applied.');
+                const addition = {id:previous?.id || uid(),name:r.name,lesson:r.id,stages:r.stages.map(stage => ({...M.copy(stage),id:uid()}))};
+                if (previous) item.activities[i] = addition; else item.activities.push(addition);
+            });
         }
         if (command.startsWith('activity-')) {
             const operation = command.slice(9);
@@ -1832,5 +1861,5 @@ const Studio = (() => {
             ${esc(settings.lh ? M.get(stage.rhythms,settings.lh)?.name : 'Default LH')}</p>`}`;
     }
 
-    return {show,practiceHome,pause,stopTransport,playerMarkup,connectPlayer,historyMarkup,importMarkup,previewImport,editing};
+    return {show,practiceHome,leaveEditors,back,pause,stopTransport,playerMarkup,connectPlayer,historyMarkup,importMarkup,previewImport,editing};
 })();
