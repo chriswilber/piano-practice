@@ -1037,7 +1037,7 @@ const Studio = (() => {
             return selectResource('lessons',previous?.lesson,r => !r.archived,r => {
                 if (previous?.lesson === r.id) return;
                 if (previous && !confirm('Replace this activity’s lesson and its lesson-specific stages?')) throw Error('Selection not applied.');
-                const addition = {id:previous?.id || uid(),name:r.name,lesson:r.id,stages:r.stages.map(stage => ({...M.copy(stage),id:uid(),sourceStage:stage.id,variation:'',rh:'',lh:''}))};
+                const addition = {id:previous?.id || uid(),name:r.name,lesson:r.id,stages:r.stages.map(stage => ({...M.copy(stage),id:uid()}))};
                 if (previous) item.activities[i] = addition; else item.activities.push(addition);
             });
         }
@@ -1480,6 +1480,8 @@ const Studio = (() => {
         const {lesson:item,stage:prescribed} = section.studio;
         const stage = state.result.settings;
         const inherited = state.section.studio.stage;
+        const baseline = M.effectiveVariation(item,inherited);
+        const sessionChoice = name => state.overrides?.[name] ?? '@inherit';
         const display = ChordChart.preferences();
         const variation = M.effectiveVariation(item,stage);
         const handChoices = hand => section.studio.rhythms.filter(r => (variation?.[hand + 'Allowed']?.length ?
@@ -1504,10 +1506,10 @@ const Studio = (() => {
                 ${check('chartHints','Show chord chart hints',display.hints)}
                 ${input('tempo','Tempo (BPM)',stage.tempo,'number','min="30" max="240"')}
                 ${sel('key','Key',item.keys.map(key => [key,key]),stage.key)}
-                ${sel('variation','Voicing variation',empty(pairs(item.variations),'Lesson default · '+(M.effectiveVariation(item,{})?.name || '')),stage.variation || '')}
+                ${sel('variation','Voicing variation',[['@inherit','Inherit stage · '+(baseline?.name || '')],...empty(pairs(item.variations),'Lesson default · '+(M.effectiveVariation(item,{})?.name || ''))],sessionChoice('variation'))}
                 <p class="muted">Authored section and chord rhythms take precedence over these baseline rhythm choices.</p>
-                ${sel('rh','Right-hand rhythm',empty(pairs(handChoices('rh')),'Authored default · '+(rhythm(M.defaultRhythm(item,variation,'rh'))?.name || 'Block chord')),stage.rh || '')}
-                ${sel('lh','Left-hand rhythm',empty(pairs(handChoices('lh')),'Authored default · '+(rhythm(M.defaultRhythm(item,variation,'lh'))?.name || 'Bass note')),stage.lh || '')}
+                ${sel('rh','Right-hand rhythm',[['@inherit','Inherit stage · '+(rhythm(inherited.rh || M.defaultRhythm(item,variation,'rh'))?.name || 'Block chord')],...empty(pairs(handChoices('rh')),'Authored default · '+(rhythm(M.defaultRhythm(item,variation,'rh'))?.name || 'Block chord'))],sessionChoice('rh'))}
+                ${sel('lh','Left-hand rhythm',[['@inherit','Inherit stage · '+(rhythm(inherited.lh || M.defaultRhythm(item,variation,'lh'))?.name || 'Bass note')],...empty(pairs(handChoices('lh')),'Authored default · '+(rhythm(M.defaultRhythm(item,variation,'lh'))?.name || 'Bass note'))],sessionChoice('lh'))}
                 ${sel('mode','Rhythm mode',[['authored','Authored arrangement'],['block','Simplified block chords']],stage.mode)}
                 ${input('volume','Metronome volume',state.volume,'range','min="0" max="1" step=".05"')}
                 ${check('subdivide','Click subdivisions',state.subdivide)}
@@ -1688,12 +1690,16 @@ const Studio = (() => {
                 if (name === 'repetitions') M.need(Number.isInteger(value) && value >= 0,'Enter a non-negative repetition count.');
                 if (['activity','handMode','repetitions','loop','volume','click','subdivide','timedClick','clickMetre','clickTempo'].includes(name)) state[name] = value;
                 else {
-                    stage[name] = name === 'count' ? Number(value) : value;
+                    if (['variation','rh','lh'].includes(name)) {
+                        state.overrides ||= {};
+                        state.overrides[name] = value;
+                        stage[name] = value === '@inherit' ? prescribed[name] || '' : value;
+                    } else stage[name] = name === 'count' ? Number(value) : value;
                     if (name === 'variation') {
                         const chosen = M.effectiveVariation(item,stage);
                         if (!M.get(chosen.sections,stage.section)) stage.section = '';
                         stage.firstChord = stage.lastChord = 0;
-                        for (const hand of hands) if (chosen[hand+'Allowed'].length && !chosen[hand+'Allowed'].includes(stage[hand])) stage[hand] = '';
+                        for (const hand of hands) if (stage[hand] && chosen[hand+'Allowed'].length && !chosen[hand+'Allowed'].includes(stage[hand])) { stage[hand] = ''; (state.overrides ||= {})[hand] = ''; }
                         state.first = 0; state.last = undefined;
                     }
                     scoreFor();
