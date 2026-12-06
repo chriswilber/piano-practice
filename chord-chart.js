@@ -274,15 +274,15 @@ const ChordChart = (() => {
                             if(!lane){lane={end:0,items:[]};lanes.push(lane);}
                             lane.end=finish;
                             const finger=g.fingers?.[i];
-                            lane.items.push('<span class="chart-group chart-note-span" '+attrs(g)+' style="left:'+100*(start-tick)/(end-tick)+'%;width:'+100*(finish-start)/(end-tick)+'%" title="'+esc(pitchLabel(p,key))+'">'+(g.tick<tick?'↔ ':'')+esc(note(p,g.end-g.tick>=score.metre.beat))+ (finger?' <span class="chart-finger">'+finger+'</span>':'')+'</span>');
+                            lane.items.push('<span class="chart-group chart-note-span" '+attrs(g)+' style="left:'+100*(start-tick)/(end-tick)+'%;width:'+100*(finish-start)/(end-tick)+'%" title="'+esc(pitchLabel(p,key))+'">'+(g.tick<tick?'↔ ':'')+esc(hand==='rh'&&!ambiguous.has(p)&&g.end-g.tick<score.metre.beat&&event.rh.length&&octave(p)===octave(event.rh[0])?M.pitchName(p,key):note(p,true))+ (finger?' <span class="chart-finger">'+finger+'</span>':'')+'</span>');
                         });
                     }
                     const unit=score.metre.beat, divisions=unit===144?3:4;
-                    body=[...hints].map(([id,label])=>techniqueLink(id,label)).join(' ') + lanes.map(l=>'<div class="chart-note-lane">'+l.items.join('')+'</div>').join('')+'<div class="chart-subdivisions" style="grid-template-columns:repeat('+divisions+',1fr)">'+Array.from({length:divisions},(_,i)=>'<span>'+esc(i===0?beatLabel(tick,score.metre):unit===144?['','la','li'][i]:['','e','&','a'][i])+'</span>').join('')+'</div>';
+                    body='<div class="chart-technique-line">'+[...hints].map(([id,label])=>techniqueLink(id,label)).join(' ')+'</div>' + lanes.map(l=>'<div class="chart-note-lane">'+l.items.join('')+'</div>').join('')+'<div class="chart-subdivisions" style="grid-template-columns:repeat('+divisions+',1fr)">'+Array.from({length:divisions},(_,i)=>'<span>'+esc(i===0?beatLabel(tick,score.metre):unit===144?['','la','li'][i]:['','e','&','a'][i])+'</span>').join('')+'</div>';
                 } else {
                     body=groups.filter(g=>g.tick>=tick).map(g=>'<span class="chart-group" '+attrs(g)+'>'+esc(g.notes.length>1?'('+g.notes.map(p=>note(p)).join('')+')':note(g.notes[0]))+'</span>').join(' ')||'<span title="'+(groups.length?'Previous note continues':'No new strike')+'">–</span>';
                 }
-                return '<td>'+(hand==='rh'&&tick===from?'<div class="chart-voicing">'+esc(voicing(event,key))+'</div>':'')+'<div class="chart-rhythm">'+body+'</div></td>';
+                return '<td>'+(hand==='rh'&&tick===from?'<div class="chart-voicing">'+esc(voicing(event,key))+'</div>':'')+'<div class="chart-rhythm'+(complex?' chart-rhythm-complex':'')+'">'+body+'</div></td>';
             }
             return `<tr data-guidance-chord="${chordIndex}" data-beat="${Math.floor(tick/score.metre.beat)}"><th scope="row">${esc(beatLabel(tick,score.metre))}</th>${handCell('lh')}${handCell('rh')}</tr>`;
         }).join('');
