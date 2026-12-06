@@ -1559,9 +1559,6 @@ const Studio = (() => {
         }
     }
 
-    function techniqueReferences(item) {
-        return (item.techniqueDefinitions || []).filter(t=>item.variations.some(v=>v.sections.some(p=>p.events.some(e=>(e.techniques || []).some(a=>a.technique===t.id))))).map(t=>'<details><summary>Technique reference: '+esc(t.name)+'</summary>'+[t.purpose,t.description,t.instructions,t.applicability,t.reference].filter(Boolean).map(v=>'<p>'+esc(v)+'</p>').join('')+'</details>').join('');
-    }
     function playerMarkup(section, previewState) {
         const state = previewState || ensurePlayer(section);
         const {lesson:item,stage:prescribed} = section.studio;
@@ -1595,7 +1592,6 @@ const Studio = (() => {
             <p id="studioPosition" role="status"></p>
             ${item.type !== 'unstructured' ? `<div id="studioChart" class="chart-lines" aria-label="Practice chord chart"></div>
                 <div id="studioBar"></div><div id="studioGuidance" class="chart-guidance"></div>
-                ${techniqueReferences(item)}
                 ${variation?.objective || variation?.considerations ? `<details><summary>Variation notes</summary>
                     ${[variation.objective,variation.considerations].filter(Boolean).map(note => `<p>${formatVoicings(note)}</p>`).join('')}
                 </details>` : ''}` : ''}
