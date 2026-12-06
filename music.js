@@ -445,28 +445,53 @@ const Music = (() => {
         });
     }
 
-    function validateState(state) {
-        need(object(state) && state.version === version, 'Unsupported lesson data version.');
-        checkList(state.rhythms,'rhythms');
-        checkList(state.lessons,'lessons');
-        checkList(state.plans,'plans');
+    function validationReport(state) {
+        const errors = [];
+        const record = (resource, path, code, message, extra={}) => errors.push({resourceName:resource?.name ?? null,resourceId:resource?.id ?? null,path,code,message,...extra});
+        const check = (resource,path,code,fn) => { try { fn(); } catch(e) { record(resource,path,code,e.message); } };
+        if (!object(state) || state.version !== version) { record(null,'$','INVALID_VERSION','Unsupported lesson data version.'); return errors; }
         const definitions = state.techniques || [];
-        checkList(definitions,'techniques');
-        for (const technique of definitions) {
-            validateTechnique(technique);
-            need(get(state.lessons,technique.lesson), technique.name + ': missing example lesson.');
-        }
-        need(['prepare','transition','reset','reflect'].every(name => number(state.allowances?.[name],0,600)), 'Invalid practice allowances.');
-        for (const rhythm of state.rhythms) rhythmEvents(rhythm);
-        need(get(state.rhythms,'lh-silence')?.hand === 'LH', 'The No accompaniment rhythm is required.');
-        for (const lesson of state.lessons) {
-            try { validateLesson(lesson,state.rhythms,true,definitions); }
-            catch (error) { throw Error('Lesson “' + lesson.name + '”: ' + error.message); }
-        }
-        for (const plan of state.plans) {
-            try { estimate(planStages(plan,state),state.allowances); }
-            catch (error) { throw Error('Practice plan “' + plan.name + '”: ' + error.message); }
-        }
+        for (const kind of ['rhythms','lessons','plans','techniques']) check(null,'$.'+kind,'INVALID_LIST',()=>checkList(kind==='techniques'?definitions:state[kind],kind));
+        if (![state.rhythms,state.lessons,state.plans,definitions].every(list)) return errors;
+        const stages = (resource,lesson,items,path) => {
+            if (!list(items)) return;
+            items.forEach((stage,i)=>{
+                const p=path+'['+i+']';
+                if (!object(stage)) {record(resource,p,'INVALID_STAGE','Invalid practice stage.');return;}
+                const context={stageName:stage.name,stageId:stage.id};
+                if (lesson.type !== 'unstructured') {
+                    for (const [field,valid,permitted,suggestion] of [
+                        ['key',list(lesson.keys)&&lesson.keys.includes(stage.key),lesson.keys,lesson.key],
+                        ['tempo',number(stage.tempo,30,240),{minimum:30,maximum:240},lesson.tempo],
+                        ['count',integer(stage.count,0,2),[0,1,2],lesson.count],
+                        ['mode',['authored','block'].includes(stage.mode),['authored','block'],undefined]
+                    ]) if (!valid) record(resource,p+'.'+field,stage[field]==null||stage[field]===''?'REQUIRED_FIELD':'INVALID_VALUE',stage.name+': '+(stage[field]==null||stage[field]===''?'Required field '+field+' is missing':'Invalid '+field+': '+stage[field])+'. Specify one of: '+(Array.isArray(permitted)?permitted.join(', '):JSON.stringify(permitted))+'.',{...context,permittedValues:permitted,...(suggestion!==undefined&&stage[field]==null?{suggestedCorrection:suggestion}: {})});
+                }
+                const before=errors.length;
+                try { resolve(stage,{...lesson,techniqueDefinitions:definitions},state.rhythms); }
+                catch(e) { if (!errors.some(x=>x.path.startsWith(p+'.')) || !/select a permitted|Required field|Invalid key|Field tempo|Field count|invalid rhythm mode/.test(e.message)) record(resource,p,'STAGE_VALIDATION',e.message,context); }
+            });
+        };
+        definitions.forEach((t,i)=>check(t,'$.techniques['+i+']','TECHNIQUE_VALIDATION',()=>{validateTechnique(t);need(get(state.lessons,t.lesson),t.name+': missing example lesson.');}));
+        check(null,'$.allowances','INVALID_ALLOWANCES',()=>need(['prepare','transition','reset','reflect'].every(n=>number(state.allowances?.[n],0,600)),'Invalid practice allowances.'));
+        state.rhythms.forEach((r,i)=>check(r,'$.rhythms['+i+']','RHYTHM_VALIDATION',()=>rhythmEvents(r)));
+        check(null,'$.rhythms','MISSING_SILENCE',()=>need(get(state.rhythms,'lh-silence')?.hand==='LH','The No accompaniment rhythm is required.'));
+        state.lessons.forEach((l,i)=>{
+            const p='$.lessons['+i+']';
+            check(l,p,'LESSON_VALIDATION',()=>validateLesson(l,state.rhythms,false,definitions));
+            check(l,p+'.stages','INVALID_LIST',()=>{checkList(l.stages,'default stages');need(l.stages.length,l.name+': add a default practice stage.');});
+            stages(l,l,l.stages,p+'.stages');
+        });
+        state.plans.forEach((plan,i)=>{
+            const p='$.plans['+i+']';
+            check(plan,p,'PLAN_VALIDATION',()=>estimate(planStages(plan,state),state.allowances));
+            if(list(plan.activities)) plan.activities.forEach((activity,j)=>{const l=get(state.lessons,activity.lesson);if(l) stages(plan,l,activity.stages,p+'.activities['+j+'].stages');});
+        });
+        return errors;
+    }
+    function validateState(state) {
+        const errors=validationReport(state);
+        if(errors.length) {const e=Error(errors.map(x=>(x.resourceName?'Resource “'+x.resourceName+'”: ':'')+x.message).join('\n'));e.report=errors;throw e;}
     }
 
     function hits(score, displaySlot) {
@@ -537,5 +562,5 @@ const Music = (() => {
     }
 
     return {version,metres,units,qualities,allowances,copy,need,number,integer,get,parseNote,parseChord,parseChordSymbol,durationTicks,leftPitch,
-        pitchName,eventNotes,resolveFigures,validateTechnique,techniqueFigures,parsePattern,rhythmEvents,stageDefaults,effectiveVariation,defaultRhythm,resolve,estimate,planStages,validateState,hits,passage,validateChartLayout,validateChartHints};
+        pitchName,eventNotes,resolveFigures,validateTechnique,techniqueFigures,parsePattern,rhythmEvents,stageDefaults,effectiveVariation,defaultRhythm,resolve,estimate,planStages,validateState,validationReport,hits,passage,validateChartLayout,validateChartHints};
 })();
