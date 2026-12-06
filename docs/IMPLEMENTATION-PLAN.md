@@ -52,3 +52,7 @@ Direct main commits authorised for pre-production. Dedicated Home, contextual le
 ### Release 17 — contextual rhythm selection defect
 
 Reported on release 16 (c43d092): new plan → new lesson → create RH rhythm → select → save lesson fails with “default rhythm must be permitted”. Source review identified a duplicate form read replacing arrays captured by the contextual callback. Removed the redundant read and resolve permitted arrays at assignment time. Musical validation unchanged. Fix committed; Chromium and iPad retest pending. Verify the lesson saves, the selected rhythm is permitted, and the saved lesson can be selected back into the original plan draft.
+
+### UI density refinement — pending
+
+Physical iPad feedback identifies oversized library cards and inline expanding action rows. Implement the [compact library and planner presentation refinement](design/application-navigation-and-ui.md#compact-library-and-planner-presentation--refinement-6-december-2026), including reference wireframe, floating overflow menus, module heading hierarchy and removal of redundant Back at standalone module roots. Apply consistently to lesson/rhythm libraries and planner, including contextual selection. Record before/after screenshots, row density, zero menu reflow and regression evidence; do not close outstanding navigation or physical iPad acceptance on source inspection alone.
