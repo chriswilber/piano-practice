@@ -105,7 +105,15 @@ const ChordChart = (() => {
                     add('rh-voicing','RH voicing',0,[previous.custom,event.custom,event.inversion,event.octave]);
                 }
             }
+            const applications = new Set();
             event.figures.forEach((figure,figureIndex) => {
+                if (figure.technique) {
+                    if (!applications.has(figure.application)) {
+                        applications.add(figure.application);
+                        add('technique:'+figure.application,figure.techniqueName+' on '+beatLabel(event.start+figure.applicationOffset,score.metre),figure.applicationOffset,[figure.technique,figure.applicationOffset,event.chord]);
+                    }
+                    return;
+                }
                 const beat = beatLabel(event.start+figure.offset,score.metre);
                 const intervals = figure.pitches.map(pitch => (pitch-event.rootPc+120)%12);
                 const suspension = !intervals.some(interval => interval === 3 || interval === 4) &&
@@ -284,7 +292,7 @@ const ChordChart = (() => {
                     <div class="chart-rhythm">${groups.map(group => {
                         const text = group.figure ?
                             (group.tick > tick ? beatLabel(group.tick,score.metre) + ' · ' : '') +
-                            (group.mode === 'add' ? '+ ' : '') + group.notes.map(pitch => pitchLabel(pitch,key)).join(' ') :
+                            (group.tick < tick ? 'Hold ' : group.mode === 'add' ? '+ ' : '') + group.notes.map((pitch,i) => pitchLabel(pitch,key) + (group.fingers?.[i] ? ' ('+group.fingers[i]+')' : '')).join(' + ') + (group.technique ? ' · '+((Math.min(end,group.end)-Math.max(tick,group.tick))/score.metre.beat)+' beat' : '') :
                             group.sustained && group.onset < event.start ?
                                 '– ' + group.notes.map(pitch => pitchLabel(pitch,key)).join(' ') :
                                 group.tick < tick && group.token !== '.' ? '–' : group.token;
