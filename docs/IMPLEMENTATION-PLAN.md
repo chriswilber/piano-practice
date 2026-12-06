@@ -95,3 +95,7 @@ Initial implementation includes technique storage and content exchange, library 
 ## Musical guidance and technique navigation — pending
 
 Implement [the agreed presentation refinement](design/musical-guidance-and-technique-navigation.md) following physical iPad feedback. Reuse resolved notes, chart, assistance controls and technique reference; translate internal rhythm tokens, retain voicing reference, render complex durations and optional fingering, and preserve practice state during contextual navigation. Estimate PTUs first; no schema changes intended. Record acceptance evidence and flag any nested-session infrastructure gaps separately.
+
+### Release 29 — musical guidance increment
+
+Estimate 9 PTUs excluding nested practice infrastructure. Reviewed written design and SVG. Implemented resolved pitch sequences, duration lanes, finger circles, subdivision labels, responsive columns and contextual technique reference dialog. Opening pauses existing transport and retains workspace; no auto-resume. Existing transport is a singleton and previewStage replaces it; independent contextual practice also invokes startLesson/startPlan and session replacement safeguards. Demonstration and independent practice within reference are deferred until safe suspension/restoration is designed. Source inspection only; no execution, screenshot or physical acceptance evidence yet. Wireframe comparison, active highlighting, other metres, narrow screens and regression tests remain open. No schema or engine changes.
