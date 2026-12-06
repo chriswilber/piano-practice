@@ -10,7 +10,8 @@ const Studio = (() => {
     const contexts = [];
     const context = () => contexts[contexts.length-1];
     function selectResource(kind, selected, compatible, apply, prepare) {
-        readEditor();
+        // editAction has already read the originating form. Reading it again replaces
+        // permitted-rhythm arrays captured by the selection callback.
         contexts.push({kind, selected, compatible, apply, prepare, parent:editor, scroll:window.scrollY});
         stopTransport(); listView(kind); window.scrollTo(0,0);
     }
@@ -920,8 +921,10 @@ const Studio = (() => {
             return selectResource('rhythms',target[hand],r => r.hand === hand.toUpperCase() && r.metre === owner.metre && (!r.archived || r.id === target[hand]) && (!activity || (restricted || allowed).includes(r.id)),r => {
                 if (!r) { target[hand] = ''; return; }
                 if (!activity) {
-                    if (restricted && !restricted.includes(r.id)) restricted.push(r.id);
-                    if (!allowed.includes(r.id)) allowed.push(r.id);
+                    const liveAllowed = owner[hand+'Allowed'];
+                    const liveRestricted = first !== 'default' && variation?.[hand+'Allowed'].length ? variation[hand+'Allowed'] : null;
+                    if (liveRestricted && !liveRestricted.includes(r.id)) liveRestricted.push(r.id);
+                    if (!liveAllowed.includes(r.id)) liveAllowed.push(r.id);
                 }
                 target[hand] = r.id;
             },r => { r.hand = hand.toUpperCase(); r.metre = owner.metre; r.notation = Array(M.metres[owner.metre].bar / M.units[r.unit]).fill(hand === 'rh' ? '(LMH)' : 'B').join(' '); });
