@@ -14,6 +14,10 @@ Use compact duration-proportional horizontal note spans for complex figures and 
 
 ### Reference wireframe (G major, bar 1)
 
+![Agreed graphical beat guidance reference](musical-guidance-wireframe.svg)
+
+Use this graphical reference for visual hierarchy, relative column widths, note duration spans and fingering circles. It is a static reference, not a working UI; adapt dimensions responsively.
+
 ```text
 Beat   Left hand    Right hand
 1      G₂           G₃ B D
