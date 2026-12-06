@@ -74,3 +74,7 @@ New stage defaults retain empty inherited variation/RH/LH values. Resolver uses 
 
 ### Release 22 — musical choice presentation
 Show current musical choice once, contextual restoration actions only for differing defaults, and muted Lesson default / Practice plan variation / Current session variation labels. Remove precedence paragraph. Source review only; runtime acceptance pending. ContentLibrary.emptyState already contains no user rhythms, lessons or plans, only hidden lh-silence engine sentinel. Existing browser data retained; investigate reported populated rhythm library on a genuinely fresh install before changing storage. No automatic deletion.
+
+### Resource primary action refinement — pending
+
+Implement [resource primary actions](design/application-navigation-and-ui.md#resource-primary-actions--refinement-6-december-2026). Physical iPhone feedback confirms floating overflow presentation is approaching the intended design, but Edit is still the visible lesson action. Make Practise primary for active lessons, Start practice primary for plans, Edit primary for rhythms and selection primary in contextual mode. Move administrative actions into overflow as specified; retain reversible Archive/Restore behaviour and existing dependencies. Verify direct practice, contextual selection, archive/restore and responsive menu behaviour; record runtime and physical-device evidence separately. No data migration requested.
