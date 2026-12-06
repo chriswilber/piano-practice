@@ -1429,7 +1429,6 @@ const Studio = (() => {
     }
 
     function startPlan(plan,remember = true) {
-        M.need(!active,'Resume and finish or discard the current session before starting another.');
         const selection = M.planStages(plan,current());
         const estimate = M.estimate(selection,current().allowances);
         const sections = selection.map(({lesson,stage},i) => {
@@ -1440,12 +1439,15 @@ const Studio = (() => {
                 variations:[lesson.considerations,stage.success || lesson.success].filter(Boolean).join('\n'),
                 studio:{lesson,stage,rhythms,estimated:stageEstimate}};
         });
-        if (remember) choosePlan(plan.id);
-        stopTransport();
-        player = undefined;
-        begin({id:plan.id,title:plan.name,week:plan.week,description:plan.description,sections,
+        const next = {id:plan.id,title:plan.name,week:plan.week,description:plan.description,sections,
             studioPlan:{name:plan.name,estimated:estimate.total,target:plan.target,instructions:plan.instructions,
-                prescription:plan}});
+                prescription:plan}};
+        resolveSessionForStart(plan.name, () => {
+            if (remember) choosePlan(plan.id);
+            stopTransport();
+            player = undefined;
+            begin(next);
+        });
     }
 
     function ensurePlayer(section) {
