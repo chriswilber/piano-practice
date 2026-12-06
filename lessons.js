@@ -482,12 +482,12 @@ const Studio = (() => {
     function stageList(item, stages, activityIndex) {
         return stages.map((stage,i) => {
             const suffix = activityIndex === undefined ? String(i) : activityIndex + ':' + i;
-            const variation = M.get(item.variations || [],stage.variation);
+            const variation = M.effectiveVariation(item,stage);
             const rhythmChoices = hand => variation?.[hand + 'Allowed']?.length ? variation[hand + 'Allowed'] : item[hand + 'Allowed'];
             return `<fieldset data-stage="${i}"><legend>Stage ${i+1}</legend><div class="studio-grid">
                 ${input('name','Stage name',stage.name)}
                 ${item.type === 'unstructured' ? '' : `
-                ${sel('variation','Voicing variation',pairs(item.variations),stage.variation,true)}
+                ${sel('variation','Voicing variation',empty(pairs(item.variations),'Lesson default · '+(M.effectiveVariation(item,{})?.name || '')),stage.variation || '',true)}
                 ${sel('section','Song section or progression',empty(pairs(variation?.sections || []),'Entire progression'),stage.section,true)}
                 ${input('firstChord','First chord (optional)',stage.firstChord || '','number','min="1" step="1"')}
                 ${input('lastChord','Last chord (optional)',stage.lastChord || '','number','min="1" step="1"')}
@@ -661,11 +661,9 @@ const Studio = (() => {
             if (node.querySelector('[data-field="exactTime"]')) stage.exactTime = fieldReader(node,'exactTime');
             stage.count = Number(fieldReader(node,'count',stage.count));
             if (stage.variation !== oldVariation) {
-                const selected = M.get(item.variations,stage.variation);
+                const selected = M.effectiveVariation(item,stage);
                 stage.section = '';
-                stage.tempo = selected?.tempo || item.tempo;
-                for (const hand of hands) stage[hand] = selected?.[hand + 'Allowed'].includes(item[hand]) ||
-                    !selected?.[hand + 'Allowed'].length ? item[hand] : '';
+                for (const hand of hands) if (stage[hand] && selected?.[hand + 'Allowed'].length && !selected[hand + 'Allowed'].includes(stage[hand])) stage[hand] = '';
             }
             if (oldSection !== stage.section || oldVariation !== stage.variation) {
                 stage.firstChord = 0;
@@ -969,7 +967,7 @@ const Studio = (() => {
             const activity = kind === 'plans' ? item.activities[indices[0]] : null;
             const owner = activity ? lesson(activity.lesson) : item;
             const stage = stageScope ? (activity ? activity.stages[indices[1]] : item.stages[indices[0]]) : null;
-            const variation = stage ? M.get(owner.variations,stage.variation) : owner.variations[editor.variation];
+            const variation = stage ? M.effectiveVariation(owner,stage) : owner.variations[editor.variation];
             const part = variation?.sections[editor.part];
             const target = stage || (first === 'default' ? owner : first === 'section' ? part : part.events[Number(first.slice(6))]);
             const allowed = owner[hand+'Allowed'];
@@ -1039,7 +1037,7 @@ const Studio = (() => {
             return selectResource('lessons',previous?.lesson,r => !r.archived,r => {
                 if (previous?.lesson === r.id) return;
                 if (previous && !confirm('Replace this activity’s lesson and its lesson-specific stages?')) throw Error('Selection not applied.');
-                const addition = {id:previous?.id || uid(),name:r.name,lesson:r.id,stages:r.stages.map(stage => ({...M.copy(stage),id:uid()}))};
+                const addition = {id:previous?.id || uid(),name:r.name,lesson:r.id,stages:r.stages.map(stage => ({...M.copy(stage),id:uid(),sourceStage:stage.id,variation:'',rh:'',lh:''}))};
                 if (previous) item.activities[i] = addition; else item.activities.push(addition);
             });
         }
@@ -1152,7 +1150,7 @@ const Studio = (() => {
         stopDemo();
         const score = M.resolve(stage,item,rhythms);
         M.need(score.ticks,'This stage has no musical material to demonstrate.');
-        const chart = ChordChart.make(score,M.get(item.variations,stage.variation),stage.key);
+        const chart = ChordChart.make(score,M.effectiveVariation(item,stage),stage.key);
         const host = $('studioPreview');
         host.innerHTML = `<h3>Preview · ${esc(stage.name)}</h3><div></div>`;
         const section = {studio:{lesson:item,stage,rhythms}};
@@ -1481,8 +1479,9 @@ const Studio = (() => {
         const state = previewState || ensurePlayer(section);
         const {lesson:item,stage:prescribed} = section.studio;
         const stage = state.result.settings;
+        const inherited = state.section.studio.stage;
         const display = ChordChart.preferences();
-        const variation = M.get(item.variations || [],stage.variation);
+        const variation = M.effectiveVariation(item,stage);
         const handChoices = hand => section.studio.rhythms.filter(r => (variation?.[hand + 'Allowed']?.length ?
             variation[hand + 'Allowed'] : item[hand + 'Allowed']).includes(r.id));
         return `<article id="studioPlayer"><h3>${esc(item.name)} · ${esc(prescribed.name)}</h3>
@@ -1496,21 +1495,22 @@ const Studio = (() => {
                 </details>` : ''}` : ''}
             ${item.type !== 'unstructured' ? sel('activity','Activity',[['play','Play'],['demo','Demo']],state.activity) : ''}<div class="row">${button('Start','start')}${button('Pause','pause',true)}${button('Resume','resume',true)}${button('Stop','stop',true)}
                 </div>
-            ${item.type !== 'unstructured' ? `<details id="studioPlaybackSettings"><summary>Practice and shared musical settings</summary><div class="studio-grid">
+            ${item.type !== 'unstructured' ? `<details id="studioPlaybackSettings"><summary>Playback settings</summary><div class="studio-grid">
                 ${sel('first','Start bar',[],0)}${sel('last','End bar',[],0)}
                 ${input('repetitions','Repetitions (0 = stage default)',state.repetitions,'number','min="0" step="1"')}${check('loop','Repeat passage continuously',state.loop)}
                 ${sel('handMode','Hands to practise',[['lh','LH only'],['rh','RH only'],['lh-user','LH user, RH machine'],['rh-user','RH user, LH machine'],['both','LH & RH']],state.handMode)}
                 ${sel('count','Count-in',[[0,'Off'],[1,'One bar'],[2,'Two bars']],stage.count)}${check('click','Metronome',state.click)}
-                ${sel('chartMode','Practice display',[['guided','Chart, play-along and guidance'],['playalong','Chart and play-along'],['chart','Chord chart only']],display.mode)}
+                ${sel('chartMode','Display',[['guided','Chart, play-along and guidance'],['playalong','Chart and play-along'],['chart','Chord chart only']],display.mode)}
                 ${check('chartHints','Show chord chart hints',display.hints)}
                 ${input('tempo','Tempo (BPM)',stage.tempo,'number','min="30" max="240"')}
                 ${sel('key','Key',item.keys.map(key => [key,key]),stage.key)}
-                ${sel('variation','Voicing variation',pairs(item.variations),stage.variation)}
-                ${sel('rh','Right-hand rhythm',empty(pairs(handChoices('rh')),'Lesson default'),stage.rh)}
-                ${sel('lh','Left-hand rhythm',empty(pairs(handChoices('lh')),'Lesson default'),stage.lh)}
+                ${sel('variation','Voicing variation',empty(pairs(item.variations),'Lesson default · '+(M.effectiveVariation(item,{})?.name || '')),stage.variation || '')}
+                <p class="muted">Authored section and chord rhythms take precedence over these baseline rhythm choices.</p>
+                ${sel('rh','Right-hand rhythm',empty(pairs(handChoices('rh')),'Authored default · '+(rhythm(M.defaultRhythm(item,variation,'rh'))?.name || 'Block chord')),stage.rh || '')}
+                ${sel('lh','Left-hand rhythm',empty(pairs(handChoices('lh')),'Authored default · '+(rhythm(M.defaultRhythm(item,variation,'lh'))?.name || 'Bass note')),stage.lh || '')}
                 ${sel('mode','Rhythm mode',[['authored','Authored arrangement'],['block','Simplified block chords']],stage.mode)}
-                ${input('volume','Practice metronome volume',state.volume,'range','min="0" max="1" step=".05"')}
-                ${check('subdivide','Practice click subdivisions',state.subdivide)}
+                ${input('volume','Metronome volume',state.volume,'range','min="0" max="1" step=".05"')}
+                ${check('subdivide','Click subdivisions',state.subdivide)}
                 </div></details>` : `<details><summary>Metronome settings</summary><div class="studio-grid">
                 ${check('timedClick','Play metronome during practice',state.timedClick)}
                 ${sel('clickMetre','Metre',metrePairs,state.clickMetre)}
@@ -1633,7 +1633,7 @@ const Studio = (() => {
         function display(reset = true) {
             score = scoreFor();
             if (chartNode) {
-                chart = ChordChart.make(score,M.get(item.variations,stage.variation),stage.key);
+                chart = ChordChart.make(score,M.effectiveVariation(item,stage),stage.key);
                 chartNode.innerHTML = ChordChart.markup(chart,true);
                 measures = [...chartNode.querySelectorAll('[data-chart-bar]')];
                 activeBar = activeChord = guidanceBar = undefined;
@@ -1690,7 +1690,7 @@ const Studio = (() => {
                 else {
                     stage[name] = name === 'count' ? Number(value) : value;
                     if (name === 'variation') {
-                        const chosen = M.get(item.variations,stage.variation);
+                        const chosen = M.effectiveVariation(item,stage);
                         if (!M.get(chosen.sections,stage.section)) stage.section = '';
                         stage.firstChord = stage.lastChord = 0;
                         for (const hand of hands) if (chosen[hand+'Allowed'].length && !chosen[hand+'Allowed'].includes(stage[hand])) stage[hand] = '';
