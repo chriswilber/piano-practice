@@ -161,7 +161,7 @@ const Studio = (() => {
         const items = current()[kind].filter(item => (kind !== 'rhythms' || item.id !== 'lh-silence') && (!selecting || ctx.compatible(item)));
         const tool = kind === 'plans' ? 'plan' : kind === 'rhythms' ? 'rhythm' : 'lesson';
         $('view').innerHTML = `<section id="studioEditor"><h2>${titles[kind]}</h2>
-            ${selecting ? `<p>Choose for ${esc(ctx.parent.item.name || 'unsaved draft')}</p>${button('Return without selection','return',true)} ${button('Use selected ' + tool,'use')}` : ''}
+            ${selecting ? `<p>Choose for ${esc(ctx.parent.item.name || 'unsaved draft')}</p>${button('Return without selection','return',true)} ${button('Use selected ' + tool,'use')}${kind === 'rhythms' ? button('Use inherited rhythm','inherit',true) : ''}` : ''}
             ${button('New ' + tool,'new')}${kind === 'plans' ? ' ' + button('Learning allowances','allowances',true) : ''}
             ${kind === 'lessons' ? input('filter','Filter by name, type or category','','search') : ''}
             <p id="studioMessage" role="status"></p>
@@ -193,6 +193,7 @@ const Studio = (() => {
                 const [command,index] = action.split(':');
                 const item = items[Number(index)];
                 if (command === 'return') return returnResource(false);
+                if (command === 'inherit') { ctx.apply(null); return returnResource(false); }
                 if (command === 'use') return returnResource(true);
                 if (command === 'new') { const item = newItem(kind); if (selecting) ctx.prepare?.(item); return openEditor(kind,item); }
                 if (command === 'view') return viewItem(kind,item);
@@ -275,6 +276,10 @@ const Studio = (() => {
             (!ids || ids.includes(r.id)) && (!r.archived || (ids || item[hand + 'Allowed']).includes(r.id)));
     }
 
+    function rhythmAssociation(hand,title,target,scope,ids) {
+        const value = target[hand];
+        return `<label>${esc(title)}<span class="row"><span>${esc(rhythm(value)?.name || 'Inherited / built-in')}</span>${button(value ? 'Change rhythm →' : 'Choose rhythm →','choose-rhythm:'+scope+':'+hand,true)}</span></label>`;
+    }
     const timingFields = ['key','metre','beatUnit','tempo','targetTempo','count','octave','bassOctave'];
 
     function lessonForm(item) {
@@ -297,7 +302,7 @@ const Studio = (() => {
             ${input('octave','Default right-hand octave',item.octave,'number','min="0" max="8"')}
             ${input('bassOctave','Left-hand root octave',item.bassOctave,'number','min="0" max="6"')}
             ${hands.map(hand => multi(hand + 'Allowed','Permitted ' + hand.toUpperCase() + ' rhythms',optionsFor(item,hand),item[hand + 'Allowed']) +
-                sel(hand,'Default ' + hand.toUpperCase(),empty(pairs(optionsFor(item,hand,item[hand + 'Allowed'])),'Built-in ' + (hand === 'rh' ? 'block chord' : 'root')),item[hand])).join('')}
+                rhythmAssociation(hand,'Default ' + hand.toUpperCase(),item,'default')).join('')}
             </div>
             <h3>Voicing variations</h3>
             <div class="row">${item.variations.map((choice,i) => button(choice.name,'variation:' + i,i !== editor.variation)).join('')}
@@ -376,7 +381,7 @@ const Studio = (() => {
     function partForm(item, variation, part) {
         const allowed = hand => variation[hand + 'Allowed'].length ? variation[hand + 'Allowed'] : item[hand + 'Allowed'];
         const rhythmFields = (target, title) => hands.map(hand =>
-            sel(hand,title + ' ' + hand.toUpperCase(),empty(pairs(optionsFor(item,hand,allowed(hand)))),target[hand])).join('');
+            rhythmAssociation(hand,title + ' ' + hand.toUpperCase(),target,target === part ? 'section' : 'event-'+part.events.indexOf(target))).join('');
         const durations = [['bars','Bars'],['beats','Tempo beats (' + item.beatUnit + ')'],...unitPairs,['ticks','Ticks']];
         return `<div id="partForm">
             ${input('name','Section name',part.name)}${area('instructions','Section instructions',part.instructions)}
@@ -891,6 +896,20 @@ const Studio = (() => {
         const returnView = kind === 'allowances' ? 'plans' : kind;
         if (command === 'cancel') { if (confirm('Discard unsaved changes?')) return show(returnView); return; }
         readEditor();
+        if (command === 'choose-rhythm') {
+            const hand = second;
+            const variation = item.variations[editor.variation];
+            const part = variation.sections[editor.part];
+            const target = first === 'default' ? item : first === 'section' ? part : part.events[Number(first.slice(6))];
+            const allowed = item[hand+'Allowed'];
+            const restricted = first !== 'default' && variation[hand+'Allowed'].length ? variation[hand+'Allowed'] : null;
+            return selectResource('rhythms',target[hand],r => r.hand === hand.toUpperCase() && r.metre === item.metre && (!r.archived || r.id === target[hand]),r => {
+                if (!r) { target[hand] = ''; return; }
+                if (restricted && !restricted.includes(r.id)) restricted.push(r.id);
+                if (!allowed.includes(r.id)) allowed.push(r.id);
+                target[hand] = r.id;
+            },r => { r.hand = hand.toUpperCase(); r.metre = item.metre; r.notation = Array(M.metres[item.metre].bar / M.units[r.unit]).fill(hand === 'rh' ? '(LMH)' : 'B').join(' '); });
+        }
         if (command.startsWith('audition-')) {
             const chart = editorChartModel(true);
             const bar = Math.min(editor.chartBar || 0,chart.measures.length-1);
@@ -923,7 +942,7 @@ const Studio = (() => {
                 const saved = kind === 'lessons' ? cleanLesson(item) : M.copy(item);
                 const index = next[kind].findIndex(existing => existing.id === item.id);
                 if (index < 0) next[kind].push(saved);
-                else next[kind][index] = saved;
+                else { if (kind === 'rhythms' && !confirm('Save changes to this shared rhythm? All lessons and plans using it will use the updated pattern.')) return; next[kind][index] = saved; }
             }
             write(next);
             return show(returnView);
