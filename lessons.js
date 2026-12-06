@@ -18,7 +18,7 @@ const Studio = (() => {
     function returnResource(use) {
         const ctx = context();
         if (!ctx) return;
-        if (use) { const item = M.get(current()[ctx.kind],ctx.selected); M.need(item && ctx.compatible(item),'Choose a compatible resource.'); ctx.apply(item); }
+        if (use) { const item = M.get(current()[ctx.kind] || [],ctx.selected); M.need(item && ctx.compatible(item),'Choose a compatible resource.'); ctx.apply(item); }
         contexts.pop(); editor = ctx.parent; draw(); window.scrollTo(0,ctx.scroll);
     }
     function leaveEditors() {
@@ -543,7 +543,7 @@ const Studio = (() => {
             ${area('description','Overall objectives',plan.description)}
             ${area('instructions','General instructions',plan.instructions)}
             <p id="studioEstimate">${esc(estimate)}</p>
-            ${button('Add lesson','add-lesson')}
+            ${button('Add lesson','add-lesson')} ${button('Add technique example','add-technique',true)}
             ${plan.activities.map((item,i) => `<article data-activity="${i}">
                 <h3>${esc(item.name)}</h3>${button('Change lesson','change-lesson:' + i,true)}
                 ${item.stages.length ? stageList(lesson(item.lesson),item.stages,i) : ''}
@@ -1049,7 +1049,7 @@ const Studio = (() => {
         if (command === 'apply-technique' || command === 'remove-technique') {
             const event = item.variations[editor.variation].sections[editor.part].events[i];
             event.techniques ||= [];
-            if (command === 'remove-technique') { event.techniques.splice(j,1); return draw(); }
+            if (command === 'remove-technique') { event.techniques.splice(Number(second),1); return draw(); }
             const cleaned = cleanEvent(M.copy(event),item);
             const compatible = t => {
                 if (t.archived) return false;
@@ -1063,6 +1063,7 @@ const Studio = (() => {
         }
         if (command === 'save') {
             const next = M.copy(current());
+            next.techniques ??= [];
             if (kind === 'allowances') next.allowances = M.copy(item);
             else {
                 const saved = kind === 'lessons' ? cleanLesson(item) : M.copy(item);
@@ -1080,6 +1081,12 @@ const Studio = (() => {
             return changeChartHint(command,row);
         }
         if (command === 'preview') return previewRhythm(item,fieldReader($('studioFields'),'previewChord'));
+        if (command === 'add-technique') {
+            return selectResource('techniques','',t=>!t.archived && Boolean(lesson(t.lesson)),t=>{
+                const example = lesson(t.lesson);
+                item.activities.push({id:uid(),name:t.name,lesson:example.id,stages:example.stages.map(stage=>({...M.copy(stage),id:uid()}))});
+            });
+        }
         if (command === 'add-lesson' || command === 'change-lesson') {
             const previous = command === 'change-lesson' ? item.activities[i] : null;
             return selectResource('lessons',previous?.lesson,r => !r.archived,r => {
