@@ -7,6 +7,10 @@ chord inversions, progressions, and broken-chord patterns with a timer,
 metronome, and playable examples. Save notes and recordings so you can hear
 your progress and decide what to practise next.
 
+## Navigation
+
+Home is the launcher. Open a dedicated module and use Home to change tasks. An unfinished practice session is indicated on Home. In the lesson builder, Choose rhythm or Change rhythm opens contextual rhythm selection for lesson defaults and chord/section overrides. Save library resources independently, then explicitly select them to return to the originating draft. In the planner, Add lesson and Change lesson open the lesson library. Changing a lesson replaces its lesson-specific stages after confirmation. Cancel selection leaves the original association unchanged.
+
 ## Build a lesson and plan
 
 1. Open **Lesson library**. If you imported the starter material, try **Classic
