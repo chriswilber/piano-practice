@@ -27,6 +27,7 @@ const Studio = (() => {
     }
     function back() {
         if (editing()) { if (!confirm('Discard unsaved editor changes?')) return; return show(editor.kind === 'allowances' ? 'plans' : editor.kind); }
+        if ($('viewItemBack')) return $('viewItemBack').click();
         if (context()) return returnResource(false);
         go('Home');
     }
@@ -136,6 +137,7 @@ const Studio = (() => {
                 .map(value => `<pre>${formatVoicings(value)}</pre>`).join('')}
             ${content}<div class="row"><button id="viewItemBack" class="alt">Back to library</button>
             <button id="viewItemEdit">Edit</button></div></article>`;
+        syncBack();
         $('viewItemBack').onclick = () => listView(kind);
         $('viewItemEdit').onclick = () => openEditor(kind,M.copy(item));
     }
@@ -154,39 +156,91 @@ const Studio = (() => {
         listView(kind);
     }
 
+    let closeOverflow = () => {};
+    function syncBack() {
+        const control = $('moduleBack');
+        if (control) control.hidden = !(editing() || context() || $('viewItemBack'));
+    }
+    function mountOverflow(host) {
+        closeOverflow();
+        let trigger, menu, listeners;
+        function close(focus = false) {
+            if (!menu) return;
+            menu.hidden = true;
+            trigger.setAttribute('aria-expanded','false');
+            listeners.abort();
+            if (focus && trigger.isConnected) trigger.focus({preventScroll:true});
+            menu = trigger = null;
+        }
+        closeOverflow = close;
+        host.querySelectorAll('.overflow-menu button').forEach(button => button.setAttribute('role','menuitem'));
+        host.addEventListener('click', event => {
+            const target = event.target.closest('.overflow-trigger');
+            if (!target) { if (event.target.closest('.overflow-menu')) close(true); return; }
+            if (trigger === target) return close(true);
+            close();
+            trigger = target; menu = target.nextElementSibling;
+            menu.hidden = false;
+            trigger.setAttribute('aria-expanded','true');
+            const rect = target.getBoundingClientRect();
+            const width = menu.offsetWidth, height = menu.offsetHeight;
+            menu.style.left = Math.max(8,Math.min(rect.right-width,window.innerWidth-width-8))+'px';
+            menu.style.top = Math.max(8,Math.min(rect.bottom+4,window.innerHeight-height-8))+'px';
+            listeners = new AbortController();
+            const options = {signal:listeners.signal};
+            document.addEventListener('pointerdown', e => { if (!menu.contains(e.target) && !trigger.contains(e.target)) close(); },options);
+            window.addEventListener('resize', () => close(),options);
+            window.addEventListener('scroll', e => { if (!menu.contains(e.target)) close(); },{...options,capture:true});
+            document.addEventListener('keydown', e => {
+                if (e.key === 'Escape') { e.preventDefault(); close(true); return; }
+                if (e.key === 'Tab') { close(true); return; }
+                const buttons = [...menu.querySelectorAll('button')];
+                const i = buttons.indexOf(document.activeElement);
+                if (['ArrowDown','ArrowUp','Home','End'].includes(e.key)) {
+                    e.preventDefault();
+                    buttons[e.key === 'Home' ? 0 : e.key === 'End' ? buttons.length-1 : (i+(e.key === 'ArrowDown' ? 1 : -1)+buttons.length)%buttons.length].focus({preventScroll:true});
+                }
+            },options);
+            menu.querySelector('button')?.focus({preventScroll:true});
+        });
+    }
     function listView(kind) {
         editor = undefined;
+        syncBack();
         const titles = {lessons:'Lesson library',rhythms:'Rhythm library',plans:'Practice planner'};
         const ctx = context();
         const selecting = ctx?.kind === kind;
         const items = current()[kind].filter(item => (kind !== 'rhythms' || item.id !== 'lh-silence') && (!selecting || ctx.compatible(item)));
         const tool = kind === 'plans' ? 'plan' : kind === 'rhythms' ? 'rhythm' : 'lesson';
-        $('view').innerHTML = `<section id="studioEditor"><h2>${titles[kind]}</h2>
+        $('view').innerHTML = `<section id="studioEditor" class="library-screen"><header class="library-heading"><h2>${titles[kind]}</h2>${button('+ New ' + tool,'new')}</header>
             ${selecting ? `<p>Choose for ${esc(ctx.parent.item.name || 'unsaved draft')}</p>${button('Return without selection','return',true)} ${button('Use selected ' + tool,'use')}${kind === 'rhythms' ? button('Use inherited rhythm','inherit',true) : ''}` : ''}
-            ${button('New ' + tool,'new')}${kind === 'plans' ? ' ' + button('Learning allowances','allowances',true) : ''}
-            ${kind === 'lessons' ? input('filter','Filter by name, type or category','','search') : ''}
+            ${kind === 'plans' ? button('Learning allowances','allowances',true) : ''}
+            <input class="library-search" data-field="filter" type="search" aria-label="Search ${tool}s" placeholder="Search ${tool}s…">
             <p id="studioMessage" role="status"></p>
-            ${items.map((item,index) => `<article data-list-item="${index}" ${item.archived ? 'hidden' : ''}>
-                <h3>${esc(item.name)}${item.archived ? ' · archived' : ''}</h3>
-                <p>${esc(kind === 'lessons' ? [typeNames[item.type],item.category,item.preamble].filter(Boolean).join(' · ') :
-                    kind === 'rhythms' ? [item.hand,item.metre,item.notation].join(' · ') : item.description)}</p>
+            <div class="library-list">${items.map((item,index) => `<article data-list-item="${index}" ${item.archived ? 'hidden' : ''}>
+                <div class="library-copy"><h3>${esc(item.name)}${item.archived ? ' · archived' : ''}</h3>
+                <p>${esc(kind === 'lessons' ? [typeNames[item.type],item.category].filter(Boolean).join(' · ') :
+                    kind === 'rhythms' ? [item.hand,item.metre,item.notation].join(' · ') : item.description)}</p>${kind === 'lessons' && item.preamble ? `<p>${esc(item.preamble)}</p>` : ''}</div><div class="library-actions">
                 ${selecting ? `<label><input style="width:auto" type="radio" name="resource" data-resource="${index}" ${ctx.selected === item.id ? 'checked' : ''}> Select</label>` : kind === 'plans' ? button('Start practice','start:' + index) + ' ' : ''}
-                ${button('Edit','edit:' + index,true)} <details class="card-actions"><summary aria-label="More actions">⋯</summary>${button('View','view:' + index,true)} ${button('Duplicate','duplicate:' + index,true)}
+                ${button('Edit','edit:' + index,true)} <button class="alt overflow-trigger" type="button" aria-label="More actions for ${esc(item.name)}" aria-expanded="false" aria-haspopup="menu">⋮</button><div class="overflow-menu" role="menu" hidden>${button('View','view:' + index,true)} ${kind === 'lessons' && !selecting && !item.archived ? button('Practise','practise:' + index,true) : ''} ${button('Duplicate','duplicate:' + index,true)}
                 ${kind !== 'plans' ? button(item.archived ? 'Restore' : 'Archive', 'archive:' + index,true) : ''}
-                ${button('Export JSON','export:' + index,true)} ${button('Delete','delete:' + index,true)}</details>
-            </article>`).join('')}
+                ${button('Export JSON','export:' + index,true)} ${button('Delete','delete:' + index,true)}</div></div>
+            </article>`).join('')}</div><p class="muted" id="libraryEmpty" hidden>No matching resources.</p>
             ${kind !== 'plans' ? check('archived','Show archived',false) + ' ' + button('Export library','export-all',true) : ''}
             </section>`;
         const host = $('studioEditor');
+        mountOverflow(host);
         host.oninput = event => {
             if (selecting && event.target.dataset.resource !== undefined) ctx.selected = items[Number(event.target.dataset.resource)].id;
             const query = host.querySelector('[data-field="filter"]')?.value.toLowerCase() || '';
             const archived = host.querySelector('[data-field="archived"]')?.checked;
             items.forEach((item,i) => {
-                const text = [item.name,item.category,typeNames[item.type]].join(' ').toLowerCase();
+                const text = [item.name,item.category,typeNames[item.type],item.preamble,item.description,item.hand,item.metre,item.notation].join(' ').toLowerCase();
                 host.querySelector('[data-list-item="' + i + '"]').hidden = (item.archived && !archived) || !text.includes(query);
             });
+            $('libraryEmpty').hidden = Boolean(host.querySelector('[data-list-item]:not([hidden])'));
         };
+        host.oninput({target:{dataset:{}}});
         host.onclick = event => {
             const action = event.target.closest('button[data-action]')?.dataset.action;
             if (!action) return;
@@ -202,6 +256,7 @@ const Studio = (() => {
                 if (command === 'edit') return openEditor(kind,M.copy(item));
                 if (command === 'duplicate') return openEditor(kind,{...M.copy(item),id:uid(),name:item.name + ' (copy)',archived:false});
                 if (command === 'start') return startPlan(item);
+                if (command === 'practise') return startLesson(item);
                 if (command === 'export') return exportContent(kind,[item]);
                 if (command === 'export-all') return exportContent(kind,items);
                 if (command === 'allowances') return openEditor('allowances',M.copy(current().allowances));
@@ -513,6 +568,7 @@ const Studio = (() => {
         $('view').innerHTML = `<section id="studioEditor"><h2>${title}</h2><div id="studioFields">${body}</div>
             <p id="studioMessage" role="status"></p>
             <div class="row">${button('Save','save')}${button('Cancel','cancel',true)}</div></section>`;
+        syncBack();
         const host = $('studioEditor');
         updateChordPreviews();
         const chartEditor = $('editorChart');
@@ -1069,6 +1125,7 @@ const Studio = (() => {
     }
 
     function stopTransport() {
+        closeOverflow();
         stopPractice();
         stopDemo();
     }
