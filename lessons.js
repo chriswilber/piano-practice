@@ -1497,7 +1497,7 @@ const Studio = (() => {
             const available = id => !id || names.has(id);
             const source = value === lessonValue ? 'Lesson default' : value === planValue ? 'Practice plan variation' : 'Current session variation';
             const entries = [[state.overrides?.[name] ?? '@inherit',label(value)]];
-            for (const [id,label] of choices) if (id !== value) entries.push([id,label]);
+            for (const [id,label] of choices) if (id !== value && id !== lessonValue && id !== planValue) entries.push([id,label]);
             if (lessonValue !== value && available(lessonValue)) entries.push(['','Restore lesson default · '+label(lessonValue)]);
             if (planValue !== value && planValue !== lessonValue && available(planValue)) entries.push(['@inherit','Restore practice plan variation · '+label(planValue)]);
             return sel(name,title,entries,state.overrides?.[name] ?? '@inherit').replace('</label>','<small class="muted playback-source">'+source+'</small></label>');
