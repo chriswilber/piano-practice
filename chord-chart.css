@@ -43,3 +43,11 @@
 }
 .chart-guidance tr.is-current-chord th { color:#245c4c; }
 .chart-guidance .chart-voicing { margin-bottom:.12em; }
+
+/* Complex guidance uses the cell width, not flex intrinsic sizing. */
+.chart-guidance .chart-rhythm.chart-rhythm-complex { display:block; width:100%; min-width:0; }
+.chart-rhythm-complex .chart-technique-line { display:block; margin-bottom:.35rem; }
+.chart-rhythm-complex .chart-technique-line:empty { display:none; }
+.chart-rhythm-complex .chart-note-lane, .chart-rhythm-complex .chart-subdivisions { width:100%; min-width:0; box-sizing:border-box; }
+.chart-rhythm-complex .chart-note-span { padding:0 2px; }
+.chart-rhythm-complex .chart-finger { flex-shrink:0; }
