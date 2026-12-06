@@ -267,14 +267,14 @@ const ChordChart = (() => {
                     const lanes=[];
                     const hints=new Map();
                     for(const g of groups) {
-                        if(g.technique) hints.set(g.technique,g.techniqueName||g.technique);
+                        if(g.technique) hints.set(g.technique,event.figures.find(f=>f.technique===g.technique)?.techniqueName||g.technique);
                         g.notes.forEach((p,i)=>{
                             const start=Math.max(tick,g.tick), finish=Math.min(end,g.end);
                             let lane=lanes.find(l=>l.end<=start);
                             if(!lane){lane={end:0,items:[]};lanes.push(lane);}
                             lane.end=finish;
                             const finger=g.fingers?.[i];
-                            lane.items.push('<span class="chart-group chart-note-span" '+attrs(g)+' style="left:'+100*(start-tick)/(end-tick)+'%;width:'+100*(finish-start)/(end-tick)+'%" title="'+esc(pitchLabel(p,key))+'">'+(g.tick<tick?'↔ ':'')+esc(note(p))+ (finger?' <span class="chart-finger">'+finger+'</span>':'')+'</span>');
+                            lane.items.push('<span class="chart-group chart-note-span" '+attrs(g)+' style="left:'+100*(start-tick)/(end-tick)+'%;width:'+100*(finish-start)/(end-tick)+'%" title="'+esc(pitchLabel(p,key))+'">'+(g.tick<tick?'↔ ':'')+esc(note(p,g.end-g.tick>=score.metre.beat))+ (finger?' <span class="chart-finger">'+finger+'</span>':'')+'</span>');
                         });
                     }
                     const unit=score.metre.beat, divisions=unit===144?3:4;
