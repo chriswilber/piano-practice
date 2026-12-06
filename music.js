@@ -328,7 +328,7 @@ const Music = (() => {
             new Set(hints.map(hint => hint.id)).size === hints.length, 'Invalid chord chart hints.');
     }
 
-    function validateLesson(lesson, rhythms, checkStages = true) {
+    function validateLesson(lesson, rhythms, checkStages = true, definitions = lesson.techniqueDefinitions || []) {
         need(label(lesson.id) && label(lesson.name) && ['structured','song','unstructured'].includes(lesson.type), 'Choose a lesson name and type.');
         need(!lesson.reference || (typeof lesson.reference === 'string' && /^https?:\/\/[^\s]+$/i.test(lesson.reference)), lesson.name + ': reference must be an HTTP or HTTPS link.');
         if (lesson.type === 'unstructured') {
@@ -384,6 +384,7 @@ const Music = (() => {
                             need(notes.rh.every(note => integer(note,21,108)) && integer(notes.lhRoot,21,96) && integer(notes.lhBass,21,96),
                                 notes.name + ': voicing or bass falls outside the keyboard in ' + permittedKey + '.');
                             resolveFigures(event,notes);
+                            techniqueFigures(event,notes,definitions);
                         }
                         const size = eventNotes(event,lesson,key).rh.length;
                         for (const hand of ['rh','lh']) {
@@ -402,7 +403,7 @@ const Music = (() => {
         if (checkStages) {
             checkList(lesson.stages,'default stages');
             need(lesson.stages.length, lesson.name + ': add a default practice stage.');
-            for (const stage of lesson.stages) resolve(stage,lesson,rhythms);
+            for (const stage of lesson.stages) resolve(stage,{...lesson,techniqueDefinitions:definitions},rhythms);
         }
     }
 
@@ -432,7 +433,7 @@ const Music = (() => {
             need(lesson, activity.name + ': missing lesson reference.');
             checkList(activity.stages,'practice stages');
             need(activity.stages.length, activity.name + ': add at least one stage.');
-            return activity.stages.map(stage => ({lesson,stage,rhythms:state.rhythms}));
+            return activity.stages.map(stage => ({lesson:{...lesson,techniqueDefinitions:state.techniques || lesson.techniqueDefinitions || []},stage,rhythms:state.rhythms}));
         });
     }
 
@@ -441,11 +442,17 @@ const Music = (() => {
         checkList(state.rhythms,'rhythms');
         checkList(state.lessons,'lessons');
         checkList(state.plans,'plans');
+        const definitions = state.techniques || [];
+        checkList(definitions,'techniques');
+        for (const technique of definitions) {
+            validateTechnique(technique);
+            need(get(state.lessons,technique.lesson), technique.name + ': missing example lesson.');
+        }
         need(['prepare','transition','reset','reflect'].every(name => number(state.allowances?.[name],0,600)), 'Invalid practice allowances.');
         for (const rhythm of state.rhythms) rhythmEvents(rhythm);
         need(get(state.rhythms,'lh-silence')?.hand === 'LH', 'The No accompaniment rhythm is required.');
         for (const lesson of state.lessons) {
-            try { validateLesson(lesson,state.rhythms); }
+            try { validateLesson(lesson,state.rhythms,true,definitions); }
             catch (error) { throw Error('Lesson “' + lesson.name + '”: ' + error.message); }
         }
         for (const plan of state.plans) {
