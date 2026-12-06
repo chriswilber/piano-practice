@@ -206,7 +206,6 @@ const Studio = (() => {
     }
     function listView(kind) {
         editor = undefined;
-        syncBack();
         const titles = {lessons:'Lesson library',rhythms:'Rhythm library',plans:'Practice planner'};
         const ctx = context();
         const selecting = ctx?.kind === kind;
@@ -229,6 +228,7 @@ const Studio = (() => {
             ${kind !== 'plans' ? check('archived','Show archived',false) + ' ' + button('Export library','export-all',true) : ''}
             </section>`;
         const host = $('studioEditor');
+        syncBack();
         mountOverflow(host);
         host.oninput = event => {
             if (selecting && event.target.dataset.resource !== undefined) ctx.selected = items[Number(event.target.dataset.resource)].id;
