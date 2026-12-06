@@ -36,7 +36,8 @@ const Studio = (() => {
 
     const current = () => data.music;
     const rhythm = id => M.get(current().rhythms,id);
-    const lesson = id => M.get(current().lessons,id);
+    const withTechniques = item => ({...item,techniqueDefinitions:current().techniques || []});
+    const lesson = id => { const item = M.get(current().lessons,id); return item && withTechniques(item); };
     const nameList = (items, selected) => items.map(item =>
         `<option value="${esc(item.id)}" ${item.id === selected ? 'selected' : ''}>${esc(item.name)}${item.archived ? ' (archived)' : ''}</option>`
     ).join('');
@@ -129,7 +130,7 @@ const Studio = (() => {
             <ul>${item.stages.map(stage => `<li>${esc(stage.name)}</li>`).join('')}</ul>
             ${item.type !== 'unstructured' ? item.variations.map(variation => {
                 const stage = {...M.stageDefaults(item),variation:variation.id,rh:'',lh:''};
-                const chart = ChordChart.make(M.resolve(stage,item,current().rhythms),variation,item.key);
+                const chart = ChordChart.make(M.resolve(stage,withTechniques(item),current().rhythms),variation,item.key);
                 return `<details><summary>${esc(variation.name)}</summary><div class="chart-lines">${ChordChart.markup(chart)}</div></details>`;
             }).join('') : ''}`;
         $('view').innerHTML = `<article><h2>${esc(item.name)}</h2>
@@ -762,12 +763,12 @@ const Studio = (() => {
 
     function editorChartModel(validate = false) {
         const item = cleanLesson(editor.item);
-        if (validate) M.validateState({...current(),lessons:[item],plans:[]});
+        if (validate) M.validateState({...current(),lessons:[...current().lessons.filter(l=>l.id!==item.id),item],plans:[]});
         const variation = item.variations[editor.variation];
         M.validateChartLayout(variation.chart);
         const key = item.keys.includes(editor.previewKey) ? editor.previewKey : item.key;
         const stage = {...M.stageDefaults(item),variation:variation.id,key,rh:'',lh:''};
-        const score = M.resolve(stage,item,current().rhythms);
+        const score = M.resolve(stage,withTechniques(item),current().rhythms);
         return {...ChordChart.make(score,variation,key),tempo:stage.tempo};
     }
 
@@ -1343,10 +1344,22 @@ const Studio = (() => {
     function exportContent(kind, items) {
         const lessons = kind === 'plans' ?
             current().lessons.filter(item => items.some(plan => plan.activities.some(activity => activity.lesson === item.id))) :
-            kind === 'lessons' ? items : [];
-        const rhythms = kind === 'rhythms' ? items : current().rhythms.filter(pattern =>
-            lessons.some(lesson => references(lesson).some(candidate => candidate.id === pattern.id)));
-        const bundle = {format:'piano-studio-content',version:M.version,rhythms,lessons,plans:kind === 'plans' ? items : []};
+            kind === 'lessons' ? [...items] : [];
+        const techniques = kind === 'techniques' ? [...items] : [];
+        const add = (list,item) => { if (item && !M.get(list,item.id)) list.push(item); };
+        let previous;
+        do {
+            previous = lessons.length + techniques.length;
+            for (const technique of techniques) add(lessons,M.get(current().lessons,technique.lesson));
+            for (const lesson of lessons) for (const variation of lesson.variations || [])
+                for (const part of variation.sections) for (const event of part.events)
+                    for (const application of event.techniques || [])
+                        add(techniques,M.get(current().techniques || [],application.technique));
+        } while (previous !== lessons.length + techniques.length);
+        const rhythms = kind === 'rhythms' ? [...items] : current().rhythms.filter(pattern =>
+            lessons.some(lesson => references(lesson).some(candidate => candidate.id === pattern.id)) ||
+            (kind === 'plans' && items.some(plan=>plan.activities.some(a=>a.stages.some(stage=>stage.rh===pattern.id || stage.lh===pattern.id)))));
+        const bundle = {format:'piano-studio-content',version:M.version,rhythms,lessons,techniques,plans:kind === 'plans' ? items : []};
         download('piano-' + kind + '.json',JSON.stringify(bundle,null,2),'application/json');
     }
 
@@ -1376,7 +1389,7 @@ const Studio = (() => {
             const all = Object.values(groups).flat();
             const additions = all.filter(entry => entry.status === 'add').length;
             const differences = all.filter(entry => entry.status === 'different').length;
-            const titles = {rhythms:'Rhythms',lessons:'Lessons',plans:'Practice plans'};
+            const titles = {rhythms:'Rhythms',lessons:'Lessons',plans:'Practice plans',techniques:'Techniques'};
             const importStatus = {add:'New',same:'Already in your library',different:'Different version on this device'};
             host.innerHTML = `<h4>Import preview</h4>${Object.entries(groups).map(([kind,entries]) =>
                 entries.length ? `<h5>${titles[kind]}</h5><ul>${entries.map(({item,status}) =>
