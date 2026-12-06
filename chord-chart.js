@@ -261,13 +261,25 @@ const ChordChart = (() => {
                 const ambiguous=new Set(groups.flatMap(g=>g.notes).filter((p,i,all)=>all.some(q=>q!==p&&q%12===p%12)));
                 const note=(p,explicit=false)=>explicit||hand==='lh'||ambiguous.has(p)||!event.rh.includes(p)?pitchLabel(p,key):M.pitchName(p,key);
                 const attrs=g=>'data-from="'+Math.max(tick,g.tick)+'" data-to="'+Math.min(end,g.end)+'"';
-                const complex=groups.some(g=>g.mode);
+                const hints=new Map();
+                for(const g of groups) if(g.technique) hints.set(g.technique,event.figures.find(f=>f.technique===g.technique)?.techniqueName||g.technique);
+                const hintLine='<div class="chart-technique-line">'+[...hints].map(([id,label])=>techniqueLink(id,label)).join(' ')+'</div>';
+                // Equal onset and duration constitute one musical strike, regardless of source.
+                const strikes=[];
+                for(const g of groups) {
+                    let strike=strikes.find(x=>x.tick===g.tick&&x.end===g.end);
+                    if(!strike){strike={tick:g.tick,end:g.end,notes:[],fingers:[]};strikes.push(strike);}
+                    g.notes.forEach((p,i)=>{strike.notes.push(p);strike.fingers.push(g.fingers?.[i]);});
+                }
+                const complex=strikes.some((g,i)=>strikes.some((h,j)=>i!==j&&g.tick<h.end&&h.tick<g.end)) ||
+                    strikes.some(g=>g.tick<tick&&strikes.some(h=>h.tick>=tick)) ||
+                    strikes.some(g=>g.tick>=tick&&g.tick!==tick&&g.tick!==tick+(end-tick)/2) ||
+                    strikes.some((g,i)=>i>0&&g.tick>strikes[i-1].end);
+                const compactNote=(p,f)=>esc(hand==='rh'&&!ambiguous.has(p)&&event.rh.length&&octave(p)===octave(event.rh[0])?M.pitchName(p,key):note(p))+(f?' <span class="chart-finger">'+f+'</span>':'');
                 let body;
                 if(complex) {
                     const lanes=[];
-                    const hints=new Map();
                     for(const g of groups) {
-                        if(g.technique) hints.set(g.technique,event.figures.find(f=>f.technique===g.technique)?.techniqueName||g.technique);
                         g.notes.forEach((p,i)=>{
                             const start=Math.max(tick,g.tick), finish=Math.min(end,g.end);
                             let lane=lanes.find(l=>l.end<=start);
@@ -278,11 +290,11 @@ const ChordChart = (() => {
                         });
                     }
                     const unit=score.metre.beat, divisions=unit===144?3:4;
-                    body='<div class="chart-technique-line">'+[...hints].map(([id,label])=>techniqueLink(id,label)).join(' ')+'</div>' + lanes.map(l=>'<div class="chart-note-lane">'+l.items.join('')+'</div>').join('')+'<div class="chart-subdivisions" style="grid-template-columns:repeat('+divisions+',1fr)">'+Array.from({length:divisions},(_,i)=>'<span>'+esc(i===0?beatLabel(tick,score.metre):unit===144?['','la','li'][i]:['','e','&','a'][i])+'</span>').join('')+'</div>';
+                    body=hintLine + lanes.map(l=>'<div class="chart-note-lane">'+l.items.join('')+'</div>').join('')+'<div class="chart-subdivisions" style="grid-template-columns:repeat('+divisions+',1fr)">'+Array.from({length:divisions},(_,i)=>'<span>'+esc(i===0?beatLabel(tick,score.metre):unit===144?['','la','li'][i]:['','e','&','a'][i])+'</span>').join('')+'</div>';
                 } else {
-                    body=groups.filter(g=>g.tick>=tick).map(g=>'<span class="chart-group" '+attrs(g)+'>'+esc(g.notes.length>1?'('+g.notes.map(p=>note(p)).join('')+')':note(g.notes[0]))+'</span>').join(' ')||'<span title="'+(groups.length?'Previous note continues':'No new strike')+'">–</span>';
+                    body=strikes.filter(g=>g.tick>=tick).map(g=>'<span class="chart-group" '+attrs(g)+'>'+ (g.notes.length>1?'('+g.notes.map((p,i)=>compactNote(p,g.fingers[i])).join('')+')':compactNote(g.notes[0],g.fingers[0]))+'</span>').join(' ')||'<span title="'+(groups.length?'Previous note continues':'No new strike')+'">–</span>';
                 }
-                return '<td>'+(hand==='rh'&&tick===from?'<div class="chart-voicing">'+esc(voicing(event,key))+'</div>':'')+'<div class="chart-rhythm'+(complex?' chart-rhythm-complex':'')+'">'+body+'</div></td>';
+                return '<td>'+(hand==='rh'&&tick===from?'<div class="chart-voicing">'+esc(voicing(event,key))+'</div>':'')+(!complex&&hints.size?hintLine:'')+'<div class="chart-rhythm'+(complex?' chart-rhythm-complex':'')+'">'+body+'</div></td>';
             }
             return `<tr data-guidance-chord="${chordIndex}" data-beat="${Math.floor(tick/score.metre.beat)}"><th scope="row">${esc(beatLabel(tick,score.metre))}</th>${handCell('lh')}${handCell('rh')}</tr>`;
         }).join('');
