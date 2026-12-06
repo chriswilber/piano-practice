@@ -84,3 +84,7 @@ Implemented the resource primary action refinement from ce83672cdc6d5042e317e6ba
 
 ### Release 24 — resolve unfinished practice at launch
 Reported iPad defect: start guard blocked new practice when an internal session existed, even without recorded work. Validate requested plan first; replace untouched session automatically; otherwise show named existing/new sessions and Save and start new, Discard and start new, Resume existing session, Cancel. Save commits existing history before clearing session; failed history write leaves session intact. Recording guard retained. Configuration-only changes do not count as recorded work; demo activity, assessment, notes, recordings and transport use do. Ten executable sessionHasWork predicate cases passed (empty, configuration only, play, demo, note, empty rating, recording, confirmation, overall note, settings used). Browser dialog and end-to-end save/discard/resume/cancel checks pending. No schema changes.
+
+## Technique library and progressive assistance — pending
+
+Implement [the agreed technique design](design/technique-library.md) incrementally. Inspect existing timed figures, chart guidance and practice settings first; estimate PTUs and reuse existing engine and transport. Initial acceptance fixture is the sus2 semiquaver fill. Preserve legacy content and history; record automated, browser and physical iPad acceptance separately.
