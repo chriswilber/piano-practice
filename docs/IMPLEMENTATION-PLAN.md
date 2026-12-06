@@ -68,3 +68,6 @@ Release 19 implementation committed directly to main (8 PTUs authorised). Source
 
 ### Release 20 — iPhone starter import defect
 Physical iPhone test opened the optional starter JSON in iOS document preview rather than downloading. Replace download link with on-demand fetch into existing import preview, validation and explicit confirmation. Local file import retained. Source review only; physical iPhone retest pending. Starter package remains separate from app installation.
+
+### Release 21 — authored playback inheritance
+New stage defaults retain empty inherited variation/RH/LH values. Resolver uses explicit stage variation or authored default (first variation for legacy lessons), variation rhythm default then lesson rhythm, with authored chord/section precedence retained. Removed first-permitted rhythm fallback. Planner copies authored stages unchanged; session selectors distinguish inherited stage and explicit lesson defaults. Playback settings labels simplified. Source review only; test private Rising D7 lesson, new plan, explicit overrides and reset, both modes and section/chord patterns. Existing explicit IDs cannot be distinguished from previously implicit IDs; no automatic rewrite. Runtime acceptance pending.
