@@ -48,3 +48,7 @@ Agreed, awaiting implementation. Next scoped development package: [requirements 
 ### Release 16 implementation increment
 
 Direct main commits authorised for pre-production. Dedicated Home, contextual lesson and rhythm selection stack, independent saves, initial navigation guards and compact card actions implemented. Source inspection only; automated, browser and physical iPad tests not run. Acceptance remains open, including stage and permitted rhythm selection, compatibility/voicing constraints, contextual headings, browser Back behaviour, and preservation of compatible stage settings when replacing lessons. No claim of full package completion.
+
+### Release 17 — contextual rhythm selection defect
+
+Reported on release 16 (c43d092): new plan → new lesson → create RH rhythm → select → save lesson fails with “default rhythm must be permitted”. Source review identified a duplicate form read replacing arrays captured by the contextual callback. Removed the redundant read and resolve permitted arrays at assignment time. Musical validation unchanged. Fix committed; Chromium and iPad retest pending. Verify the lesson saves, the selected rhythm is permitted, and the saved lesson can be selected back into the original plan draft.
