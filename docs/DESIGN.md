@@ -53,3 +53,7 @@ See [Chord chart and practice screen redesign](design/chord-chart-and-practice-s
 ## Agreed musical preview and transport separation (5 December 2026)
 
 See [Musical preview and transport separation](design/musical-preview-and-transport.md). Share score resolution and scheduling, not activity state. Release 14 provides seekable passage demonstrations in the editor and practice screen, including unsaved edits, with independent demo controls and preserved practice state.
+
+## Agreed application navigation and UI framework (6 December 2026)
+
+See [Application navigation and UI framework](design/application-navigation-and-ui.md). Dedicated Home and module screens; Home for general navigation, contextual cross-module navigation only for the task in progress. The caller owns the association and constraints, the destination owns its resources and management workflow. Reuse library selection mode with explicit selection or cancellation, nested context preservation and independent resource saving. Separate navigation, draft and persisted state. This supersedes conflicting earlier navigation presentation, not the musical model, persistence or transport design.
