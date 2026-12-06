@@ -79,3 +79,31 @@ Additional acceptance: compare before/after at the same iPad portrait viewport a
 
 ## Unified musical workspace (agreed 6 December 2026)
 Supersedes independent practice/demo transport requirements. One chart, guidance, selected start/end bars, shared tempo/key/voicing/rhythm/count-in/metronome/repetition settings and one transport. Stopped permits mode selection and Start; Running permits Pause and Stop; Paused permits Resume, Stop, tempo and repetition changes. Passage change while paused stops and resets position without discarding statistics. Mode changes never start playback. Demo plays both hands; Play defaults to LH & RH without machine notes, with LH only, RH only, LH user/RH machine and RH user/LH machine options. Machine-assisted Play remains Play. Demo and Play time contribute to total activity time; only Play contributes active playing time and eligible manually assessed full-stage repetitions/completion. Configuration and pause time excluded. Editor auditions reuse demo-only workspace without session assessment. Preserve recordings and backup compatibility; no historical migration requested.
+
+## Resource primary actions — refinement, 6 December 2026
+
+The primary action reflects the intended use of a resource, not its administration. Supersedes earlier visible Edit actions and the earlier wireframe's action labels. In standalone Lesson library, make Practise the sole visible primary row action for active lessons; move Edit into the existing floating ellipsis menu alongside View, Duplicate, Archive, Export JSON and Delete. In Practice planner, Start practice is the sole visible primary row action; move Edit into overflow, preserving other actions. Rhythm library retains Edit as primary because rhythms are authored resources rather than standalone practice sessions. In contextual selection mode, selection is primary; preserve existing explicit selection/return semantics, compatibility and originating draft. Do not start practice from a selection workflow. Keep compact row layout, touch targets and zero menu reflow.
+
+Reference wireframe (illustrative):
+
+```text
+Lesson library                         [+ New lesson]
+[ Search lessons…                                    ]
+┌─────────────────────────────────────────────────────┐
+│ Life Before – Level 5 Expressive                    │
+│ Practice (Rising D7)              [Practise]   ⋮    │
+│ Song · Songs                                       │
+└─────────────────────────────────────────────────────┘
+                                      ┌──────────────┐
+                                      │ View         │
+                                      │ Edit         │
+                                      │ Duplicate    │
+                                      │ Archive      │
+                                      │ Export JSON  │
+                                      │ Delete       │
+                                      └──────────────┘
+```
+
+Retain Archive for now as a reversible retirement mechanism, not a transfer to another storage location or a storage-saving operation. Existing implementation sets an archived flag; archived resources are hidden by default and generally excluded from new associations, while existing references remain. Show archived exposes them and Restore reverses retirement. Preserve dependency safeguards and existing archived-resource behaviour; no deletion or migration of archived data requested. Keep Archive/Restore in overflow and Show archived low prominence. Do not offer Practise as primary on archived lessons; preserve management and restoration access.
+
+Acceptance: active lesson row offers Practise directly and opens the selected lesson's practice workflow; Edit and other management actions remain accessible through floating overflow. Plan row offers Start practice directly, with Edit in overflow. Rhythm row retains Edit. Contextual selection remains primary and returns correct resource without losing drafts. Verify archived resources remain hidden by default, can be shown/restored, and existing references remain valid. Check narrow iPhone and iPad layouts, no menu reflow, accessible touch targets, no regression to practice/session protection.
