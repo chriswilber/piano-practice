@@ -38,7 +38,15 @@ D4 held for 96 ticks, A3 B3 A3 G3 each 24 ticks at offsets 288,312,336,360 from 
 
 ## Technique navigation
 
-Use technique hint (Sus2 fill) as a compact link in both chart and beat guidance, resolving by stable technique ID to the full named resource (Sus2 semiquaver fill). Fall back to name if hint absent. Do not link inferred legacy figure labels to unrelated resources. Reuse existing technique reference UI, explanation, purpose, Demonstrate and Practise technique actions. Provide explicit Return to passage. Preserve original session, selected passage, stage, position, tempo, musical choices, assistance settings and statistics. Opening reference while running should safely pause playback; returning must not auto-resume. Audition/independent practice must not overwrite original session or count as original stage completion; reuse existing session safeguards and accounting, identify any gaps before implementing. No second transport or duplicate technique library. Ensure touch targets, keyboard access and compact iPad layout.
+Revised 6 December 2026 by the [contextual technique navigation decision](../DECISIONS.md#contextual-technique-navigation--challenge-and-decision-6-december-2026), recorded at commit 197d7df2373592f4556de2d6b1df748029609c54. This supersedes contextual Demonstrate/Practise actions within the reference.
+
+Use technique hint (Sus2 fill) as a compact link in both chart and beat guidance, resolving by stable technique ID to the full named resource (Sus2 semiquaver fill). Fall back to name if hint absent. Do not link inferred legacy figure labels to unrelated resources. Reuse existing technique reference UI, explanation and purpose. Opening reference while running pauses playback. Provide explicit Return to passage; preserve original session, selected passage, stage, position, tempo, musical choices, assistance settings and statistics, without automatic resume.
+
+**Contextual practice:** return to the existing workspace and use its bar selection, looping and Demo/Play controls to demonstrate or practise the technique in its musical context. Existing transport and accounting rules apply unchanged.
+
+**Independent learning:** leave the original session through existing session safeguards and start the dedicated technique lesson through the normal library/planner workflow. No automatic return to the original session is required. Standalone technique library actions remain available.
+
+No nested practice sessions, additional transport, duplicate controls or special accounting. No engine, schema or storage changes envisaged. Ensure touch targets, keyboard access and compact iPad layout.
 
 ## Acceptance
 
@@ -46,7 +54,9 @@ Use technique hint (Sus2 fill) as a compact link in both chart and beat guidance
 - Verify beat 4 held D and four moving notes, proportional widths, correct finger labels and subdivision counts; compare resolved events and audio.
 - Verify transposition, slash bass, custom voicing, octave crossings, rests, repeated notes, sustained notes across beats, legacy figures, other metres and absent fingering.
 - Verify assistance toggles and active note highlighting without transport reset or statistics changes.
-- Open technique from chart and beat guidance, verify full name and correct ID; demonstrate, return and verify original session state. Test independent practice and return without loss or double counting.
+- Open technique from chart and beat guidance while stopped, paused and running; verify full name and correct ID, running playback pauses, and Return to passage preserves session, passage, position, settings and statistics without automatic resume. Reference viewing must not count as playing.
+- After returning, use existing bar selection, looping and Demo/Play to practise the contextual fill; verify normal transport and accounting, including existing partial-stage completion rules.
+- Leave the original session using existing safeguards and start the dedicated technique lesson through normal library/planner navigation. Verify existing save/discard/resume/cancel behaviour where applicable; no nested session or automatic return is expected. Verify no duplicate controls or special accounting.
 - Test narrow screens, iPad touch, existing lessons, demo/play and editor preview regression. Record automated/browser evidence separately from physical device acceptance.
 
-Inspect existing code first, estimate PTUs and reuse existing functionality. No content migration or schema change requested. If contextual independent practice requires substantial new session infrastructure, flag it and deliver core guidance/reference navigation first.
+Inspect existing code first, estimate PTUs and reuse existing functionality. No content migration or schema change requested. Release 29 is broadly aligned according to the recorded decision; acceptance remains outstanding. Nested practice infrastructure is explicitly out of scope.
