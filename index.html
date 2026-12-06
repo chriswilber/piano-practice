@@ -13,7 +13,7 @@
 </div>
 </aside><nav id="nav"></nav><section id="view"></section></main><script src="./music.js"></script><script src="./chord-chart.js"></script><script src="./piano-instrument.js"></script><script src="./content-library.js"></script><script src="./lessons.js"></script><script>
 const key = 'pianoStudio.local.v1:' + new URL('./',location.href).pathname;
-let data, tab = 'Practice', active = null, idx = 0, inSession = false;
+let data, tab = 'Home', active = null, idx = 0, inSession = false;
 let reviewingSession = false;
 let endedAt = 0;
 let capture = null;
@@ -68,6 +68,7 @@ function navItem([name,subtitle,paths]) {
 
 function go(destination) {
     if (recordingInProgress()) return;
+    if (Studio.editing() && !confirm('Discard unsaved editor changes?')) return;
     if (inSession) Studio.pause(true);
     inSession = false;
     tab = destination;
@@ -88,14 +89,14 @@ function render() {
     Studio.stopTransport();
     stopAudio();
     const nav = $('nav');
-    nav.classList.toggle('nav-home',tab === 'Practice' && !inSession);
-    nav.innerHTML = `<div class="nav-primary">${primary.map(navItem).join('')}</div>
-        <div class="nav-secondary">${secondary.map(navItem).join('')}</div>`;
+    nav.classList.toggle('nav-home',tab === 'Home');
+    nav.innerHTML = tab === "Home" ? `<div class="nav-primary">${primary.map(entry => navItem(entry[0] === "Practice" && active ? [entry[0], "Unfinished: " + active.title + " · Stage " + (idx+1), entry[2]] : entry)).join("")}</div><div class="nav-secondary">${secondary.map(navItem).join("")}</div>` : `<button class="alt" data-tab="Home">⌂ Home</button>`;
     nav.onclick = event => {
         const destination = event.target.closest('[data-tab]')?.dataset.tab;
         if (destination) go(destination);
     };
     const view = $('view');
+    if (tab === 'Home') { view.innerHTML = ''; return; }
     const libraries = {'Lesson library':'lessons','Rhythm library':'rhythms','Practice planner':'plans'};
     if (libraries[tab]) return Studio.show(libraries[tab]);
     if (tab === 'Practice') {
