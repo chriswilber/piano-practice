@@ -161,3 +161,6 @@ left- and right-hand bar guidance. Select a bar while stopped to inspect it or
 restart there. **Practice and shared musical settings** controls which guidance and
 hints appear. In the Lesson builder, open **Chord chart and hints** to preview
 the variation, set phrase breaks and edit the generated hints.
+
+## Unified musical workspace (agreed 6 December 2026)
+Supersedes independent practice/demo transport requirements. One chart, guidance, selected start/end bars, shared tempo/key/voicing/rhythm/count-in/metronome/repetition settings and one transport. Stopped permits mode selection and Start; Running permits Pause and Stop; Paused permits Resume, Stop, tempo and repetition changes. Passage change while paused stops and resets position without discarding statistics. Mode changes never start playback. Demo plays both hands; Play defaults to LH & RH without machine notes, with LH only, RH only, LH user/RH machine and RH user/LH machine options. Machine-assisted Play remains Play. Demo and Play time contribute to total activity time; only Play contributes active playing time and eligible manually assessed full-stage repetitions/completion. Configuration and pause time excluded. Editor auditions reuse demo-only workspace without session assessment. Preserve recordings and backup compatibility; no historical migration requested.
