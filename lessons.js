@@ -1355,20 +1355,24 @@ const Studio = (() => {
     function importMarkup() {
         return `<article><h3>Lesson and plan files</h3>
             <p>Choose a JSON file to import lessons, rhythms or practice plans. Imported material is saved on this device.</p>
-            <p><a href="./content/studio-v1.json" download="piano-practice-starter.json">Download optional starter material (JSON)</a></p>
+            <p><button type="button" onclick="Studio.previewImport(null,true)">Import optional starter material</button></p><p class="muted">Loads the starter package on demand. Review the contents before adding them to your library.</p>
             <label for="studioImport">Import content JSON</label>
             <input id="studioImport" type="file" accept=".json,application/json"
                 onchange="Studio.previewImport(this.files[0]); this.value=''">
             <div id="studioImportPreview" role="status"></div></article>`;
     }
 
-    async function previewImport(file) {
-        if (!file) return;
+    async function previewImport(file, starter = false) {
+        if (!file && !starter) return;
         const host = $('studioImportPreview');
         const request = ++importRequest;
-        host.textContent = 'Reading content file…';
+        host.textContent = starter ? 'Loading optional starter material…' : 'Reading content file…';
         try {
-            const bundle = JSON.parse(await file.text());
+            const bundle = starter ? await (async () => {
+                const response = await fetch('./content/studio-v1.json');
+                if (!response.ok) throw Error('Could not load starter material (HTTP ' + response.status + '). Please try again.');
+                return response.json();
+            })() : JSON.parse(await file.text());
             if (!host.isConnected || request !== importRequest) return;
             const groups = ContentLibrary.inspect(bundle,current());
             const all = Object.values(groups).flat();
