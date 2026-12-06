@@ -1767,10 +1767,23 @@ const Studio = (() => {
             state.last = Math.max(state.first,state.last);
             stop();
         }
-        if (chartNode) {
-            chartNode.onclick = e => inspect(e.target.closest('[data-chart-bar]'));
-            chartNode.onkeydown = e => { if (['Enter',' '].includes(e.key) && e.target.closest('[data-chart-bar]')) { e.preventDefault(); inspect(e.target.closest('[data-chart-bar]')); } };
+        function openTechnique(id) {
+            const technique=M.get(item.techniqueDefinitions || current().techniques || [],id);
+            if (!technique) return;
+            if (capture) {error.textContent='Finish recording first.';return;}
+            if(state.phase==='running'){transport?.pause();state.phase='paused';controls();}
+            const dialog=document.createElement('dialog');
+            dialog.className='chart-reference-dialog';
+            dialog.innerHTML='<h2>'+esc(technique.name)+'</h2>'+[technique.description,technique.purpose,technique.instructions,technique.applicability,technique.reference].filter(Boolean).map(v=>'<p>'+esc(v)+'</p>').join('')+'<button type="button">Return to passage</button>';
+            dialog.querySelector('button').onclick=()=>dialog.close();
+            dialog.onclose=()=>dialog.remove();
+            document.body.append(dialog);dialog.showModal();
         }
+        if (chartNode) {
+            chartNode.onclick = e => {const ref=e.target.closest('[data-technique-ref]');if(ref){e.stopPropagation();openTechnique(ref.dataset.techniqueRef);return;}inspect(e.target.closest('[data-chart-bar]'));};
+            chartNode.onkeydown = e => { if (!e.target.closest('[data-technique-ref]') && ['Enter',' '].includes(e.key) && e.target.closest('[data-chart-bar]')) { e.preventDefault(); inspect(e.target.closest('[data-chart-bar]')); } };
+        }
+        if(guidanceNode) guidanceNode.onclick=e=>{const ref=e.target.closest('[data-technique-ref]');if(ref)openTechnique(ref.dataset.techniqueRef);};
         display();
         host.onchange = event => {
             const el = event.target, name = el.dataset.field;
