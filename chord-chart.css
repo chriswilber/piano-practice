@@ -51,3 +51,8 @@
 .chart-rhythm-complex .chart-note-lane, .chart-rhythm-complex .chart-subdivisions { width:100%; min-width:0; box-sizing:border-box; }
 .chart-rhythm-complex .chart-note-span { padding:0 2px; }
 .chart-rhythm-complex .chart-finger { flex-shrink:0; }
+
+.chart-guidance .chart-voicing { font-size:.82em; color:#58665e; font-weight:400; margin-bottom:.4em; }
+.chart-guidance .chart-rhythm { font-weight:600; }
+.chart-guidance .chart-rhythm-complex { font-weight:400; }
+.chart-guidance .chart-technique-line { font-weight:400; margin-bottom:.35rem; }
