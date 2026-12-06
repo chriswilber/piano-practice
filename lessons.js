@@ -214,7 +214,7 @@ const Studio = (() => {
         const titles = {lessons:'Lesson library',rhythms:'Rhythm library',plans:'Practice planner',techniques:'Technique library'};
         const ctx = context();
         const selecting = ctx?.kind === kind;
-        const items = current()[kind].filter(item => (kind !== 'rhythms' || item.id !== 'lh-silence') && (!selecting || ctx.compatible(item)));
+        const items = (current()[kind] || []).filter(item => (kind !== 'rhythms' || item.id !== 'lh-silence') && (!selecting || ctx.compatible(item)));
         const tool = kind === 'plans' ? 'plan' : kind === 'rhythms' ? 'rhythm' : kind === 'techniques' ? 'technique' : 'lesson';
         $('view').innerHTML = `<section id="studioEditor" class="library-screen"><header class="library-heading"><h2>${titles[kind]}</h2>${button('+ New ' + tool,'new')}</header>
             ${selecting ? `<p>Choose for ${esc(ctx.parent.item.name || 'unsaved draft')}</p>${button('Return without selection','return',true)} ${button('Use selected ' + tool,'use')}${kind === 'rhythms' ? button('Use inherited rhythm','inherit',true) : ''}` : ''}
@@ -485,6 +485,9 @@ const Studio = (() => {
                     <p class="muted">One figure per line. For example, <code>LH replace 3.5 0.5 F#3</code>.
                     Offset and duration are tempo beats from the start of the chord. Use add to keep the pattern sounding,
                     or replace to interrupt that hand only.</p></details>
+                    ${(event.techniques || []).map((a,j)=>`<p>${esc(M.get(current().techniques || [],a.technique)?.name || a.technique)} · tick ${a.offset} ${button('Remove technique','remove-technique:'+i+':'+j,true)}</p>`).join('')}
+                    ${input('techniqueOffset','Technique start (ticks from chord start)',event.techniqueOffset ?? 0,'number','min="0"')}
+                    ${button('Apply technique','apply-technique:'+i,true)}
                     ${button('Play this chord','audition-chord:' + i,true)}
                     ${button('Move up','event-up:' + i,true)} ${button('Move down','event-down:' + i,true)}
                     ${button('Duplicate chord','event-copy:' + i,true)} ${button('Remove chord','event-remove:' + i,true)}
@@ -746,6 +749,7 @@ const Studio = (() => {
                     take(node,event,['bass','octave','rh','lh','phase','carry','instructions']);
                     const bassOctaveControl = node.querySelector('[data-field="bassOctave"]');
                     event.bassOctave = bassOctaveControl.value === '' ? null : Number(bassOctaveControl.value);
+                    event.techniqueOffset = Number(fieldReader(node,'techniqueOffset',0));
                     event.rawFigures = node.querySelector('[data-field="figures"]').value;
                     event.rawChord = fieldReader(node,'chord');
                     event.rawInversion = fieldReader(node,'inversion');
@@ -902,6 +906,7 @@ const Studio = (() => {
                 'Choose an available inversion or enter custom pitches.');
             event.ticks = M.durationTicks(event.durationAmount,event.durationUnit,item);
             event.figures = reconcileFigures(event.figures || [],parseFigures(event.rawFigures ?? '',event,item));
+            delete event.techniqueOffset;
             delete event.rawFigures;
             delete event.rawChord;
             delete event.rawInversion;
@@ -912,6 +917,7 @@ const Studio = (() => {
 
     function cleanLesson(draft) {
         const item = M.copy(draft);
+        delete item.techniqueDefinitions;
         if (item.type === 'unstructured') return item;
         item.key = M.parseNote(item.key).name;
         item.keys = [...new Set(item.keys.map(key => M.parseNote(key).name))];
@@ -934,6 +940,7 @@ const Studio = (() => {
                 const event = cleanEvent(M.copy(events[Number(row.dataset.event)]),item);
                 const notes = M.eventNotes(event,item,M.parseNote(item.key).name);
                 M.resolveFigures(event,notes);
+                M.techniqueFigures(event,notes,current().techniques || []);
                 const where = start === null ? '' : ' · Bar ' + (Math.floor(start / metre.bar)+1) +
                     ', beat ' + beatText(1 + (start % metre.bar)/metre.beat);
                 preview.innerHTML = `<b>${esc(notes.name)}</b> · Bass ${esc(notes.bassName)} ·
@@ -1030,7 +1037,7 @@ const Studio = (() => {
             }
             const lesson = cleanLesson(item);
             const stage = {...M.stageDefaults(lesson),variation:lesson.variations[editor.variation].id,key:chart.key,rh:'',lh:'',tempo:settings.tempo};
-            const section = {studio:{lesson,stage,rhythms:current().rhythms}};
+            const section = {studio:{lesson:withTechniques(lesson),stage,rhythms:current().rhythms}};
             const previewState = {section,result:{settings:M.copy(stage),completed:0,activeSeconds:0,elapsedSeconds:0},activity:'demo',volume:.65,click:true,subdivide:false,loop:false,first:settings.first,last:settings.last};
             if (settings.chord) { previewState.locked = settings.chord; }
             panel.innerHTML = playerMarkup(section,previewState);
@@ -1038,6 +1045,21 @@ const Studio = (() => {
             panel.scrollIntoView({block:'nearest'});
             if (command !== 'audition-passage') panel.querySelector('[data-action="start"]').click();
             return;
+        }
+        if (command === 'apply-technique' || command === 'remove-technique') {
+            const event = item.variations[editor.variation].sections[editor.part].events[i];
+            event.techniques ||= [];
+            if (command === 'remove-technique') { event.techniques.splice(j,1); return draw(); }
+            const cleaned = cleanEvent(M.copy(event),item);
+            const compatible = t => {
+                if (t.archived) return false;
+                try {
+                    const test = {...cleaned,techniques:[...event.techniques,{id:'candidate',technique:t.id,hand:t.hand,offset:event.techniqueOffset || 0,ticks:t.ticks}]};
+                    for (const key of item.keys) M.techniqueFigures(test,M.eventNotes(test,item,key),current().techniques || []);
+                    return true;
+                } catch { return false; }
+            };
+            return selectResource('techniques','',compatible,t=>event.techniques.push({id:uid(),technique:t.id,hand:t.hand,offset:event.techniqueOffset || 0,ticks:t.ticks}));
         }
         if (command === 'save') {
             const next = M.copy(current());
@@ -1173,6 +1195,7 @@ const Studio = (() => {
     }
 
     function previewStage(item,stage,rhythms = current().rhythms) {
+        item = withTechniques(item);
         stopDemo();
         const score = M.resolve(stage,item,rhythms);
         M.need(score.ticks,'This stage has no musical material to demonstrate.');
