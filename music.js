@@ -252,8 +252,11 @@ const Music = (() => {
 
         const metre = metres[lesson.metre];
         const beat = units[lesson.beatUnit];
-        need(lesson.keys.includes(stage.key) && number(stage.tempo,30,240) && integer(stage.count,0,2),
-            stage.name + ': select a permitted key, tempo between 30 and 240 and count-in of 0–2 bars.');
+        const problems = [];
+        if (!lesson.keys.includes(stage.key)) problems.push((stage.key == null || stage.key === '' ? 'Required field key is missing' : 'Invalid key: '+stage.key)+'. Specify one of: '+lesson.keys.join(', ')+'.');
+        if (!number(stage.tempo,30,240)) problems.push('Field tempo: '+(stage.tempo == null ? 'missing' : 'invalid value '+stage.tempo)+'. Specify 30–240 BPM.');
+        if (!integer(stage.count,0,2)) problems.push('Field count: '+(stage.count == null ? 'missing' : 'invalid value '+stage.count)+'. Specify 0–2 bars.');
+        need(!problems.length, stage.name + ': '+problems.join(' '));
         need(['authored','block'].includes(stage.mode), stage.name + ': invalid rhythm mode.');
         const variation = effectiveVariation(lesson,stage);
         need(variation, stage.name + ': select a voicing variation.');
@@ -403,7 +406,12 @@ const Music = (() => {
         if (checkStages) {
             checkList(lesson.stages,'default stages');
             need(lesson.stages.length, lesson.name + ': add a default practice stage.');
-            for (const stage of lesson.stages) resolve(stage,{...lesson,techniqueDefinitions:definitions},rhythms);
+            const errors = [];
+            for (const stage of lesson.stages) {
+                try { resolve(stage,{...lesson,techniqueDefinitions:definitions},rhythms); }
+                catch (error) { errors.push(error.message); }
+            }
+            need(!errors.length,errors.join('\n'));
         }
     }
 
