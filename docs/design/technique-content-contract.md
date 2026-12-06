@@ -1,6 +1,6 @@
-# Proposed technique content contract
+# Technique content contract
 
-Status: proposed for authoring coordination; not yet accepted by runtime importer. The complete candidate schema is [technique-content-schema.json](technique-content-schema.json). Existing version 3 bundles gain optional techniques; missing means empty. Existing fields remain valid. All IDs are stable. Include associated lesson and rhythm dependencies in standalone bundles. Technique-to-example-lesson and lesson-to-technique references may form a cycle; validate after merging the entire bundle.
+Status: supported by runtime importer; acceptance testing ongoing. The complete candidate schema is [technique-content-schema.json](technique-content-schema.json). Existing version 3 bundles gain optional techniques; missing means empty. Existing fields remain valid. All IDs are stable. Include associated lesson and rhythm dependencies in standalone bundles. Technique-to-example-lesson and lesson-to-technique references may form a cycle; validate after merging the entire bundle.
 
 ## Technique record
 
@@ -78,4 +78,8 @@ Status: proposed for authoring coordination; not yet accepted by runtime importe
 
 Offsets and durations are integer ticks, 96 per crotchet. Intervals are semitones from the resolved harmonic root in the selected hand's root register, not the lowest voicing pitch. Major quality is the empty string, matching existing chord schema. Application duration must equal technique duration in the initial implementation (no stretching). Hand must match. Applications replace the selected hand over the full window, including rests; other hand unaffected. Each note is independently timed. Note offsets plus durations must fit the technique window. Applications must fit chord bounds; overlapping same-hand applications or overlapping legacy replacement figures are rejected. Validate quality, inversion, custom voicing permission and keyboard range after transposition. Optional finger numbers are suggestions; fingeringByRoot maps resolved chord root spelling to authored alternative finger number for that note. No inferred fingering. The example lesson ID is a placeholder for the content author to supply, not an existing verified resource. No automatic starter loading. Legacy literal figures remain supported; optional fingers align with notes.
 
-This is a schema proposal, not a shipped feature. Runtime validation must additionally enforce cross-record references and musical constraints not expressible in JSON Schema. 
+The schema describes structural requirements. Runtime validation must additionally enforce cross-record references and musical constraints not expressible in JSON Schema. 
+
+## Practice stage validation
+
+Structured and song lesson stages require explicit `key`, `tempo`, `count` and `mode`. The key must belong to the lesson's `keys` array. Plan activity stages follow the same rule according to their referenced lesson type; JSON Schema cannot resolve this cross-record condition. Unstructured stages require timed completion and do not require musical settings. Do not assume implicit inheritance of these fields. Validation reports refer to the merged candidate library; no changes are committed if validation fails. The standalone Node validator uses the same importer and musical engine: `node tools/validate-content.cjs content.json` (optionally supply a full backup as a second argument to resolve existing dependencies).
