@@ -91,3 +91,7 @@ Implement [the agreed technique design](design/technique-library.md) incremental
 
 
 Initial implementation includes technique storage and content exchange, library and editor, chord applications, named chart hints, authored fingering, inline references, display controls during playback and planner example selection. Source review has corrected application removal and standalone practice binding. Automated fixture and browser regression checks have not been executed; physical iPad acceptance remains pending. Do not interpret committed source as verified functionality.
+
+## Musical guidance and technique navigation — pending
+
+Implement [the agreed presentation refinement](design/musical-guidance-and-technique-navigation.md) following physical iPad feedback. Reuse resolved notes, chart, assistance controls and technique reference; translate internal rhythm tokens, retain voicing reference, render complex durations and optional fingering, and preserve practice state during contextual navigation. Estimate PTUs first; no schema changes intended. Record acceptance evidence and flag any nested-session infrastructure gaps separately.
