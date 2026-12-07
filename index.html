@@ -89,8 +89,9 @@ function go(destination) {
     render();
 }
 
+let sessionOrigin = 'Home';
 function backToHub() {
-    go('Practice');
+    go(sessionOrigin);
 }
 
 function resumeSession() {
@@ -176,7 +177,7 @@ ${Studio.playerMarkup(section)}
     ${idx > 0 ? btn('Previous stage', 'move(-1)', true) : ''}
     ${idx + 1 < active.sections.length ? btn('Next stage', 'move(1)') : ''}
     ${btn('End session', 'endSession()', idx + 1 < active.sections.length)}
-    ${btn('Back to Practice home', 'backToHub()', true)}
+    ${btn('Back to ' + (sessionOrigin === 'Practice' ? 'Practice home' : sessionOrigin), 'backToHub()', true)}
 </div>`;
 }
 
@@ -259,6 +260,7 @@ function resolveSessionForStart(nextTitle, launch) {
 
 function begin(selectedPlan) {
     if (active) throw Error('Resume and finish or discard the current session before starting another.');
+    sessionOrigin = ['Lesson library','Practice planner','Technique library','Practice'].includes(tab) ? tab : 'Home';
     active = {
         ...JSON.parse(JSON.stringify(selectedPlan)),
         date: today(), started: Date.now(), notes: [], ratings: [], sectionAudio: [],
@@ -373,7 +375,7 @@ function finish() {
     catch (error) { alert(error.message); return; }
     active = null;
     reviewingSession = inSession = false;
-    tab = 'History';
+    tab = sessionOrigin;
     render();
 }
 
@@ -381,6 +383,7 @@ function discardSession() {
     if (!confirm('Discard this session? All of its ratings, comments, and recordings will be lost.')) return;
     active = null;
     reviewingSession = inSession = false;
+    tab = sessionOrigin;
     render();
 }
 function download(name,content,type) {
