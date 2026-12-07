@@ -161,3 +161,6 @@ Shared CSS aligns labels, input controls, checkboxes and supporting text across 
 
 ### Release 43 — integrated practice recording
 Play & record uses normal practice transport after microphone permission; pause/continue pauses/resumes capture, stop and natural completion finalise take. Previous successful take retained until replacement audio is read. Demo/preview recording unavailable. Existing recording playback and history unchanged. Source review only; microphone permissions, count-in, guidance, pause, replacement and natural completion require runtime acceptance.
+
+### Release 44 — held-note attack labels (increment 1)
+Continuation lanes suppress the pitch label when the original onset precedes the current guidance row. No musical engine or content changes. Three synthetic predicate checks (held bass, repeated bass, Sus2) passed using mirrored attack/continuation logic; source onset guard verified. Actual renderer/browser and private fixture runtime verification remain outstanding, as does physical acceptance. v4 harmonic representation is a separate pending increment; no content conversion required for release 44.
