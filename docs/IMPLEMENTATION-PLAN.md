@@ -127,3 +127,6 @@ Suppress continuation-only rows and same-pitch restrike overlap in ordinary guid
 
 ### Release 41 — unfinished session safeguards
 Practice home offers End session via existing review. Every replacement requires explicit save/discard/resume/cancel even with no recorded work. Selecting current plan remains independent of starting practice. Source review only; verify selection, cancellation, saving, discarding and resume on device.
+
+### Release 42 — shared form alignment
+Shared CSS aligns labels, input controls, checkboxes and supporting text across playback, lesson/rhythm/technique/plan editors and stage assessment. Single-column narrow-screen layout, explicit hidden-field preservation and consistent minimum control height. Practice plan selector action spacing. Source review only; visual acceptance across modules and viewport sizes pending.
