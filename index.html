@@ -67,7 +67,8 @@ const primary = [
 ];
 const secondary = [
     ['History','','<path d="M3 12a9 9 0 1 1 3 7M3 6v6h6m3-5v5l3 2"/>'],
-    ['Data & review','','<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/>'],
+    ['Import into library','','<path d="M12 11v6m-3-3 3 3 3-3M3 7V5a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-5"/>'],
+    ['Backup/Restore','','<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v7c0 2 4 3 8 3M20 5v5M4 10c0 2 4 3 8 3M4 12v7c0 2 4 3 8 3M16 16a4 4 0 1 1 0 5m0-5v-3m0 3h3"/>'],
     ['Settings','','<path d="M10 2h4l.7 3 2 .9 2.7-1.4 2 3.5-2 2.3v2.4l2 2.3-2 3.5-2.7-1.4-2 .9-.7 3h-4l-.7-3-2-.9-2.7 1.4-2-3.5 2-2.3v-2.4l-2-2.3 2-3.5 2.7 1.4 2-.9.7-3Z"/><circle cx="12" cy="12" r="3"/>']
 ];
 
@@ -119,19 +120,24 @@ function render() {
         view.innerHTML = reviewingSession ? sessionReview() : practiceSection();
         if (!reviewingSession) Studio.connectPlayer();
     } else if (tab === 'History') {
-        view.innerHTML = '<h2>Practice history</h2>' + (data.history.length ?
+        view.innerHTML = '<h2>Practice history</h2>' + btn('Export review text','exportReview()',true) + (data.history.length ?
             data.history.slice().reverse().map(historyEntry).join('') : '<p>No sessions yet.</p>');
     } else if (tab === 'Settings') {
         view.innerHTML = '<h2>Settings</h2><article id="pianoSettings"></article>';
         PianoInstrument.mount($('pianoSettings'));
-    } else {
-        view.innerHTML = `<h2>Data & weekly review</h2>
-            <p>Practice data is saved on this device. Full backups include available recordings.</p>
-            ${btn('Export full backup','exportData()')} ${btn('Export review text','exportReview()',true)}
-            <label for="backupFile">Import full backup (JSON, replaces data on this device)</label>
-            <input id="backupFile" type="file" accept=".json,application/json" onchange="restore(this.files[0]); this.value = ''">
-            <p class="muted">Export a backup before importing if you want to keep your current practice data.</p>
+    } else if (tab === 'Import into library') {
+        view.innerHTML = `<div class="library-heading"><h2>Import into library</h2></div>
+            <p>Import lessons, rhythms, techniques and practice plans into your musical library.</p>
             ${Studio.importMarkup()}`;
+    } else if (tab === 'Backup/Restore') {
+        view.innerHTML = `<div class="library-heading"><h2>Backup/Restore</h2></div>
+            <p>Your data is stored on this device. Full backups include your musical library, practice plans, practice history, statistics and available recordings.</p>
+            <section><h3>Backup</h3>${btn('Export full backup','exportData()')}</section>
+            <section><h3>Restore</h3>
+            <p>Restoring a backup replaces existing data on this device. Export a backup first if you want to keep your current data.</p>
+            <label for="backupFile">Select backup file (JSON)</label>
+            <input id="backupFile" type="file" accept=".json,application/json" onchange="restore(this.files[0]); this.value = ''"></section>`;
+
     }
 }
 
