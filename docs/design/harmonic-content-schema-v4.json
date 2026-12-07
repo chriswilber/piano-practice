@@ -1,0 +1,1105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Piano Practice Studio content v4 candidate — harmonic timeline",
+  "type": "object",
+  "required": [
+    "format",
+    "version",
+    "rhythms",
+    "lessons",
+    "plans"
+  ],
+  "properties": {
+    "format": {
+      "const": "piano-studio-content"
+    },
+    "version": {
+      "const": 4
+    },
+    "rhythms": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/rhythm"
+      }
+    },
+    "lessons": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/lesson"
+      }
+    },
+    "plans": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/plan"
+      }
+    },
+    "techniques": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/technique"
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "key": {
+      "type": "string",
+      "pattern": "^[A-G][#b]?$"
+    },
+    "ids": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/id"
+      },
+      "uniqueItems": true
+    },
+    "name": {
+      "type": "object",
+      "required": [
+        "id",
+        "name"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "metre": {
+      "enum": [
+        "4/4",
+        "3/4",
+        "2/4",
+        "6/8"
+      ]
+    },
+    "unit": {
+      "enum": [
+        "semibreve",
+        "minim",
+        "dotted crotchet",
+        "crotchet",
+        "quaver",
+        "semiquaver"
+      ]
+    },
+    "tempo": {
+      "type": "number",
+      "minimum": 30,
+      "maximum": 240
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2
+    },
+    "minutes": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 150119987579016.5
+    },
+    "choices": {
+      "type": "object",
+      "required": [
+        "rhAllowed",
+        "lhAllowed"
+      ],
+      "properties": {
+        "rhAllowed": {
+          "$ref": "#/$defs/ids"
+        },
+        "lhAllowed": {
+          "$ref": "#/$defs/ids"
+        },
+        "rh": {
+          "type": "string"
+        },
+        "lh": {
+          "type": "string"
+        }
+      }
+    },
+    "rhythm": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/name"
+        },
+        {
+          "required": [
+            "hand",
+            "metre",
+            "unit",
+            "notation",
+            "bars",
+            "accents",
+            "sizes"
+          ],
+          "properties": {
+            "hand": {
+              "enum": [
+                "RH",
+                "LH"
+              ]
+            },
+            "metre": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/metre"
+                },
+                {
+                  "const": ""
+                }
+              ]
+            },
+            "unit": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/unit"
+                },
+                {
+                  "const": ""
+                }
+              ]
+            },
+            "notation": {
+              "type": "string",
+              "minLength": 1
+            },
+            "holdToChordEnd": {
+              "type": "boolean"
+            },
+            "bars": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 32
+            },
+            "accents": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "sizes": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 16
+              }
+            },
+            "description": {
+              "type": "string"
+            },
+            "archived": {
+              "type": "boolean"
+            }
+          }
+        }
+      ]
+    },
+    "chord": {
+      "type": "object",
+      "required": [
+        "root",
+        "quality"
+      ],
+      "properties": {
+        "root": {
+          "$ref": "#/$defs/key"
+        },
+        "quality": {
+          "enum": [
+            "",
+            "m",
+            "dim",
+            "aug",
+            "7",
+            "maj7",
+            "m7",
+            "sus2",
+            "sus4",
+            "add9"
+          ]
+        }
+      }
+    },
+    "barNumbers": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 256
+      }
+    },
+    "chartLayout": {
+      "type": "object",
+      "properties": {
+        "breaks": {
+          "$ref": "#/$defs/barNumbers"
+        },
+        "repeatStarts": {
+          "$ref": "#/$defs/barNumbers"
+        },
+        "repeatEnds": {
+          "$ref": "#/$defs/barNumbers"
+        },
+        "endings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "bar",
+              "number"
+            ],
+            "properties": {
+              "bar": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 256
+              },
+              "number": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9
+              }
+            }
+          }
+        }
+      }
+    },
+    "chartHint": {
+      "type": "object",
+      "required": [
+        "id"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "hidden": {
+          "type": "boolean"
+        },
+        "text": {
+          "type": "string"
+        },
+        "basis": {
+          "type": "string"
+        },
+        "key": {
+          "type": "string"
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 98303
+        }
+      }
+    },
+    "timedFigure": {
+      "type": "object",
+      "required": [
+        "hand",
+        "mode",
+        "offset",
+        "ticks",
+        "notes"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "hand": {
+          "enum": [
+            "LH",
+            "RH"
+          ]
+        },
+        "mode": {
+          "enum": [
+            "add",
+            "replace"
+          ]
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ticks": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "notes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "items": {
+            "type": "integer",
+            "minimum": -96,
+            "maximum": 96
+          }
+        },
+        "fingers": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 5
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "event": {
+      "type": "object",
+      "required": [
+        "chord",
+        "octave",
+        "ticks",
+        "phase"
+      ],
+      "anyOf": [
+        {
+          "required": [
+            "inversion"
+          ],
+          "properties": {
+            "custom": {
+              "type": "null"
+            }
+          }
+        },
+        {
+          "required": [
+            "custom"
+          ],
+          "properties": {
+            "custom": {
+              "type": "array"
+            }
+          }
+        }
+      ],
+      "properties": {
+        "chord": {
+          "$ref": "#/$defs/chord",
+          "description": "Initial harmony and performance reference root/quality for the event."
+        },
+        "bass": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/key"
+            },
+            {
+              "const": ""
+            }
+          ]
+        },
+        "octave": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 8
+        },
+        "ticks": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "inversion": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "custom": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "minItems": 1,
+          "maxItems": 16,
+          "items": {
+            "type": "integer",
+            "minimum": -96,
+            "maximum": 96
+          },
+          "description": "Ordered semitone offsets from initial event root; pitch collection need not equal harmonic pitch classes."
+        },
+        "rh": {
+          "type": "string"
+        },
+        "lh": {
+          "type": "string"
+        },
+        "phase": {
+          "enum": [
+            "restart",
+            "continue"
+          ]
+        },
+        "carry": {
+          "type": "boolean"
+        },
+        "instructions": {
+          "type": "string"
+        },
+        "bassOctave": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 6
+        },
+        "figures": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "$ref": "#/$defs/timedFigure"
+          }
+        },
+        "chartHints": {
+          "type": "array",
+          "maxItems": 256,
+          "items": {
+            "$ref": "#/$defs/chartHint"
+          }
+        },
+        "techniques": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/techniqueApplication"
+          }
+        },
+        "harmonyChanges": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/harmonyChange"
+          },
+          "description": "Strictly increasing interior offsets; chart harmony only, no performance boundary."
+        }
+      }
+    },
+    "section": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/name"
+        },
+        {
+          "required": [
+            "events"
+          ],
+          "properties": {
+            "events": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/event"
+              }
+            },
+            "rh": {
+              "type": "string"
+            },
+            "lh": {
+              "type": "string"
+            },
+            "instructions": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "variation": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/name"
+        },
+        {
+          "$ref": "#/$defs/choices"
+        },
+        {
+          "required": [
+            "sections"
+          ],
+          "properties": {
+            "sections": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/section"
+              }
+            },
+            "chart": {
+              "$ref": "#/$defs/chartLayout"
+            },
+            "description": {
+              "type": "string"
+            },
+            "objective": {
+              "type": "string"
+            },
+            "considerations": {
+              "type": "string"
+            },
+            "tempo": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/tempo"
+                },
+                {
+                  "const": 0
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "stage": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/name"
+        },
+        {
+          "required": [
+            "completion",
+            "retries"
+          ],
+          "properties": {
+            "completion": {
+              "enum": [
+                "time",
+                "reps"
+              ]
+            },
+            "minutes": {
+              "$ref": "#/$defs/minutes"
+            },
+            "reps": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "retries": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10
+            },
+            "partial": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "firstChord": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "lastChord": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "section": {
+              "type": "string"
+            },
+            "variation": {
+              "type": "string"
+            },
+            "key": {
+              "type": "string"
+            },
+            "rh": {
+              "type": "string"
+            },
+            "lh": {
+              "type": "string"
+            },
+            "mode": {
+              "enum": [
+                "authored",
+                "block"
+              ]
+            },
+            "tempo": {
+              "$ref": "#/$defs/tempo"
+            },
+            "count": {
+              "$ref": "#/$defs/count"
+            },
+            "exactTime": {
+              "type": "boolean"
+            },
+            "instructions": {
+              "type": "string"
+            },
+            "success": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "completion": {
+                "const": "time"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "minutes"
+            ]
+          },
+          "else": {
+            "required": [
+              "reps"
+            ]
+          }
+        }
+      ]
+    },
+    "lesson": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/name"
+        },
+        {
+          "required": [
+            "type",
+            "stages"
+          ],
+          "properties": {
+            "type": {
+              "enum": [
+                "structured",
+                "song",
+                "unstructured"
+              ]
+            },
+            "stages": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/stage"
+              }
+            },
+            "minutes": {
+              "$ref": "#/$defs/minutes"
+            },
+            "key": {
+              "$ref": "#/$defs/key"
+            },
+            "keys": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "$ref": "#/$defs/key"
+              }
+            },
+            "metre": {
+              "$ref": "#/$defs/metre"
+            },
+            "beatUnit": {
+              "$ref": "#/$defs/unit"
+            },
+            "tempo": {
+              "$ref": "#/$defs/tempo"
+            },
+            "targetTempo": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/tempo"
+                },
+                {
+                  "const": 0
+                }
+              ]
+            },
+            "count": {
+              "$ref": "#/$defs/count"
+            },
+            "octave": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 8
+            },
+            "bassOctave": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 6
+            },
+            "category": {
+              "type": "string"
+            },
+            "preamble": {
+              "type": "string"
+            },
+            "instructions": {
+              "type": "string"
+            },
+            "considerations": {
+              "type": "string"
+            },
+            "success": {
+              "type": "string"
+            },
+            "reference": {
+              "type": "string"
+            },
+            "archived": {
+              "type": "boolean"
+            },
+            "variations": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/variation"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "unstructured"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "minutes"
+            ],
+            "properties": {
+              "stages": {
+                "items": {
+                  "properties": {
+                    "completion": {
+                      "const": "time"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "else": {
+            "allOf": [
+              {
+                "$ref": "#/$defs/choices"
+              },
+              {
+                "required": [
+                  "key",
+                  "keys",
+                  "metre",
+                  "beatUnit",
+                  "tempo",
+                  "count",
+                  "octave",
+                  "bassOctave",
+                  "variations"
+                ],
+                "properties": {
+                  "variations": {
+                    "minItems": 1
+                  },
+                  "stages": {
+                    "items": {
+                      "$ref": "#/$defs/musicalStage"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "activity": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/name"
+        },
+        {
+          "required": [
+            "lesson",
+            "stages"
+          ],
+          "properties": {
+            "lesson": {
+              "$ref": "#/$defs/id"
+            },
+            "stages": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/stage"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "plan": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/name"
+        },
+        {
+          "required": [
+            "target",
+            "activities"
+          ],
+          "properties": {
+            "target": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 720
+            },
+            "activities": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/activity"
+              }
+            },
+            "week": {
+              "type": "string"
+            },
+            "description": {
+              "type": "string"
+            },
+            "instructions": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "techniqueNote": {
+      "type": "object",
+      "required": [
+        "offset",
+        "ticks",
+        "interval"
+      ],
+      "properties": {
+        "offset": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 98303
+        },
+        "ticks": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 98304
+        },
+        "interval": {
+          "type": "integer",
+          "minimum": -96,
+          "maximum": 96
+        },
+        "finger": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        },
+        "fingeringByRoot": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          }
+        }
+      }
+    },
+    "technique": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/name"
+        },
+        {
+          "required": [
+            "category",
+            "description",
+            "instructions",
+            "purpose",
+            "lesson",
+            "hand",
+            "ticks",
+            "qualities",
+            "inversions",
+            "notes"
+          ],
+          "properties": {
+            "category": {
+              "type": "string"
+            },
+            "description": {
+              "type": "string"
+            },
+            "instructions": {
+              "type": "string"
+            },
+            "purpose": {
+              "type": "string"
+            },
+            "applicability": {
+              "type": "string"
+            },
+            "reference": {
+              "type": "string"
+            },
+            "hint": {
+              "type": "string"
+            },
+            "lesson": {
+              "$ref": "#/$defs/id"
+            },
+            "hand": {
+              "enum": [
+                "RH",
+                "LH"
+              ]
+            },
+            "ticks": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 98304
+            },
+            "qualities": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "enum": [
+                  "",
+                  "m",
+                  "dim",
+                  "aug",
+                  "7",
+                  "maj7",
+                  "m7",
+                  "sus2",
+                  "sus4"
+                ]
+              }
+            },
+            "inversions": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 3
+              }
+            },
+            "allowCustom": {
+              "type": "boolean",
+              "default": false
+            },
+            "notes": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 64,
+              "items": {
+                "$ref": "#/$defs/techniqueNote"
+              }
+            },
+            "archived": {
+              "type": "boolean"
+            }
+          }
+        }
+      ]
+    },
+    "techniqueApplication": {
+      "type": "object",
+      "required": [
+        "id",
+        "technique",
+        "hand",
+        "offset",
+        "ticks"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "technique": {
+          "$ref": "#/$defs/id"
+        },
+        "hand": {
+          "enum": [
+            "RH",
+            "LH"
+          ]
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 98303
+        },
+        "ticks": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 98304
+        }
+      }
+    },
+    "musicalStage": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/stage"
+        },
+        {
+          "required": [
+            "key",
+            "tempo",
+            "count",
+            "mode"
+          ],
+          "properties": {
+            "key": {
+              "$ref": "#/$defs/key"
+            }
+          }
+        }
+      ]
+    },
+    "harmonyChange": {
+      "type": "object",
+      "required": [
+        "offset",
+        "chord"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "offset": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "chord": {
+          "$ref": "#/$defs/chord"
+        },
+        "bass": {
+          "$ref": "#/$defs/event/properties/bass"
+        }
+      }
+    }
+  }
+}
