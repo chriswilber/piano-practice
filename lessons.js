@@ -101,7 +101,7 @@ const Studio = (() => {
                     '<button data-practice="planner">Open Practice planner</button>'}
             </article><article><h3>Practise an individual lesson</h3>
                 ${lessons.length ? `<label>Lesson<select id="choosePracticeLesson">${nameList(lessons,'')}</select></label>
-                    <button data-practice="lesson">Practise selected lesson</button>` : '<p>Create a lesson or open Data &amp; review to import practice material.</p>'}
+                    <button data-practice="lesson">Practise selected lesson</button>` : '<p>Create a lesson or open Import into library to import practice material.</p>'}
             </article><p id="practiceMessage" role="status"></p>`;
         for (const control of view.querySelectorAll('[data-practice]')) control.onclick = () => {
             try {
@@ -1419,13 +1419,13 @@ const Studio = (() => {
     }
 
     function importMarkup() {
-        return `<article><h3>Lesson and plan files</h3>
-            <p>Choose a JSON file to import lessons, rhythms or practice plans. Imported material is saved on this device.</p>
-            <p><button type="button" onclick="Studio.previewImport(null,true)">Import optional starter material</button></p><p class="muted">Loads the starter package on demand. Review the contents before adding them to your library.</p>
-            <label for="studioImport">Import content JSON</label>
+        return `<section><h3>Import from file</h3>
+            <label for="studioImport">Select content file (JSON)</label>
             <input id="studioImport" type="file" accept=".json,application/json"
-                onchange="Studio.previewImport(this.files[0]); this.value=''">
-            <div id="studioImportPreview" role="status"></div></article>`;
+                onchange="Studio.previewImport(this.files[0]); this.value=''"></section>
+            <section><h3>Starter material</h3>
+            <button type="button" onclick="Studio.previewImport(null,true)">Import optional starter material</button></section>
+            <div id="studioImportPreview" role="status"></div>`;
     }
 
     async function previewImport(file, starter = false) {
