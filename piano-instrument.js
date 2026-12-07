@@ -271,7 +271,7 @@ const PianoInstrument = (() => {
                 <option value="synth">Synthesized piano</option>
                 <option value="grand">Acoustic grand</option>
             </select>
-            <div class="row">
+            <div class="row" style="margin-top:12px">
                 <button id="pianoPreview">Preview selected piano</button>
                 <button id="pianoDownload" hidden></button>
                 <button id="pianoCancel" class="alt" hidden>Cancel download</button>
