@@ -1531,6 +1531,14 @@ const Studio = (() => {
         const selection = M.planStages(plan,current());
         const estimate = M.estimate(selection,current().allowances);
         const sections = selection.map(({lesson,stage},i) => {
+            if (lesson.randomRecall) {
+                lesson = M.copy(lesson);
+                for (const variation of lesson.variations) for (const section of variation.sections)
+                    for (let i=section.events.length-1;i>0;i--) {
+                        const j=Math.floor(Math.random()*(i+1));
+                        [section.events[i],section.events[j]]=[section.events[j],section.events[i]];
+                    }
+            }
             const rhythms = references(lesson);
             const stageEstimate = M.estimate([{lesson,stage,rhythms}],{prepare:0,transition:0,reflect:0,reset:0}).total;
             return {id:'stage-' + i,title:stage.name,duration:stageEstimate/60,
@@ -1581,7 +1589,7 @@ const Studio = (() => {
         const {lesson:item,stage:prescribed} = section.studio;
         const stage = state.result.settings;
         const inherited = state.section.studio.stage;
-        const display = ChordChart.preferences();
+        const display = state.display ||= item.assistanceDefault === 'chart' ? {mode:'chart',hints:false} : ChordChart.preferences();
         const variation = M.effectiveVariation(item,stage);
         const handChoices = hand => section.studio.rhythms.filter(r => (variation?.[hand + 'Allowed']?.length ?
             variation[hand + 'Allowed'] : item[hand + 'Allowed']).includes(r.id));
@@ -1665,7 +1673,7 @@ const Studio = (() => {
         const stage = state.result.settings;
         const error = $('studioPlayerMessage');
         const scoreFor = () => M.resolve(stage,item,rhythms);
-        const prefs = ChordChart.preferences();
+        const prefs = state.display ||= item.assistanceDefault === 'chart' ? {mode:'chart',hints:false} : ChordChart.preferences();
         const chartNode = $('studioChart'), guidanceNode = $('studioGuidance'), status = $('studioPosition');
         let chart, measures, guidanceBar, activeBar, activeChord;
         let score, slice, offset = 0, position = 0;
@@ -1807,7 +1815,7 @@ const Studio = (() => {
                 if (name === 'completed') { state.result.completed = Math.max(0,Math.floor(value)||0); return; }
                 if (name === 'confirmed') { state.result.confirmed = value; return; }
                 if (name === 'chartMode' || name === 'chartHints') {
-                    prefs[name === 'chartMode' ? 'mode' : 'hints'] = value; ChordChart.savePreferences(prefs); applyDisplay();
+                    prefs[name === 'chartMode' ? 'mode' : 'hints'] = value; if (!item.assistanceDefault) ChordChart.savePreferences(prefs); applyDisplay();
                     guidanceBar = undefined;
                     if (chart) paint(score,offset+(slice?.ticks ? Math.max(0,position)%slice.ticks : 0),false,offset);
                     return;
