@@ -103,3 +103,23 @@ main:has(> #nav:not(.nav-home)) > h1 { float:right; font-size:1rem; font-weight:
 #studioEditor .overflow-menu button[data-action^="delete:"] { color:#a12424; }
 #studioEditor .overflow-menu button:focus-visible { outline:2px solid #245c4c; outline-offset:-2px; background:#edf0e9; }
 @media(max-width:520px) { #studioEditor .library-list article[data-list-item] { flex-wrap:wrap; gap:4px; } .library-copy { flex-basis:55%; } .library-actions { margin-left:auto; flex-wrap:wrap; } }
+
+
+/* Shared form alignment: label, control, then optional supporting text. */
+.studio-grid { align-items:start; row-gap:12px; }
+.studio-grid > label { min-width:0; margin:12px 0 4px; line-height:1.25; }
+.studio-grid > label:not(.studio-check) > :is(input,select,textarea) { display:block; margin-top:4px; }
+.studio-grid > label > :is(input:not([type=checkbox]):not([type=radio]),select:not([multiple])) { min-height:44px; }
+.studio-grid > label > input[type=range] { padding-block:0; }
+.studio-grid > label > small { display:block; margin-top:4px; }
+label.studio-check, label:has(> input[type=checkbox]), label:has(> input[type=radio]) {
+    display:flex; align-items:center; gap:8px; min-height:44px;
+}
+label > input:is([type=checkbox],[type=radio]) { width:auto; flex:none; margin:0; }
+.studio-grid > label:has(> input[type=checkbox]) { margin-top:calc(12px + 1.25em + 4px); }
+.studio-grid > [hidden], label[hidden] { display:none !important; }
+@media(max-width:560px) {
+    .studio-grid { grid-template-columns:minmax(0,1fr); row-gap:6px; }
+    .studio-grid > label:has(> input[type=checkbox]) { margin-top:4px; }
+}
+.practice-actions > label + button { margin-top:12px; }
