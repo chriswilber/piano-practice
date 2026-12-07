@@ -45,7 +45,7 @@
     },
     {
       "id": "rh-legacy-1",
-      "name": "LMHM",
+      "name": "Held rising and falling arpeggio",
       "hand": "RH",
       "metre": "4/4",
       "unit": "crotchet",
@@ -61,7 +61,7 @@
     },
     {
       "id": "rh-legacy-2",
-      "name": "LHMH",
+      "name": "Held upper-note alternation",
       "hand": "RH",
       "metre": "4/4",
       "unit": "crotchet",
@@ -77,7 +77,7 @@
     },
     {
       "id": "rh-legacy-3",
-      "name": "LMHL",
+      "name": "Held ascending and returning arpeggio",
       "hand": "RH",
       "metre": "4/4",
       "unit": "crotchet",
@@ -93,7 +93,7 @@
     },
     {
       "id": "rh-legacy-4",
-      "name": "HMLM",
+      "name": "Held descending and returning arpeggio",
       "hand": "RH",
       "metre": "4/4",
       "unit": "crotchet",
@@ -109,7 +109,7 @@
     },
     {
       "id": "rh-legacy-5",
-      "name": "LMHMLMHM",
+      "name": "Rolling ballad (held notes)",
       "hand": "RH",
       "metre": "4/4",
       "unit": "quaver",
@@ -125,7 +125,7 @@
     },
     {
       "id": "rh-legacy-6",
-      "name": "LMHHMLMH",
+      "name": "Held arpeggio with repeated top note",
       "hand": "RH",
       "metre": "4/4",
       "unit": "quaver",
@@ -141,7 +141,7 @@
     },
     {
       "id": "rh-legacy-7",
-      "name": "LMHMLHMH",
+      "name": "Held rolling upper-note variation",
       "hand": "RH",
       "metre": "4/4",
       "unit": "quaver",
@@ -157,7 +157,7 @@
     },
     {
       "id": "rh-legacy-8",
-      "name": "LHLMLHLM",
+      "name": "Held alternating outer and middle notes",
       "hand": "RH",
       "metre": "4/4",
       "unit": "quaver",
@@ -173,7 +173,7 @@
     },
     {
       "id": "rh-legacy-9",
-      "name": "L M H (MH)",
+      "name": "Held ascent with upper dyad",
       "hand": "RH",
       "metre": "4/4",
       "unit": "crotchet",
@@ -189,7 +189,7 @@
     },
     {
       "id": "rh-legacy-10",
-      "name": "L (MH) M H",
+      "name": "Held arpeggio with upper dyad",
       "hand": "RH",
       "metre": "4/4",
       "unit": "crotchet",
@@ -205,7 +205,7 @@
     },
     {
       "id": "rh-legacy-11",
-      "name": "L H (LM) H",
+      "name": "Held arpeggio with lower dyad",
       "hand": "RH",
       "metre": "4/4",
       "unit": "crotchet",
@@ -3788,6 +3788,257 @@
         "lh-root",
         "lh-silence"
       ]
+    },
+    {
+      "id": "legacy-e7",
+      "name": "Random inversion recall",
+      "type": "structured",
+      "category": "Existing exercises",
+      "instructions": "Find the requested inversion before revealing guidance. Use Demo to check your answer.",
+      "considerations": "Accuracy before speed. Say the notes aloud if needed.",
+      "minutes": 5,
+      "reference": "",
+      "archived": false,
+      "variations": [
+        {
+          "id": "recall",
+          "name": "Mixed inversion recall",
+          "sections": [
+            {
+              "id": "progression",
+              "name": "Recall",
+              "events": [
+                {
+                  "chord": {
+                    "root": "C",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 1,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "D",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 2,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "E",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 1,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "F",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 2,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "G",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 1,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "A",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 2,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "B",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 1,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "D",
+                    "quality": "m"
+                  },
+                  "octave": 4,
+                  "inversion": 2,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "E",
+                    "quality": "m"
+                  },
+                  "octave": 4,
+                  "inversion": 1,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "A",
+                    "quality": "m"
+                  },
+                  "octave": 4,
+                  "inversion": 2,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "C",
+                    "quality": "m"
+                  },
+                  "octave": 4,
+                  "inversion": 1,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "G",
+                    "quality": "m"
+                  },
+                  "octave": 4,
+                  "inversion": 2,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                }
+              ]
+            }
+          ],
+          "rhAllowed": [],
+          "lhAllowed": []
+        }
+      ],
+      "stages": [
+        {
+          "id": "default",
+          "name": "Random inversion recall",
+          "variation": "recall",
+          "section": "",
+          "firstChord": 0,
+          "lastChord": 0,
+          "key": "C",
+          "rh": "rh-block",
+          "lh": "lh-silence",
+          "mode": "authored",
+          "tempo": 60,
+          "count": 1,
+          "completion": "time",
+          "reps": 4,
+          "retries": 0,
+          "minutes": 5,
+          "partial": 0,
+          "instructions": "",
+          "success": "",
+          "exactTime": true
+        }
+      ],
+      "key": "C",
+      "keys": [
+        "C"
+      ],
+      "metre": "4/4",
+      "beatUnit": "crotchet",
+      "tempo": 60,
+      "count": 1,
+      "octave": 4,
+      "bassOctave": 3,
+      "rh": "rh-block",
+      "rhAllowed": [
+        "rh-block"
+      ],
+      "lh": "lh-silence",
+      "lhAllowed": [
+        "lh-silence"
+      ],
+      "assistanceDefault": "chart",
+      "randomRecall": true
     }
   ],
   "plans": [],
