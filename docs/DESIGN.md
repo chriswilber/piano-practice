@@ -1,5 +1,12 @@
 # Piano Practice Studio design
 
+## Release 43 architectural baseline (7 December 2026)
+
+Current normative requirements supersede conflicting historical descriptions below. Browser-only architecture and musical resolution remain unchanged. [Unified transport and recording](design/musical-preview-and-transport.md) uses one Play/Demo workspace; microphone capture extends Play, with one successful take per stage. [Action-oriented guidance](design/musical-guidance-and-technique-navigation.md) communicates strikes and meaningful complex holds, with lesson-local assistance defaults. [Navigation and presentation](design/application-navigation-and-ui.md) protects every unfinished session and applies shared 44px responsive controls and British English. [Library policy](design/library-consolidation.md) removes temporary migration while preserving local data. [Data management](design/data-exchange.md) separates content import, backup, history and guarded reset.
+
+GitHub is authoritative. Definition of done for behavioural changes includes updating existing design, decisions, acceptance criteria and implementation references; retain historical evidence but mark superseded requirements. Release states are Committed (GitHub write), Published (verified Pages deployment), Accepted (correct loaded release physically tested by user). Display loaded metadata; do not infer caching failure from publication delay. Release 43 baseline 9be2c0016c39b6965dae847f26376ee5be32dc91 is committed; publication and physical acceptance not established by this reconciliation.
+
+
 Piano Practice Studio helps a pianist turn exercises and songs into repeatable practice sessions, hear the intended accompaniment, and review progress. The primary practice device is an iPad. The README describes the current user workflow. The [implementation plan](IMPLEMENTATION-PLAN.md) owns outstanding work and acceptance criteria.
 
 ## Browser architecture
