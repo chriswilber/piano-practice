@@ -1,5 +1,10 @@
 # Piano Practice Studio implementation plan
 
+## Harmonic representation and held-note guidance — agreed design, implementation pending (7 December 2026)
+
+Implement in two independently verified increments: (1) onset-based guidance rendering only, no musical hit changes; (2) v4 harmonic timeline and add9 across resolver, chart, editor, validator, import/export and content. Normative [musical model](design/musical-model.md), [candidate schema](design/harmonic-content-schema-v4.json), [guidance](design/musical-guidance-and-technique-navigation.md). Estimate PTUs before coding. Capture private Imagine fixture baseline hit tuples and regression fixtures before changing engine; compare exact onset/end/pitch/hand/accent, duration and count-in. Test C/F held bass, all add9 inversions, independent root/slash changes, transposition, chart-only, seek/loop, block mode, invalid changes, editor and import round trip, Sus2 fill and existing rhythm/carry. Rewrite starter/examples and affected lessons explicitly; preserve history/statistics/recordings and dependent plans, agree replacement workflow before destructive operations. Do not publish private lesson to public repository. Record automated/browser evidence and user physical acceptance separately. No code changes or release increment in design work.
+
+
 ## Release 43 reconciliation — current acceptance gate (7 December 2026)
 
 Baseline [9be2c001](https://github.com/chriswilber/piano-practice/commit/9be2c0016c39b6965dae847f26376ee5be32dc91). Committed: yes. Published: not independently verified. Accepted: outstanding, user-owned physical testing. Historical entries below retain evidence, not current requirements; Release 24 automatic replacement of untouched sessions is superseded by Release 41. Release 14 independent transports superseded by Release 19 and 43. Release 34 temporary migration superseded by Release 39. Earlier regression and visual gates remain open.
