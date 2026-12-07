@@ -130,3 +130,6 @@ Practice home offers End session via existing review. Every replacement requires
 
 ### Release 42 — shared form alignment
 Shared CSS aligns labels, input controls, checkboxes and supporting text across playback, lesson/rhythm/technique/plan editors and stage assessment. Single-column narrow-screen layout, explicit hidden-field preservation and consistent minimum control height. Practice plan selector action spacing. Source review only; visual acceptance across modules and viewport sizes pending.
+
+### Release 43 — integrated practice recording
+Play & record uses normal practice transport after microphone permission; pause/continue pauses/resumes capture, stop and natural completion finalise take. Previous successful take retained until replacement audio is read. Demo/preview recording unavailable. Existing recording playback and history unchanged. Source review only; microphone permissions, count-in, guidance, pause, replacement and natural completion require runtime acceptance.
