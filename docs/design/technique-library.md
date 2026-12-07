@@ -1,5 +1,10 @@
 # Technique library and progressive practice assistance
 
+## Current guidance refinement — Release 43
+
+The [current musical guidance design](musical-guidance-and-technique-navigation.md) supersedes conflicting guidance below: action-oriented notation, fingering in technique reference only, ordinary holds implicit, complex timing only when helpful. Contextual reference pauses the shared transport and returns without auto-resume; contextual audition uses the existing workspace, not nested sessions. Lesson-local assistance defaults may hide hints and notes initially. Physical acceptance open.
+
+
 Agreed design direction, 6 December 2026. Extend the existing app; do not replace the musical engine, chart, transport or practice planner.
 
 ## Resources and workflow
