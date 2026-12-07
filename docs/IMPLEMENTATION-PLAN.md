@@ -118,3 +118,6 @@ Return to launch module after save/discard or leaving active practice; in-memory
 
 ### Release 35 — recall and starter material cleanup
 Structured inversion recall added to starter and targeted upgrade; session prompts shuffled, chart shows inversion, assistance defaults to chart only and hints off, user can change display without altering global preference. Generic song practice removed from starter only. Rhythm audit found same onset patterns with different holdToChordEnd semantics; retained and renamed held variants rather than changing playback or IDs. Existing local content untouched until explicit import. Runtime validation and physical acceptance pending.
+
+### Release 39 — remove temporary exercise migration
+Removed the targeted exercise upgrade UI, import branch and bundle. Current structured starter material remains available via normal import. Existing local data, history and backup/restore are unchanged. Source review only; publication and device acceptance pending.
