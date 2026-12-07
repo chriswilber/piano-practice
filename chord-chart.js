@@ -228,7 +228,7 @@ const ChordChart = (() => {
                 `role="button" tabindex="0" data-chart-bar="${index}" aria-label="${esc(label)}"` : ''}>
                 <div class="chart-ending ${measure.ending ? 'chart-ending-mark' : ''} ${startsEnding ? 'chart-ending-start' : ''}">${startsEnding ? measure.ending + '.' : ''}</div>
                 <div class="chart-symbols" style="grid-template-columns:${chordGrid}">
-                    ${measure.segments.map(({event,index}) => `<span class="chart-symbol" data-chart-chord="${index}">${esc(event.name)}</span>`).join('')}
+                    ${measure.segments.map(({event,index}) => `<span class="chart-symbol" data-chart-chord="${index}">${esc(event.name+(chart.recall?' · '+(event.inversion===1?'1st':'2nd')+' inversion':''))}</span>`).join('')}
                     ${measure.repeatStart ? '<span class="chart-repeat chart-repeat-start" role="img" aria-label="Repeat start">:</span>' : ''}
                     ${measure.repeatEnd ? '<span class="chart-repeat chart-repeat-end" role="img" aria-label="Repeat end">:</span>' : ''}
                 </div><div class="chart-hints">${annotations}</div>
