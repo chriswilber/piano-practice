@@ -1,5 +1,10 @@
 # Library consolidation implementation plan
 
+## Historical implementation record — supersession at Release 39
+
+The migration steps and evidence below describe earlier releases, not current requirements. Temporary migrated-exercise upgrade removed at cfd084889cd3 and 9f6bfaf37b50. Follow [current pre-production policy](library-consolidation.md); preserve existing local data and supported backup restore, no temporary migration solely for compatibility. Earlier test passes do not establish current regression acceptance.
+
+
 Estimated effort is 7 PTUs, including migration and regression checks.
 
 1. Publish supplied material as a standalone JSON download in the existing portable format. Load practice material only when the user imports a file.
