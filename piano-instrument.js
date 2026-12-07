@@ -403,5 +403,12 @@ const PianoInstrument = (() => {
         await transact('readwrite', store => store.clear());
     }
 
-    return {prepare, stop, mount};
+    async function reset() {
+        if (operation) throw Error('Finish or cancel the instrument download before resetting.');
+        stop();
+        await clearDownloads();
+        localStorage.removeItem(preferenceKey);
+    }
+
+    return {prepare, stop, mount, reset};
 })();
