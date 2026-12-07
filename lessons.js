@@ -1770,7 +1770,7 @@ const Studio = (() => {
             if(state.phase==='running'){transport?.pause();state.phase='paused';controls();}
             const dialog=document.createElement('dialog');
             dialog.className='chart-reference-dialog';
-            dialog.innerHTML='<h2>'+esc(technique.name)+'</h2>'+[technique.description,technique.purpose,technique.instructions,technique.applicability,technique.reference].filter(Boolean).map(v=>'<p>'+esc(v)+'</p>').join('')+'<button type="button">Return to passage</button>';
+            dialog.innerHTML='<h2>'+esc(technique.name)+'</h2>'+[technique.description,technique.purpose,technique.instructions,technique.applicability,technique.reference].filter(Boolean).map(v=>'<p>'+esc(v)+'</p>').join('')+((technique.notes||[]).some(n=>n.finger||n.fingeringByRoot)?'<h3>Authored fingering</h3><p>'+esc((technique.notes||[]).map(n=>n.offset+': '+(n.finger||'–')+(n.fingeringByRoot?' '+JSON.stringify(n.fingeringByRoot):'')).join('; '))+'</p>':'')+'<button type="button">Return to passage</button>';
             dialog.querySelector('button').onclick=()=>dialog.close();
             dialog.onclose=()=>dialog.remove();
             document.body.append(dialog);dialog.showModal();
