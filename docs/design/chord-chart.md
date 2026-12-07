@@ -1,5 +1,10 @@
 # Chord chart and practice guidance
 
+## Current presentation — Release 43
+
+Historical Release 11 implementation evidence below is not current acceptance. [Action-oriented guidance](musical-guidance-and-technique-navigation.md) supersedes internal rhythm tokens, blanket octave labels and ordinary continuation symbols. Random inversion recall explicitly labels requested inversion and starts chart-only with hints off; lesson-local assistance changes do not alter global preferences. [Unified transport](musical-preview-and-transport.md) supersedes independent demo controls.
+
+
 Implemented in release 11. The score resolver and Web Audio transport remain the authority for musical content and timing.
 
 ## Musical display
