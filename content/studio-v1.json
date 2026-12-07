@@ -230,7 +230,7 @@
     },
     {
       "id": "rh-legacy-1",
-      "name": "LMHM",
+      "name": "Held rising and falling arpeggio",
       "hand": "RH",
       "metre": "4/4",
       "unit": "crotchet",
@@ -246,7 +246,7 @@
     },
     {
       "id": "rh-legacy-2",
-      "name": "LHMH",
+      "name": "Held upper-note alternation",
       "hand": "RH",
       "metre": "4/4",
       "unit": "crotchet",
@@ -262,7 +262,7 @@
     },
     {
       "id": "rh-legacy-3",
-      "name": "LMHL",
+      "name": "Held ascending and returning arpeggio",
       "hand": "RH",
       "metre": "4/4",
       "unit": "crotchet",
@@ -278,7 +278,7 @@
     },
     {
       "id": "rh-legacy-4",
-      "name": "HMLM",
+      "name": "Held descending and returning arpeggio",
       "hand": "RH",
       "metre": "4/4",
       "unit": "crotchet",
@@ -294,7 +294,7 @@
     },
     {
       "id": "rh-legacy-5",
-      "name": "LMHMLMHM",
+      "name": "Rolling ballad (held notes)",
       "hand": "RH",
       "metre": "4/4",
       "unit": "quaver",
@@ -310,7 +310,7 @@
     },
     {
       "id": "rh-legacy-6",
-      "name": "LMHHMLMH",
+      "name": "Held arpeggio with repeated top note",
       "hand": "RH",
       "metre": "4/4",
       "unit": "quaver",
@@ -326,7 +326,7 @@
     },
     {
       "id": "rh-legacy-7",
-      "name": "LMHMLHMH",
+      "name": "Held rolling upper-note variation",
       "hand": "RH",
       "metre": "4/4",
       "unit": "quaver",
@@ -342,7 +342,7 @@
     },
     {
       "id": "rh-legacy-8",
-      "name": "LHLMLHLM",
+      "name": "Held alternating outer and middle notes",
       "hand": "RH",
       "metre": "4/4",
       "unit": "quaver",
@@ -358,7 +358,7 @@
     },
     {
       "id": "rh-legacy-9",
-      "name": "L M H (MH)",
+      "name": "Held ascent with upper dyad",
       "hand": "RH",
       "metre": "4/4",
       "unit": "crotchet",
@@ -374,7 +374,7 @@
     },
     {
       "id": "rh-legacy-10",
-      "name": "L (MH) M H",
+      "name": "Held arpeggio with upper dyad",
       "hand": "RH",
       "metre": "4/4",
       "unit": "crotchet",
@@ -390,7 +390,7 @@
     },
     {
       "id": "rh-legacy-11",
-      "name": "L H (LM) H",
+      "name": "Held arpeggio with lower dyad",
       "hand": "RH",
       "metre": "4/4",
       "unit": "crotchet",
@@ -467,10 +467,66 @@
               "id": "verse-a",
               "name": "Progression",
               "events": [
-                {"chord": {"root": "C", "quality": ""}, "inversion": 0, "octave": 4, "ticks": 384, "custom": null, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "A", "quality": "m"}, "inversion": 1, "octave": 4, "ticks": 384, "custom": null, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "F", "quality": ""}, "inversion": 2, "octave": 4, "ticks": 384, "custom": null, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "G", "quality": ""}, "inversion": 1, "octave": 4, "ticks": 384, "custom": null, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+                {
+                  "chord": {
+                    "root": "C",
+                    "quality": ""
+                  },
+                  "inversion": 0,
+                  "octave": 4,
+                  "ticks": 384,
+                  "custom": null,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "A",
+                    "quality": "m"
+                  },
+                  "inversion": 1,
+                  "octave": 4,
+                  "ticks": 384,
+                  "custom": null,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "F",
+                    "quality": ""
+                  },
+                  "inversion": 2,
+                  "octave": 4,
+                  "ticks": 384,
+                  "custom": null,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "G",
+                    "quality": ""
+                  },
+                  "inversion": 1,
+                  "octave": 4,
+                  "ticks": 384,
+                  "custom": null,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                }
               ],
               "rh": "",
               "lh": "",
@@ -492,10 +548,66 @@
               "id": "verse-b",
               "name": "Progression",
               "events": [
-                {"chord": {"root": "C", "quality": ""}, "inversion": 1, "octave": 4, "ticks": 384, "custom": null, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "A", "quality": "m"}, "inversion": 2, "octave": 4, "ticks": 384, "custom": null, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "F", "quality": ""}, "inversion": 0, "octave": 4, "ticks": 384, "custom": null, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "G", "quality": ""}, "inversion": 2, "octave": 4, "ticks": 384, "custom": null, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+                {
+                  "chord": {
+                    "root": "C",
+                    "quality": ""
+                  },
+                  "inversion": 1,
+                  "octave": 4,
+                  "ticks": 384,
+                  "custom": null,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "A",
+                    "quality": "m"
+                  },
+                  "inversion": 2,
+                  "octave": 4,
+                  "ticks": 384,
+                  "custom": null,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "F",
+                    "quality": ""
+                  },
+                  "inversion": 0,
+                  "octave": 4,
+                  "ticks": 384,
+                  "custom": null,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "G",
+                    "quality": ""
+                  },
+                  "inversion": 2,
+                  "octave": 4,
+                  "ticks": 384,
+                  "custom": null,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                }
               ],
               "rh": "",
               "lh": "",
@@ -602,10 +714,66 @@
               "id": "opening",
               "name": "Opening",
               "events": [
-                {"chord": {"root": "C", "quality": ""}, "inversion": 0, "octave": 4, "ticks": 384, "custom": null, "rh": "rh-upper", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "A", "quality": "m"}, "inversion": 1, "octave": 4, "ticks": 384, "custom": null, "rh": "rh-upper", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "F", "quality": ""}, "inversion": 2, "octave": 4, "ticks": 384, "custom": null, "rh": "rh-upper", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "G", "quality": ""}, "inversion": 1, "octave": 4, "ticks": 384, "custom": null, "rh": "rh-upper", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+                {
+                  "chord": {
+                    "root": "C",
+                    "quality": ""
+                  },
+                  "inversion": 0,
+                  "octave": 4,
+                  "ticks": 384,
+                  "custom": null,
+                  "rh": "rh-upper",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "A",
+                    "quality": "m"
+                  },
+                  "inversion": 1,
+                  "octave": 4,
+                  "ticks": 384,
+                  "custom": null,
+                  "rh": "rh-upper",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "F",
+                    "quality": ""
+                  },
+                  "inversion": 2,
+                  "octave": 4,
+                  "ticks": 384,
+                  "custom": null,
+                  "rh": "rh-upper",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "G",
+                    "quality": ""
+                  },
+                  "inversion": 1,
+                  "octave": 4,
+                  "ticks": 384,
+                  "custom": null,
+                  "rh": "rh-upper",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                }
               ],
               "rh": "",
               "lh": "",
@@ -615,9 +783,55 @@
               "id": "ending",
               "name": "Arpeggio and resolution",
               "events": [
-                {"chord": {"root": "D", "quality": ""}, "inversion": 0, "octave": 4, "ticks": 1536, "custom": null, "rh": "rh-rise-roll", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "D", "quality": "7"}, "inversion": 0, "octave": 4, "ticks": 384, "custom": [4, 7, 10], "rh": "rh-rise-roll", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "G", "quality": ""}, "inversion": 1, "octave": 4, "ticks": 384, "custom": null, "rh": "rh-block", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+                {
+                  "chord": {
+                    "root": "D",
+                    "quality": ""
+                  },
+                  "inversion": 0,
+                  "octave": 4,
+                  "ticks": 1536,
+                  "custom": null,
+                  "rh": "rh-rise-roll",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "D",
+                    "quality": "7"
+                  },
+                  "inversion": 0,
+                  "octave": 4,
+                  "ticks": 384,
+                  "custom": [
+                    4,
+                    7,
+                    10
+                  ],
+                  "rh": "rh-rise-roll",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "G",
+                    "quality": ""
+                  },
+                  "inversion": 1,
+                  "octave": 4,
+                  "ticks": 384,
+                  "custom": null,
+                  "rh": "rh-block",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                }
               ],
               "rh": "",
               "lh": "",
@@ -698,10 +912,66 @@
               "id": "flow",
               "name": "Progression",
               "events": [
-                {"chord": {"root": "C", "quality": ""}, "inversion": 0, "octave": 4, "ticks": 288, "custom": null, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "A", "quality": "m"}, "inversion": 1, "octave": 4, "ticks": 288, "custom": null, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "F", "quality": ""}, "inversion": 2, "octave": 4, "ticks": 288, "custom": null, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "G", "quality": ""}, "inversion": 1, "octave": 4, "ticks": 288, "custom": null, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+                {
+                  "chord": {
+                    "root": "C",
+                    "quality": ""
+                  },
+                  "inversion": 0,
+                  "octave": 4,
+                  "ticks": 288,
+                  "custom": null,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "A",
+                    "quality": "m"
+                  },
+                  "inversion": 1,
+                  "octave": 4,
+                  "ticks": 288,
+                  "custom": null,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "F",
+                    "quality": ""
+                  },
+                  "inversion": 2,
+                  "octave": 4,
+                  "ticks": 288,
+                  "custom": null,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "G",
+                    "quality": ""
+                  },
+                  "inversion": 1,
+                  "octave": 4,
+                  "ticks": 288,
+                  "custom": null,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                }
               ],
               "rh": "",
               "lh": "",
@@ -759,10 +1029,82 @@
               "id": "progression",
               "name": "Progression",
               "events": [
-                {"chord": {"root": "C", "quality": ""}, "octave": 4, "inversion": 0, "custom": [0, 4, 7], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "C", "quality": ""}, "octave": 4, "inversion": 0, "custom": [4, 7, 12], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "C", "quality": ""}, "octave": 4, "inversion": 0, "custom": [7, 12, 16], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "C", "quality": ""}, "octave": 4, "inversion": 0, "custom": [12, 16, 19], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+                {
+                  "chord": {
+                    "root": "C",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    0,
+                    4,
+                    7
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "C",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    4,
+                    7,
+                    12
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "C",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    7,
+                    12,
+                    16
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "C",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    12,
+                    16,
+                    19
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                }
               ]
             }
           ],
@@ -777,10 +1119,82 @@
               "id": "progression",
               "name": "Progression",
               "events": [
-                {"chord": {"root": "D", "quality": ""}, "octave": 4, "inversion": 0, "custom": [0, 4, 7], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "D", "quality": ""}, "octave": 4, "inversion": 0, "custom": [4, 7, 12], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "D", "quality": ""}, "octave": 4, "inversion": 0, "custom": [7, 12, 16], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "D", "quality": ""}, "octave": 4, "inversion": 0, "custom": [12, 16, 19], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+                {
+                  "chord": {
+                    "root": "D",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    0,
+                    4,
+                    7
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "D",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    4,
+                    7,
+                    12
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "D",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    7,
+                    12,
+                    16
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "D",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    12,
+                    16,
+                    19
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                }
               ]
             }
           ],
@@ -795,27 +1209,321 @@
               "id": "progression",
               "name": "Progression",
               "events": [
-                {"chord": {"root": "C", "quality": ""}, "octave": 4, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "C", "quality": ""}, "octave": 4, "inversion": 1, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "C", "quality": ""}, "octave": 4, "inversion": 2, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "C", "quality": ""}, "octave": 5, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "C", "quality": ""}, "octave": 4, "inversion": 2, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "C", "quality": ""}, "octave": 4, "inversion": 1, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "C", "quality": ""}, "octave": 4, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "F", "quality": ""}, "octave": 4, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "F", "quality": ""}, "octave": 4, "inversion": 1, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "F", "quality": ""}, "octave": 4, "inversion": 2, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "F", "quality": ""}, "octave": 5, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "F", "quality": ""}, "octave": 4, "inversion": 2, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "F", "quality": ""}, "octave": 4, "inversion": 1, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "F", "quality": ""}, "octave": 4, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "G", "quality": ""}, "octave": 4, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "G", "quality": ""}, "octave": 4, "inversion": 1, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "G", "quality": ""}, "octave": 4, "inversion": 2, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "G", "quality": ""}, "octave": 5, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "G", "quality": ""}, "octave": 4, "inversion": 2, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "G", "quality": ""}, "octave": 4, "inversion": 1, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "G", "quality": ""}, "octave": 4, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+                {
+                  "chord": {
+                    "root": "C",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "C",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 1,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "C",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 2,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "C",
+                    "quality": ""
+                  },
+                  "octave": 5,
+                  "inversion": 0,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "C",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 2,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "C",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 1,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "C",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "F",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "F",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 1,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "F",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 2,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "F",
+                    "quality": ""
+                  },
+                  "octave": 5,
+                  "inversion": 0,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "F",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 2,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "F",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 1,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "F",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "G",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "G",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 1,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "G",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 2,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "G",
+                    "quality": ""
+                  },
+                  "octave": 5,
+                  "inversion": 0,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "G",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 2,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "G",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 1,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "G",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                }
               ]
             }
           ],
@@ -830,27 +1538,321 @@
               "id": "progression",
               "name": "Progression",
               "events": [
-                {"chord": {"root": "D", "quality": ""}, "octave": 4, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "D", "quality": ""}, "octave": 4, "inversion": 1, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "D", "quality": ""}, "octave": 4, "inversion": 2, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "D", "quality": ""}, "octave": 5, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "D", "quality": ""}, "octave": 4, "inversion": 2, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "D", "quality": ""}, "octave": 4, "inversion": 1, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "D", "quality": ""}, "octave": 4, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "A", "quality": ""}, "octave": 4, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "A", "quality": ""}, "octave": 4, "inversion": 1, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "A", "quality": ""}, "octave": 4, "inversion": 2, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "A", "quality": ""}, "octave": 5, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "A", "quality": ""}, "octave": 4, "inversion": 2, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "A", "quality": ""}, "octave": 4, "inversion": 1, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "A", "quality": ""}, "octave": 4, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "E", "quality": ""}, "octave": 4, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "E", "quality": ""}, "octave": 4, "inversion": 1, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "E", "quality": ""}, "octave": 4, "inversion": 2, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "E", "quality": ""}, "octave": 5, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "E", "quality": ""}, "octave": 4, "inversion": 2, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "E", "quality": ""}, "octave": 4, "inversion": 1, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "E", "quality": ""}, "octave": 4, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+                {
+                  "chord": {
+                    "root": "D",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "D",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 1,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "D",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 2,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "D",
+                    "quality": ""
+                  },
+                  "octave": 5,
+                  "inversion": 0,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "D",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 2,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "D",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 1,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "D",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "A",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "A",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 1,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "A",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 2,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "A",
+                    "quality": ""
+                  },
+                  "octave": 5,
+                  "inversion": 0,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "A",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 2,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "A",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 1,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "A",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "E",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "E",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 1,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "E",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 2,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "E",
+                    "quality": ""
+                  },
+                  "octave": 5,
+                  "inversion": 0,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "E",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 2,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "E",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 1,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "E",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                }
               ]
             }
           ],
@@ -865,27 +1867,321 @@
               "id": "progression",
               "name": "Progression",
               "events": [
-                {"chord": {"root": "D", "quality": "m"}, "octave": 4, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "D", "quality": "m"}, "octave": 4, "inversion": 1, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "D", "quality": "m"}, "octave": 4, "inversion": 2, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "D", "quality": "m"}, "octave": 5, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "D", "quality": "m"}, "octave": 4, "inversion": 2, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "D", "quality": "m"}, "octave": 4, "inversion": 1, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "D", "quality": "m"}, "octave": 4, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "E", "quality": "m"}, "octave": 4, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "E", "quality": "m"}, "octave": 4, "inversion": 1, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "E", "quality": "m"}, "octave": 4, "inversion": 2, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "E", "quality": "m"}, "octave": 5, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "E", "quality": "m"}, "octave": 4, "inversion": 2, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "E", "quality": "m"}, "octave": 4, "inversion": 1, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "E", "quality": "m"}, "octave": 4, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "A", "quality": "m"}, "octave": 4, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "A", "quality": "m"}, "octave": 4, "inversion": 1, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "A", "quality": "m"}, "octave": 4, "inversion": 2, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "A", "quality": "m"}, "octave": 5, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "A", "quality": "m"}, "octave": 4, "inversion": 2, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "A", "quality": "m"}, "octave": 4, "inversion": 1, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "A", "quality": "m"}, "octave": 4, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+                {
+                  "chord": {
+                    "root": "D",
+                    "quality": "m"
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "D",
+                    "quality": "m"
+                  },
+                  "octave": 4,
+                  "inversion": 1,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "D",
+                    "quality": "m"
+                  },
+                  "octave": 4,
+                  "inversion": 2,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "D",
+                    "quality": "m"
+                  },
+                  "octave": 5,
+                  "inversion": 0,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "D",
+                    "quality": "m"
+                  },
+                  "octave": 4,
+                  "inversion": 2,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "D",
+                    "quality": "m"
+                  },
+                  "octave": 4,
+                  "inversion": 1,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "D",
+                    "quality": "m"
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "E",
+                    "quality": "m"
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "E",
+                    "quality": "m"
+                  },
+                  "octave": 4,
+                  "inversion": 1,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "E",
+                    "quality": "m"
+                  },
+                  "octave": 4,
+                  "inversion": 2,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "E",
+                    "quality": "m"
+                  },
+                  "octave": 5,
+                  "inversion": 0,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "E",
+                    "quality": "m"
+                  },
+                  "octave": 4,
+                  "inversion": 2,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "E",
+                    "quality": "m"
+                  },
+                  "octave": 4,
+                  "inversion": 1,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "E",
+                    "quality": "m"
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "A",
+                    "quality": "m"
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "A",
+                    "quality": "m"
+                  },
+                  "octave": 4,
+                  "inversion": 1,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "A",
+                    "quality": "m"
+                  },
+                  "octave": 4,
+                  "inversion": 2,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "A",
+                    "quality": "m"
+                  },
+                  "octave": 5,
+                  "inversion": 0,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "A",
+                    "quality": "m"
+                  },
+                  "octave": 4,
+                  "inversion": 2,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "A",
+                    "quality": "m"
+                  },
+                  "octave": 4,
+                  "inversion": 1,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "A",
+                    "quality": "m"
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                }
               ]
             }
           ],
@@ -900,27 +2196,321 @@
               "id": "progression",
               "name": "Progression",
               "events": [
-                {"chord": {"root": "G", "quality": ""}, "octave": 4, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "G", "quality": ""}, "octave": 4, "inversion": 1, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "G", "quality": ""}, "octave": 4, "inversion": 2, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "G", "quality": ""}, "octave": 5, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "G", "quality": ""}, "octave": 4, "inversion": 2, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "G", "quality": ""}, "octave": 4, "inversion": 1, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "G", "quality": ""}, "octave": 4, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "D", "quality": ""}, "octave": 4, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "D", "quality": ""}, "octave": 4, "inversion": 1, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "D", "quality": ""}, "octave": 4, "inversion": 2, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "D", "quality": ""}, "octave": 5, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "D", "quality": ""}, "octave": 4, "inversion": 2, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "D", "quality": ""}, "octave": 4, "inversion": 1, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "D", "quality": ""}, "octave": 4, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "B", "quality": ""}, "octave": 4, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "B", "quality": ""}, "octave": 4, "inversion": 1, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "B", "quality": ""}, "octave": 4, "inversion": 2, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "B", "quality": ""}, "octave": 5, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "B", "quality": ""}, "octave": 4, "inversion": 2, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "B", "quality": ""}, "octave": 4, "inversion": 1, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "B", "quality": ""}, "octave": 4, "inversion": 0, "custom": null, "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+                {
+                  "chord": {
+                    "root": "G",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "G",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 1,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "G",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 2,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "G",
+                    "quality": ""
+                  },
+                  "octave": 5,
+                  "inversion": 0,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "G",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 2,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "G",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 1,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "G",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "D",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "D",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 1,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "D",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 2,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "D",
+                    "quality": ""
+                  },
+                  "octave": 5,
+                  "inversion": 0,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "D",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 2,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "D",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 1,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "D",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "B",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "B",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 1,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "B",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 2,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "B",
+                    "quality": ""
+                  },
+                  "octave": 5,
+                  "inversion": 0,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "B",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 2,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "B",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 1,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "B",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                }
               ]
             }
           ],
@@ -1000,8 +2590,44 @@
               "id": "progression",
               "name": "Progression",
               "events": [
-                {"chord": {"root": "C", "quality": ""}, "octave": 4, "inversion": 0, "custom": [0, 4, 7], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "A", "quality": "m"}, "octave": 4, "inversion": 0, "custom": [-9, -5, 0], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+                {
+                  "chord": {
+                    "root": "C",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    0,
+                    4,
+                    7
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "A",
+                    "quality": "m"
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    -9,
+                    -5,
+                    0
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                }
               ]
             }
           ],
@@ -1016,8 +2642,44 @@
               "id": "progression",
               "name": "Progression",
               "events": [
-                {"chord": {"root": "G", "quality": ""}, "octave": 4, "inversion": 0, "custom": [0, 4, 7], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "E", "quality": "m"}, "octave": 4, "inversion": 0, "custom": [3, 7, 12], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+                {
+                  "chord": {
+                    "root": "G",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    0,
+                    4,
+                    7
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "E",
+                    "quality": "m"
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    3,
+                    7,
+                    12
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                }
               ]
             }
           ],
@@ -1032,8 +2694,44 @@
               "id": "progression",
               "name": "Progression",
               "events": [
-                {"chord": {"root": "F", "quality": ""}, "octave": 4, "inversion": 0, "custom": [0, 4, 7], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "D", "quality": "m"}, "octave": 4, "inversion": 0, "custom": [3, 7, 12], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+                {
+                  "chord": {
+                    "root": "F",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    0,
+                    4,
+                    7
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "D",
+                    "quality": "m"
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    3,
+                    7,
+                    12
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                }
               ]
             }
           ],
@@ -1113,8 +2811,44 @@
               "id": "progression",
               "name": "Progression",
               "events": [
-                {"chord": {"root": "C", "quality": ""}, "octave": 4, "inversion": 0, "custom": [0, 4, 7], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "F", "quality": ""}, "octave": 4, "inversion": 0, "custom": [-5, 0, 4], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+                {
+                  "chord": {
+                    "root": "C",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    0,
+                    4,
+                    7
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "F",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    -5,
+                    0,
+                    4
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                }
               ]
             }
           ],
@@ -1129,8 +2863,44 @@
               "id": "progression",
               "name": "Progression",
               "events": [
-                {"chord": {"root": "C", "quality": ""}, "octave": 4, "inversion": 0, "custom": [0, 4, 7], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "G", "quality": ""}, "octave": 4, "inversion": 0, "custom": [-8, -5, 0], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+                {
+                  "chord": {
+                    "root": "C",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    0,
+                    4,
+                    7
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "G",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    -8,
+                    -5,
+                    0
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                }
               ]
             }
           ],
@@ -1145,8 +2915,44 @@
               "id": "progression",
               "name": "Progression",
               "events": [
-                {"chord": {"root": "G", "quality": ""}, "octave": 4, "inversion": 0, "custom": [0, 4, 7], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "D", "quality": ""}, "octave": 4, "inversion": 0, "custom": [4, 7, 12], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+                {
+                  "chord": {
+                    "root": "G",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    0,
+                    4,
+                    7
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "D",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    4,
+                    7,
+                    12
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                }
               ]
             }
           ],
@@ -1226,8 +3032,44 @@
               "id": "progression",
               "name": "Progression",
               "events": [
-                {"chord": {"root": "D", "quality": ""}, "octave": 4, "inversion": 0, "custom": [0, 4, 7], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "D", "quality": "m"}, "octave": 4, "inversion": 0, "custom": [0, 3, 7], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+                {
+                  "chord": {
+                    "root": "D",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    0,
+                    4,
+                    7
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "D",
+                    "quality": "m"
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    0,
+                    3,
+                    7
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                }
               ]
             }
           ],
@@ -1242,8 +3084,44 @@
               "id": "progression",
               "name": "Progression",
               "events": [
-                {"chord": {"root": "E", "quality": ""}, "octave": 4, "inversion": 0, "custom": [4, 7, 12], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "E", "quality": "m"}, "octave": 4, "inversion": 0, "custom": [3, 7, 12], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+                {
+                  "chord": {
+                    "root": "E",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    4,
+                    7,
+                    12
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "E",
+                    "quality": "m"
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    3,
+                    7,
+                    12
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                }
               ]
             }
           ],
@@ -1323,10 +3201,82 @@
               "id": "progression",
               "name": "Progression",
               "events": [
-                {"chord": {"root": "C", "quality": ""}, "octave": 4, "inversion": 0, "custom": [0, 4, 7], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "F", "quality": ""}, "octave": 4, "inversion": 0, "custom": [-5, 0, 4], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "G", "quality": ""}, "octave": 4, "inversion": 0, "custom": [-8, -5, 0], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "C", "quality": ""}, "octave": 4, "inversion": 0, "custom": [0, 4, 7], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+                {
+                  "chord": {
+                    "root": "C",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    0,
+                    4,
+                    7
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "F",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    -5,
+                    0,
+                    4
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "G",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    -8,
+                    -5,
+                    0
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "C",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    0,
+                    4,
+                    7
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                }
               ]
             }
           ],
@@ -1341,10 +3291,82 @@
               "id": "progression",
               "name": "Progression",
               "events": [
-                {"chord": {"root": "C", "quality": ""}, "octave": 4, "inversion": 0, "custom": [0, 4, 7], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "G", "quality": ""}, "octave": 4, "inversion": 0, "custom": [-8, -5, 0], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "A", "quality": "m"}, "octave": 4, "inversion": 0, "custom": [-9, -5, 0], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "F", "quality": ""}, "octave": 4, "inversion": 0, "custom": [-5, 0, 4], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+                {
+                  "chord": {
+                    "root": "C",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    0,
+                    4,
+                    7
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "G",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    -8,
+                    -5,
+                    0
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "A",
+                    "quality": "m"
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    -9,
+                    -5,
+                    0
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "F",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    -5,
+                    0,
+                    4
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                }
               ]
             }
           ],
@@ -1359,10 +3381,82 @@
               "id": "progression",
               "name": "Progression",
               "events": [
-                {"chord": {"root": "C", "quality": ""}, "octave": 4, "inversion": 0, "custom": [0, 4, 7], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "A", "quality": "m"}, "octave": 4, "inversion": 0, "custom": [-9, -5, 0], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "F", "quality": ""}, "octave": 4, "inversion": 0, "custom": [-5, 0, 4], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "G", "quality": ""}, "octave": 4, "inversion": 0, "custom": [-8, -5, 0], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+                {
+                  "chord": {
+                    "root": "C",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    0,
+                    4,
+                    7
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "A",
+                    "quality": "m"
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    -9,
+                    -5,
+                    0
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "F",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    -5,
+                    0,
+                    4
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "G",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    -8,
+                    -5,
+                    0
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                }
               ]
             }
           ],
@@ -1377,10 +3471,82 @@
               "id": "progression",
               "name": "Progression",
               "events": [
-                {"chord": {"root": "G", "quality": ""}, "octave": 4, "inversion": 0, "custom": [0, 4, 7], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "D", "quality": ""}, "octave": 4, "inversion": 0, "custom": [4, 7, 12], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "E", "quality": "m"}, "octave": 4, "inversion": 0, "custom": [3, 7, 12], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "C", "quality": ""}, "octave": 4, "inversion": 0, "custom": [7, 12, 16], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+                {
+                  "chord": {
+                    "root": "G",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    0,
+                    4,
+                    7
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "D",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    4,
+                    7,
+                    12
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "E",
+                    "quality": "m"
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    3,
+                    7,
+                    12
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "C",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    7,
+                    12,
+                    16
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                }
               ]
             }
           ],
@@ -1395,9 +3561,63 @@
               "id": "progression",
               "name": "Progression",
               "events": [
-                {"chord": {"root": "D", "quality": "m"}, "octave": 4, "inversion": 0, "custom": [0, 3, 7], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "G", "quality": ""}, "octave": 4, "inversion": 0, "custom": [-5, 0, 4], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "C", "quality": ""}, "octave": 4, "inversion": 0, "custom": [4, 7, 12], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+                {
+                  "chord": {
+                    "root": "D",
+                    "quality": "m"
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    0,
+                    3,
+                    7
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "G",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    -5,
+                    0,
+                    4
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "C",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    4,
+                    7,
+                    12
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                }
               ]
             }
           ],
@@ -1412,10 +3632,82 @@
               "id": "progression",
               "name": "Progression",
               "events": [
-                {"chord": {"root": "A", "quality": "m"}, "octave": 4, "inversion": 0, "custom": [0, 3, 7], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "F", "quality": ""}, "octave": 4, "inversion": 0, "custom": [4, 7, 12], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "C", "quality": ""}, "octave": 4, "inversion": 0, "custom": [7, 12, 16], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "G", "quality": ""}, "octave": 4, "inversion": 0, "custom": [0, 4, 7], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+                {
+                  "chord": {
+                    "root": "A",
+                    "quality": "m"
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    0,
+                    3,
+                    7
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "F",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    4,
+                    7,
+                    12
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "C",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    7,
+                    12,
+                    16
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "G",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    0,
+                    4,
+                    7
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                }
               ]
             }
           ],
@@ -1495,10 +3787,82 @@
               "id": "progression",
               "name": "Progression",
               "events": [
-                {"chord": {"root": "C", "quality": ""}, "octave": 4, "inversion": 0, "custom": [0, 4, 7], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "A", "quality": "m"}, "octave": 4, "inversion": 0, "custom": [-9, -5, 0], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "F", "quality": ""}, "octave": 4, "inversion": 0, "custom": [-5, 0, 4], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "G", "quality": ""}, "octave": 4, "inversion": 0, "custom": [-8, -5, 0], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+                {
+                  "chord": {
+                    "root": "C",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    0,
+                    4,
+                    7
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "A",
+                    "quality": "m"
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    -9,
+                    -5,
+                    0
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "F",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    -5,
+                    0,
+                    4
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "G",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    -8,
+                    -5,
+                    0
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                }
               ]
             }
           ],
@@ -1513,10 +3877,82 @@
               "id": "progression",
               "name": "Progression",
               "events": [
-                {"chord": {"root": "C", "quality": ""}, "octave": 4, "inversion": 0, "custom": [0, 4, 7], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "F", "quality": ""}, "octave": 4, "inversion": 0, "custom": [-5, 0, 4], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "G", "quality": ""}, "octave": 4, "inversion": 0, "custom": [-8, -5, 0], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "C", "quality": ""}, "octave": 4, "inversion": 0, "custom": [0, 4, 7], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+                {
+                  "chord": {
+                    "root": "C",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    0,
+                    4,
+                    7
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "F",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    -5,
+                    0,
+                    4
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "G",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    -8,
+                    -5,
+                    0
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "C",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    0,
+                    4,
+                    7
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                }
               ]
             }
           ],
@@ -1531,10 +3967,82 @@
               "id": "progression",
               "name": "Progression",
               "events": [
-                {"chord": {"root": "C", "quality": ""}, "octave": 4, "inversion": 0, "custom": [0, 4, 7], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "G", "quality": ""}, "octave": 4, "inversion": 0, "custom": [-8, -5, 0], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "A", "quality": "m"}, "octave": 4, "inversion": 0, "custom": [-9, -5, 0], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "F", "quality": ""}, "octave": 4, "inversion": 0, "custom": [-5, 0, 4], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+                {
+                  "chord": {
+                    "root": "C",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    0,
+                    4,
+                    7
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "G",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    -8,
+                    -5,
+                    0
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "A",
+                    "quality": "m"
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    -9,
+                    -5,
+                    0
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "F",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    -5,
+                    0,
+                    4
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                }
               ]
             }
           ],
@@ -1549,10 +4057,82 @@
               "id": "progression",
               "name": "Progression",
               "events": [
-                {"chord": {"root": "G", "quality": ""}, "octave": 4, "inversion": 0, "custom": [0, 4, 7], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "D", "quality": ""}, "octave": 4, "inversion": 0, "custom": [4, 7, 12], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "E", "quality": "m"}, "octave": 4, "inversion": 0, "custom": [3, 7, 12], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "C", "quality": ""}, "octave": 4, "inversion": 0, "custom": [7, 12, 16], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+                {
+                  "chord": {
+                    "root": "G",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    0,
+                    4,
+                    7
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "D",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    4,
+                    7,
+                    12
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "E",
+                    "quality": "m"
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    3,
+                    7,
+                    12
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "C",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    7,
+                    12,
+                    16
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                }
               ]
             }
           ],
@@ -1567,9 +4147,63 @@
               "id": "progression",
               "name": "Progression",
               "events": [
-                {"chord": {"root": "D", "quality": "m"}, "octave": 4, "inversion": 0, "custom": [0, 3, 7], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "G", "quality": ""}, "octave": 4, "inversion": 0, "custom": [-5, 0, 4], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "C", "quality": ""}, "octave": 4, "inversion": 0, "custom": [4, 7, 12], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+                {
+                  "chord": {
+                    "root": "D",
+                    "quality": "m"
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    0,
+                    3,
+                    7
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "G",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    -5,
+                    0,
+                    4
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "C",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    4,
+                    7,
+                    12
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                }
               ]
             }
           ],
@@ -1584,10 +4218,82 @@
               "id": "progression",
               "name": "Progression",
               "events": [
-                {"chord": {"root": "A", "quality": "m"}, "octave": 4, "inversion": 0, "custom": [0, 3, 7], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "F", "quality": ""}, "octave": 4, "inversion": 0, "custom": [4, 7, 12], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "C", "quality": ""}, "octave": 4, "inversion": 0, "custom": [7, 12, 16], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "G", "quality": ""}, "octave": 4, "inversion": 0, "custom": [0, 4, 7], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+                {
+                  "chord": {
+                    "root": "A",
+                    "quality": "m"
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    0,
+                    3,
+                    7
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "F",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    4,
+                    7,
+                    12
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "C",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    7,
+                    12,
+                    16
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "G",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    0,
+                    4,
+                    7
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                }
               ]
             }
           ],
@@ -1670,9 +4376,63 @@
               "id": "progression",
               "name": "Progression",
               "events": [
-                {"chord": {"root": "D", "quality": ""}, "octave": 4, "inversion": 0, "custom": [4, 7, 12], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "D", "quality": "7"}, "octave": 4, "inversion": 0, "custom": [4, 7, 10], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "G", "quality": ""}, "octave": 4, "inversion": 0, "custom": [0, 4, 7], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+                {
+                  "chord": {
+                    "root": "D",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    4,
+                    7,
+                    12
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "D",
+                    "quality": "7"
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    4,
+                    7,
+                    10
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "G",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    0,
+                    4,
+                    7
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                }
               ]
             }
           ],
@@ -1687,9 +4447,63 @@
               "id": "progression",
               "name": "Progression",
               "events": [
-                {"chord": {"root": "G", "quality": ""}, "octave": 4, "inversion": 0, "custom": [0, 4, 7], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "G", "quality": "7"}, "octave": 4, "inversion": 0, "custom": [-2, 4, 7], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""},
-                {"chord": {"root": "C", "quality": ""}, "octave": 4, "inversion": 0, "custom": [4, 7, 12], "ticks": 384, "rh": "", "lh": "", "phase": "restart", "carry": false, "instructions": ""}
+                {
+                  "chord": {
+                    "root": "G",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    0,
+                    4,
+                    7
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "G",
+                    "quality": "7"
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    -2,
+                    4,
+                    7
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "C",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "custom": [
+                    4,
+                    7,
+                    12
+                  ],
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                }
               ]
             }
           ],
@@ -1753,25 +4567,220 @@
     {
       "id": "legacy-e7",
       "name": "Random inversion recall",
-      "type": "unstructured",
+      "type": "structured",
       "category": "Existing exercises",
-      "instructions": "Find a randomly selected major or minor chord in first or second inversion without first playing root position. Then select the closest voicing of another chord.",
+      "instructions": "Find the requested inversion before revealing guidance. Use Demo to check your answer.",
       "considerations": "Accuracy before speed. Say the notes aloud if needed.",
       "minutes": 5,
       "reference": "",
       "archived": false,
-      "variations": [],
+      "variations": [
+        {
+          "id": "recall",
+          "name": "Mixed inversion recall",
+          "sections": [
+            {
+              "id": "progression",
+              "name": "Recall",
+              "events": [
+                {
+                  "chord": {
+                    "root": "C",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 1,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "D",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 2,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "E",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 1,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "F",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 2,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "G",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 1,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "A",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 2,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "B",
+                    "quality": ""
+                  },
+                  "octave": 4,
+                  "inversion": 1,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "D",
+                    "quality": "m"
+                  },
+                  "octave": 4,
+                  "inversion": 2,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "E",
+                    "quality": "m"
+                  },
+                  "octave": 4,
+                  "inversion": 1,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "A",
+                    "quality": "m"
+                  },
+                  "octave": 4,
+                  "inversion": 2,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "C",
+                    "quality": "m"
+                  },
+                  "octave": 4,
+                  "inversion": 1,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                },
+                {
+                  "chord": {
+                    "root": "G",
+                    "quality": "m"
+                  },
+                  "octave": 4,
+                  "inversion": 2,
+                  "custom": null,
+                  "ticks": 384,
+                  "rh": "",
+                  "lh": "",
+                  "phase": "restart",
+                  "carry": false,
+                  "instructions": ""
+                }
+              ]
+            }
+          ],
+          "rhAllowed": [],
+          "lhAllowed": []
+        }
+      ],
       "stages": [
         {
           "id": "default",
           "name": "Random inversion recall",
-          "variation": "",
+          "variation": "recall",
           "section": "",
           "firstChord": 0,
           "lastChord": 0,
-          "key": "",
-          "rh": "",
-          "lh": "",
+          "key": "C",
+          "rh": "rh-block",
+          "lh": "lh-silence",
           "mode": "authored",
           "tempo": 60,
           "count": 1,
@@ -1781,44 +4790,30 @@
           "minutes": 5,
           "partial": 0,
           "instructions": "",
-          "success": ""
+          "success": "",
+          "exactTime": true
         }
-      ]
-    },
-    {
-      "id": "legacy-e8",
-      "name": "Song practice",
-      "type": "unstructured",
-      "category": "Existing exercises",
-      "instructions": "Apply the week’s skills to your current piece. Isolate difficult bars and loop them before playing through.",
-      "considerations": "Record troublesome transitions in session notes.",
-      "minutes": 10,
-      "reference": "",
-      "archived": false,
-      "variations": [],
-      "stages": [
-        {
-          "id": "default",
-          "name": "Song practice",
-          "variation": "",
-          "section": "",
-          "firstChord": 0,
-          "lastChord": 0,
-          "key": "",
-          "rh": "",
-          "lh": "",
-          "mode": "authored",
-          "tempo": 60,
-          "count": 1,
-          "completion": "time",
-          "reps": 4,
-          "retries": 0,
-          "minutes": 10,
-          "partial": 0,
-          "instructions": "",
-          "success": ""
-        }
-      ]
+      ],
+      "key": "C",
+      "keys": [
+        "C"
+      ],
+      "metre": "4/4",
+      "beatUnit": "crotchet",
+      "tempo": 60,
+      "count": 1,
+      "octave": 4,
+      "bassOctave": 3,
+      "rh": "rh-block",
+      "rhAllowed": [
+        "rh-block"
+      ],
+      "lh": "lh-silence",
+      "lhAllowed": [
+        "lh-silence"
+      ],
+      "assistanceDefault": "chart",
+      "randomRecall": true
     }
   ],
   "plans": [
@@ -2070,13 +5065,13 @@
             {
               "id": "default",
               "name": "Random inversion recall",
-              "variation": "",
+              "variation": "recall",
               "section": "",
               "firstChord": 0,
               "lastChord": 0,
-              "key": "",
-              "rh": "",
-              "lh": "",
+              "key": "C",
+              "rh": "rh-block",
+              "lh": "lh-silence",
               "mode": "authored",
               "tempo": 60,
               "count": 1,
@@ -2086,7 +5081,8 @@
               "minutes": 5,
               "partial": 0,
               "instructions": "",
-              "success": ""
+              "success": "",
+              "exactTime": true
             }
           ]
         }
