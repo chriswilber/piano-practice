@@ -89,7 +89,7 @@ const Studio = (() => {
         const view = $('view');
         view.innerHTML = `<h2>Practice</h2>
             ${active ? `<article><h3>Session in progress</h3><p>${esc(active.title)} · Stage ${idx+1} of ${active.sections.length}</p>
-                <button data-practice="resume">Resume practice</button></article>` : ''}
+                <div class="row"><button data-practice="resume">Resume practice</button><button class="alt" data-practice="end">End session</button></div></article>` : ''}
             <article><h3>Current practice plan</h3>
                 ${selected ? `<h4>${esc(selected.name)}</h4><p class="practice-summary">${esc(planSummary(selected))}</p>
                     <button data-practice="start">Start practice</button>` :
@@ -101,12 +101,13 @@ const Studio = (() => {
                     '<button data-practice="planner">Open Practice planner</button>'}
             </article><article><h3>Practise an individual lesson</h3>
                 ${lessons.length ? `<label>Lesson<select id="choosePracticeLesson">${nameList(lessons,'')}</select></label>
-                    <button data-practice="lesson">Practise selected lesson</button>` : '<p>Create a lesson or open Import into library to import practice material.</p>'}
+                    <div style="margin-top:12px"><button data-practice="lesson">Practise selected lesson</button></div>` : '<p>Create a lesson or open Import into library to import practice material.</p>'}
             </article><p id="practiceMessage" role="status"></p>`;
         for (const control of view.querySelectorAll('[data-practice]')) control.onclick = () => {
             try {
                 const action = control.dataset.practice;
                 if (action === 'resume') return resumeSession();
+                if (action === 'end') return endSession();
                 if (action === 'start') return startPlan(selected);
                 if (action === 'planner') return go('Practice planner');
                 if (action === 'lesson') return startLesson(lesson($('choosePracticeLesson').value));
