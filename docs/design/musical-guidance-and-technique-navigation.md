@@ -1,5 +1,12 @@
 # Musical guidance and technique navigation
 
+## Current action-oriented guidance and assistance — Release 43
+
+Release 40 (83b993768343) refines the notation below: communicate required pianist actions, not internal event lifetimes. Notes continue unless otherwise indicated; dash means no new strike, repeated strikes show the pitch again, simultaneous attacks are grouped. Suppress ordinary continuation arrows and redundant subdivision labels; use proportional timing and held-note lanes only when they clarify genuinely overlapping complex figures. The existing sus2 wireframe remains the complex-figure baseline, not a requirement for ordinary beats.
+
+Initial assistance is a configurable lesson default. Structured random inversion recall shows shuffled chord/inversion prompts, chart only and hints hidden initially; guidance and Demo remain available on demand. Changes in that lesson must not modify global display preferences. Acceptance: D3 on beats 1 and 3, dashes on 2 and 4; held fifth with four moving semiquavers; passing bass, simultaneous strikes, repeated pitches and mixed metres; recall prompts reveal no pitches initially, can reveal assistance and demonstrate, and leave global preferences unchanged. Implementation references: f970dced1767, 5ef9b336b82a, c86a2ad190d8, 83b993768343. Physical acceptance open.
+
+
 Agreed 6 December 2026, following physical iPad feedback on the Technique edition of Life Before. Presentation refinement; reuse existing resolved musical events, chart, assistance settings, technique library and transport. No schema or musical arrangement changes intended.
 
 ## Beat guidance
