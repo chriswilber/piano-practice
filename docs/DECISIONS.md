@@ -1,5 +1,18 @@
 # Significant design decisions
 
+## Release 43 reconciliation — agreed 7 December 2026
+
+- Recording extends the single practice transport, not a separate activity. Play & record, shared Pause/Continue and Stop, natural completion, successful replacement only, one take per stage, no Demo/editor capture. Preserve accounting. See [transport](design/musical-preview-and-transport.md); 2e7d8f8d871e, 3cca09657935.
+- Guidance describes actions rather than event lifetimes; ordinary holds implicit, complex timing only when useful. Lesson-local initial assistance and random structured inversion recall do not change global preferences. See [guidance](design/musical-guidance-and-technique-navigation.md); 83b993768343, f970dced1767.
+- Every unfinished session requires explicit resolution before replacement, superseding Release 24 automatic replacement of untouched sessions. Plan selection independent; End session opens review; origin return with Home fallback. See [navigation](design/application-navigation-and-ui.md); 645070ee2eca, d4a2b63599b6, 1593d56be466.
+- Pre-production: remove temporary exercise migration, retain local content and history, structured optional starter, distinguish sustain variants. See [library](design/library-consolidation.md); d7af257db7e0, cfd084889cd3, 9f6bfaf37b50.
+- Separate History, Import into library, Backup/Restore and Settings; guarded typed RESET with backup offer, remove app data/preferences/samples but retain installed shell. See [data exchange](design/data-exchange.md); d74ce711d92d, 1197f37e56f6, 3d8462737ad6.
+- Shared form alignment, responsive 44px minimum controls, British English, unchanged app name. Loaded release displayed on Home and Settings. See [navigation](design/application-navigation-and-ui.md); 945ae7131ada, 32b4570642e1.
+- Committed, Published and Accepted are distinct. User owns physical acceptance; documentation reconciliation is part of definition of done for behavioural releases. GitHub authoritative. Publication delays alone do not establish caching defects.
+
+Baseline: 9be2c0016c39b6965dae847f26376ee5be32dc91. No code changes or release increment; acceptance remains open.
+
+
 | Decision | Rationale |
 | --- | --- |
 | Static browser app with in-memory working state and localStorage | A personal practice tool can run offline after the first online load. Browser-local data and manual JSON transfer supersede server-side persistence and automatic sync. |
