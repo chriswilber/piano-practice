@@ -1,5 +1,10 @@
 # Musical guidance and technique navigation
 
+## Held-note onset correction (7 December 2026)
+
+Render each resolved attack once at its actual onset. Independently held notes overlapping other same-hand attacks use one labelled onset and an aligned continuation lane without repeated pitch labels; continuation ends at actual release. Ordinary sustained notes need no continuation marks. Genuine restrikes retain fresh labels even at same pitch; do not deduplicate by pitch alone. At a selected passage or bar boundary distinguish an already-held pitch from a new authored attack; playback rearticulation for seeking is not a new authored onset. Use actual hit identity/timing, not per-beat clipped fragments, and preserve simultaneous groups, active highlighting, compact layout and subdivision alignment. Imagine C bar: one C2 onset, four C3 offbeat attacks; F bar one F2 onset and three C3 offbeat attacks, including final bar. Sus2 held fifth plus four moving semiquavers remains legible. No change to resolved hits or audio for this defect. Main chart uses independent harmonic segments; all symbols visible regardless of assistance. See [musical model](musical-model.md). Acceptance open.
+
+
 ## Current action-oriented guidance and assistance — Release 43
 
 Release 40 (83b993768343) refines the notation below: communicate required pianist actions, not internal event lifetimes. Notes continue unless otherwise indicated; dash means no new strike, repeated strikes show the pitch again, simultaneous attacks are grouped. Suppress ordinary continuation arrows and redundant subdivision labels; use proportional timing and held-note lanes only when they clarify genuinely overlapping complex figures. The existing sus2 wireframe remains the complex-figure baseline, not a requirement for ordinary beats.
