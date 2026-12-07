@@ -1,5 +1,10 @@
 # Chord chart and practice screen redesign
 
+## Current presentation — Release 43
+
+The [action-oriented guidance and lesson assistance requirements](musical-guidance-and-technique-navigation.md) supersede conflicting historical notation below. Show actual pitches, group simultaneous attacks, dash for no new strike, meaningful complex timing only. Random recall is an explicit exception to the earlier no-inversion-label rule. Lesson-local assistance defaults do not alter global preferences. Use [unified transport](musical-preview-and-transport.md). Physical acceptance remains open.
+
+
 Agreed design from 5 December 2026. Release 11 implementation and browser results are recorded in [Chord chart and practice guidance](chord-chart.md). Physical iPad acceptance remains open. Development estimate: 5.2 PTUs (informal).
 
 ## Purpose
