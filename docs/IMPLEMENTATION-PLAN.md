@@ -115,3 +115,6 @@ Estimated 2 incremental PTUs. Home secondary navigation now History, Import into
 
 ### Release 34 — practice return and migrated exercises
 Return to launch module after save/discard or leaving active practice; in-memory origin defaults to Home. Optional targeted exercise upgrade uses seven existing structured starter lessons, preserves IDs and archive state, includes dependent plan stage defaults and validates the candidate atomically through existing import preview/confirmation. Random inversion recall and generic song practice remain written exercises. No automatic replacement or history migration. Source review only; device acceptance and import validation against actual user library pending.
+
+### Release 35 — recall and starter material cleanup
+Structured inversion recall added to starter and targeted upgrade; session prompts shuffled, chart shows inversion, assistance defaults to chart only and hints off, user can change display without altering global preference. Generic song practice removed from starter only. Rhythm audit found same onset patterns with different holdToChordEnd semantics; retained and renamed held variants rather than changing playback or IDs. Existing local content untouched until explicit import. Runtime validation and physical acceptance pending.
