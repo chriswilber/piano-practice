@@ -124,3 +124,6 @@ Removed the targeted exercise upgrade UI, import branch and bundle. Current stru
 
 ### Release 40 — action-oriented guidance
 Suppress continuation-only rows and same-pitch restrike overlap in ordinary guidance. Retain independent held pitches alongside moving attacks and proportional timing for complex figures. No playback changes. Acceptance: bass D3 on beats 1/3, dash on 2/4; Sus2 held fifth with four moving semiquavers; passing bass and simultaneous chord strikes. Source review only; runtime and device acceptance pending.
+
+### Release 41 — unfinished session safeguards
+Practice home offers End session via existing review. Every replacement requires explicit save/discard/resume/cancel even with no recorded work. Selecting current plan remains independent of starting practice. Source review only; verify selection, cancellation, saving, discarding and resume on device.
