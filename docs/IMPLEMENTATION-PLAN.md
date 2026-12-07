@@ -112,3 +112,6 @@ Compact notation implementation: estimated 5 incremental PTUs. Source changes co
 
 ### Release 33 — secondary navigation and data management
 Estimated 2 incremental PTUs. Home secondary navigation now History, Import into library, Backup/Restore, Settings. Dedicated import and backup views reuse existing previewImport, exportData, restore and exportReview handlers; review export is in History. Existing responsive wrapping and Home navigation retained. Source review only; runtime import/restore regression and physical iPad/iPhone acceptance pending. No data format, storage, engine or session changes.
+
+### Release 34 — practice return and migrated exercises
+Return to launch module after save/discard or leaving active practice; in-memory origin defaults to Home. Optional targeted exercise upgrade uses seven existing structured starter lessons, preserves IDs and archive state, includes dependent plan stage defaults and validates the candidate atomically through existing import preview/confirmation. Random inversion recall and generic song practice remain written exercises. No automatic replacement or history migration. Source review only; device acceptance and import validation against actual user library pending.
