@@ -11,7 +11,7 @@ const Music = (() => {
     const units = {semibreve:384, minim:192, 'dotted crotchet':144, crotchet:96, quaver:48, semiquaver:24};
     const qualities = {
         '':[0,4,7], m:[0,3,7], dim:[0,3,6], aug:[0,4,8],
-        '7':[0,4,7,10], maj7:[0,4,7,11], m7:[0,3,7,10], sus2:[0,2,7], sus4:[0,5,7]
+        '7':[0,4,7,10], add9:[0,4,7,14], maj7:[0,4,7,11], m7:[0,3,7,10], sus2:[0,2,7], sus4:[0,5,7]
     };
     const naturals = {C:0,D:2,E:4,F:5,G:7,A:9,B:11};
     const sharpNames = ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
@@ -40,7 +40,7 @@ const Music = (() => {
     }
 
     function parseChord(text) {
-        const match = String(text).trim().match(/^([A-Ga-g][#♯b♭]?)(maj7|m7|sus2|sus4|dim|aug|m|7)?$/);
+        const match = String(text).trim().match(/^([A-Ga-g][#♯b♭]?)(add9|maj7|m7|sus2|sus4|dim|aug|m|7)?$/);
         need(match, 'Unsupported chord: ' + text + '. Try C, Am, Bdim, Caug, G7, Cmaj7, Am7 or Csus4.');
         return {root:parseNote(match[1]).name, quality:match[2] || ''};
     }
@@ -81,6 +81,7 @@ const Music = (() => {
             const offset = i + event.inversion;
             return sequence[offset % sequence.length] + (offset >= sequence.length ? 12 : 0);
         });
+        if (!event.custom) for (let i=1;i<intervals.length;i++) while(intervals[i]<=intervals[i-1]) intervals[i]+=12;
         const rh = intervals.map(distance => base + distance);
         const bassOctave = event.bassOctave ?? lesson.bassOctave;
         const lhRoot = base - (event.octave - bassOctave) * 12;
