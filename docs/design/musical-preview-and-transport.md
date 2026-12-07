@@ -1,5 +1,14 @@
 # Musical preview and transport separation
 
+## Current requirements — Release 43 reconciliation (7 December 2026)
+
+The original Release 14 requirements and verification below are historical; independent demo/practice transports and independent demo settings are superseded by the unified workspace decision of 6 December and integrated recording decision of 7 December. One chart, passage, tempo, repetition, count-in, metronome, highlighting, guidance and transport serve Play and Demo. Editor previews use the same musical resolution with unsaved validated edits, demo only, without practice accounting.
+
+In Play mode, Play starts ordinary practice; Play & record starts the same transport with microphone capture after permission. Pause / Continue controls both playback and capture; Stop and natural completion finalise capture. No independent recording transport. One take per stage; ordinary Play leaves it unchanged; replacement is committed only after successful capture, preserving the previous take on denial, failure or empty audio. Demo and editor previews cannot record. Preserve review playback, history snapshots and existing accounting: Demo contributes elapsed activity but not active playing time or eligible completion; pauses/configuration excluded.
+
+Acceptance (open): compare ordinary and recorded playback for identical passage/count-in/tempo/repetitions/click/guidance; test permission denial, empty/error capture, pause/continue, stop while paused, natural completion, replacement, ordinary playback retaining take, stage isolation, review/history/backup round trip and Demo/editor exclusion. Test navigation and settings changes during capture, including paused passage changes; no orphaned microphone or capture. Verify physical iPad and browser separately. Implementation: 2e7d8f8d871e, 3cca09657935; Release 43 baseline 9be2c0016c39b6965dae847f26376ee5be32dc91.
+
+
 Agreed 5 December 2026. Implemented in release 14. Physical iPad acceptance remains open.
 
 ## Purpose and current gap
