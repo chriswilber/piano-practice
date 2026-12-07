@@ -296,7 +296,7 @@ const ChordChart = (() => {
                         let lane=lanes.find(l=>l.end<=start);
                         if(!lane){lane={end:0,items:[]};lanes.push(lane);}
                         lane.end=finish;
-                        const label=g.notes.length>1?'('+g.notes.map(compactNote).join('')+')':compactNote(g.notes[0]);
+                        const label=g.tick<tick?'':g.notes.length>1?'('+g.notes.map(compactNote).join('')+')':compactNote(g.notes[0]);
                         const sustained=attacks.some(h=>independentHold(g,h));
                         lane.items.push('<span class="chart-group chart-text-strike" '+attrs(g)+' style="left:'+percent(start)+'%;width:'+(percent(finish)-percent(start))+'%" title="'+esc(g.notes.map(p=>pitchLabel(p,key)).join(' '))+'">'+label+(sustained?'<span class="chart-continuation" aria-label="continues">→</span>':'')+'</span>');
                     }
