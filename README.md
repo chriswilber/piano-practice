@@ -126,6 +126,8 @@ Under **Data & review → Import content JSON**, select the file and review
 the preview. Matching IDs are kept unless you explicitly choose to replace
 them. A full backup is separate and restores the entire local copy.
 
+For older lesson exports, see [Converting lessons to v4](docs/LESSON-CONVERSION-V4.md).
+
 For authoring outside the app, start with the [example content file](example-content.json)
 and use the [content schema](content-schema.json) for field names.
 The app also checks musical compatibility and references when importing.

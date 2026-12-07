@@ -2,10 +2,10 @@
 
 ## v4 harmonic timeline refinement
 
-The [v4 musical model](musical-model.md) and [candidate schema](harmonic-content-schema-v4.json) supersede v3 content format for the next implementation. Technique windows remain performance-span-local; validate active harmony throughout the window and reject incompatible harmonic root/quality changes or mismatched performance root. Preserve independent note durations and existing replacement semantics. The Sus2 fill is a decoration and need not declare a harmonic change. No runtime change yet.
+The [v4 musical model](musical-model.md) and [v4 content schema](../../content-schema.json) supersede v3 content format in Release 45. Technique windows remain performance-span-local; validate active harmony throughout the window and reject incompatible harmonic root/quality changes or mismatched performance root. Preserve independent note durations and existing replacement semantics. The Sus2 fill is a decoration and need not declare a harmonic change.
 
 
-Status: supported by runtime importer; acceptance testing ongoing. The complete candidate schema is [technique-content-schema.json](technique-content-schema.json). Existing version 3 bundles gain optional techniques; missing means empty. Existing fields remain valid. All IDs are stable. Include associated lesson and rhythm dependencies in standalone bundles. Technique-to-example-lesson and lesson-to-technique references may form a cycle; validate after merging the entire bundle.
+Earlier v3 contract for reference. The complete candidate schema is [technique-content-schema.json](technique-content-schema.json). Existing version 3 bundles gain optional techniques; missing means empty. Existing fields remain valid. All IDs are stable. Include associated lesson and rhythm dependencies in standalone bundles. Technique-to-example-lesson and lesson-to-technique references may form a cycle; validate after merging the entire bundle.
 
 ## Technique record
 

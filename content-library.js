@@ -16,8 +16,8 @@ const ContentLibrary = (() => {
     }
 
     function inspect(bundle,state) {
-        M.need(bundle?.format === 'piano-studio-content' && [1,2,M.version].includes(bundle.version),
-            'Choose a supported Piano Practice Studio content file.');
+        M.need(bundle?.format === 'piano-studio-content' && bundle.version === M.version,
+            'Choose a Piano Practice Studio v4 content file. Convert older lesson packages before importing.');
         return Object.fromEntries(kinds.map(kind => {
             const items = kind === 'techniques' ? bundle[kind] ?? [] : bundle[kind];
             M.need(Array.isArray(items), 'Missing ' + kind + ' list.');
@@ -37,6 +37,7 @@ const ContentLibrary = (() => {
     function merge(state,groups,replace = false) {
         const next = M.copy(state);
         next.techniques ??= [];
+        next.version = M.version;
         for (const kind of kinds) for (const {item,status} of groups[kind]) {
             if (status === 'add') next[kind].push(M.copy(item));
             if (status === 'different' && replace) next[kind][next[kind].findIndex(entry => entry.id === item.id)] = M.copy(item);
@@ -46,7 +47,7 @@ const ContentLibrary = (() => {
     }
 
     function upgradeState(state) {
-        M.need([1,2,M.version].includes(state?.version),'Unsupported lesson data version.');
+        M.need([1,2,3,M.version].includes(state?.version),'Unsupported lesson data version.');
         return {...M.copy(state),techniques:M.copy(state.techniques || []),version:M.version};
     }
 
@@ -89,10 +90,15 @@ const ContentLibrary = (() => {
     function migrate(snapshot) {
         M.need(validBackup(snapshot),'Choose a full Piano Practice Studio JSON backup.');
         if (snapshot.schemaVersion === schemaVersion) {
-            M.validateState(snapshot.music);
-            if (!Object.hasOwn(snapshot,'suppliedSeen')) return {...snapshot,music:upgradeState(snapshot.music)};
+            const music = snapshot.music;
+            M.need([1,2,3,M.version].includes(music?.version) &&
+                kinds.every(kind => kind === 'techniques' && music[kind] === undefined || Array.isArray(music[kind])),
+                'Unsupported musical library in backup.');
+            // Historical sessions carry their own snapshots, independently of the current content contract.
+            if (music.version === M.version) M.validateState(music);
+            if (!Object.hasOwn(snapshot,'suppliedSeen') && music.techniques !== undefined) return snapshot;
             const {suppliedSeen,...saved} = snapshot;
-            return {...saved,music:upgradeState(saved.music)};
+            return {...saved,music:{...music,techniques:music.techniques ?? []}};
         }
         const music = snapshot.music === undefined ? emptyState() : upgradeState(snapshot.music);
         if (!M.get(music.rhythms,silence.id)) music.rhythms.push(M.copy(silence));

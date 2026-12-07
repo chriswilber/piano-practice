@@ -164,7 +164,8 @@ const ChordChart = (() => {
         const aligned = sourceStart % bar === 0;
         const firstSourceBar = Math.floor(sourceStart / bar) + 1;
         const endings = new Map((layout.endings || []).map(ending => [ending.bar,ending.number]));
-        let eventIndex = 0;
+        let eventIndex = 0, harmonyIndex = 0, voicingIndex = 0;
+        const voicings = score.blockEvents || score.events;
         let ending;
         if (aligned) for (let previous = 1; previous < firstSourceBar; previous++) {
             ending = endings.get(previous) ?? ending;
@@ -175,9 +176,19 @@ const ChordChart = (() => {
             const sourceBar = aligned ? firstSourceBar + measures.length : 0;
             const segments = [];
             const annotations = [];
+            const performance = [];
+            for (let index = voicingIndex; voicings[index]?.start < end; index++) {
+                const event = voicings[index];
+                performance.push({event,from:Math.max(start,event.start),to:Math.min(end,event.end)});
+                if (event.end <= end) voicingIndex++;
+            }
+            for (let index = harmonyIndex; score.harmonies[index]?.start < end; index++) {
+                const harmony = score.harmonies[index];
+                segments.push({harmony,index,from:Math.max(start,harmony.start),to:Math.min(end,harmony.end)});
+                if (harmony.end <= end) harmonyIndex++;
+            }
             for (let index = eventIndex; score.events[index]?.start < end; index++) {
                 const event = score.events[index];
-                segments.push({event,index,from:Math.max(start,event.start),to:Math.min(end,event.end)});
                 for (const hint of hints[index]) {
                     const tick = event.start + hint.offset;
                     if (tick >= start && tick < end && !hint.hidden && !hint.orphan && hint.text) {
@@ -189,7 +200,7 @@ const ChordChart = (() => {
             const number = endings.get(sourceBar);
             ending = number ?? ending;
             const repeatEnd = layout.repeatEnds?.includes(sourceBar) && end === start+bar;
-            measures.push({start,end,segments,annotations,sourceBar,number,ending,repeatEnd,
+            measures.push({start,end,segments,performance,annotations,sourceBar,number,ending,repeatEnd,
                 repeatStart:layout.repeatStarts?.includes(sourceBar),lineBreak:layout.breaks?.includes(sourceBar)});
             if (repeatEnd) ending = undefined;
         }
@@ -223,12 +234,12 @@ const ChordChart = (() => {
                 return `<span class="chart-hint" style="grid-area:${row+1}/${from+1}/auto/${to+1};text-align:${anchor === from ? 'left' : 'right'}" data-review="${hint.review}">${hint.technique && interactive ? techniqueLink(hint.technique,hint.text) : esc(hint.text)}${hint.review ? ' <span title="Review this wording">⚑</span>' : ''}</span>`;
             }).join('');
             const startsEnding = measure.number || (line.length === 0 && measure.ending);
-            const label = 'Bar ' + (index+1) + ', ' + measure.segments.map(segment => segment.event.name).join(', ');
+            const label = 'Bar ' + (index+1) + ', ' + measure.segments.map(segment => segment.harmony.name).join(', ');
             line.push(`<div class="chart-measure" ${interactive ?
                 `role="button" tabindex="0" data-chart-bar="${index}" aria-label="${esc(label)}"` : ''}>
                 <div class="chart-ending ${measure.ending ? 'chart-ending-mark' : ''} ${startsEnding ? 'chart-ending-start' : ''}">${startsEnding ? measure.ending + '.' : ''}</div>
                 <div class="chart-symbols" style="grid-template-columns:${chordGrid}">
-                    ${measure.segments.map(({event,index}) => `<span class="chart-symbol" data-chart-chord="${index}">${esc(event.name+(chart.recall?' · '+(event.inversion===1?'1st':'2nd')+' inversion':''))}</span>`).join('')}
+                    ${measure.segments.map(({harmony,index}) => `<span class="chart-symbol" data-chart-chord="${index}">${esc(harmony.name+(chart.recall?' · '+(harmony.inversion===1?'1st':'2nd')+' inversion':''))}</span>`).join('')}
                     ${measure.repeatStart ? '<span class="chart-repeat chart-repeat-start" role="img" aria-label="Repeat start">:</span>' : ''}
                     ${measure.repeatEnd ? '<span class="chart-repeat chart-repeat-end" role="img" aria-label="Repeat end">:</span>' : ''}
                 </div><div class="chart-hints">${annotations}</div>
@@ -238,22 +249,39 @@ const ChordChart = (() => {
     }
 
     function prepareGuidance(chart) {
-        for (const measure of chart.measures) {
-            measure.groups={lh:[],rh:[]};
-            for(const hit of chart.rhythm.hits) if(hit.tick<measure.end && hit.end>measure.start) measure.groups[hit.hand].push(hit);
+        const independent = {lh:new Set(),rh:new Set()};
+        const sounding = {lh:[],rh:[]};
+        for (const hit of chart.rhythm.hits) {
+            const earlier = sounding[hit.hand].filter(previous => previous.end > hit.tick);
+            for (const previous of earlier) {
+                if (previous.tick < hit.tick) {
+                    for (const pitch of previous.notes) if (!hit.notes.includes(pitch)) {
+                        independent[hit.hand].add(previous.tick + ':' + previous.end + ':' + pitch);
+                    }
+                }
+            }
+            earlier.push(hit);
+            sounding[hit.hand] = earlier;
         }
+        for (const measure of chart.measures) {
+            measure.groups = {lh:[],rh:[]};
+            for (const hit of chart.rhythm.hits) if (hit.tick < measure.end && hit.end > measure.start) {
+                measure.groups[hit.hand].push(hit);
+            }
+        }
+        chart.independent = independent;
     }
 
     function guidance(chart, barIndex) {
         const {score,key} = chart;
         const measure = chart.measures[barIndex];
-        const grid = new Set([measure.start,measure.end,...measure.segments.map(segment => segment.from)]);
+        const grid = new Set([measure.start,measure.end,...measure.performance.map(segment => segment.from)]);
         for (let tick = measure.start; tick < measure.end; tick += score.metre.beat) grid.add(tick);
         const positions = [...grid].sort((a,b) => a-b);
         const playingNotes = new Set();
         const rows = positions.slice(0,-1).map((tick,index) => {
             const end = positions[index+1];
-            const {event,from,index:chordIndex} = measure.segments.find(segment => tick < segment.to);
+            const {event,from} = measure.performance.find(segment => tick < segment.to);
             if (event.sectionInstructions) playingNotes.add(event.sectionInstructions);
             if (event.instructions) playingNotes.add(event.instructions);
             function handCell(hand) {
@@ -271,25 +299,20 @@ const ChordChart = (() => {
                     if(!strike){strike={tick:g.tick,end:g.end,notes:[],fingers:[]};strikes.push(strike);}
                     g.notes.forEach((p,i)=>{strike.notes.push(p);strike.fingers.push(g.fingers?.[i]);});
                 }
-                // Guidance describes new actions. Earlier notes are implicit unless
-                // an independently held pitch overlaps new, differently pitched strikes.
-                const attacks = strikes.filter(g=>g.tick>=tick);
-                const independentHold = (g,h) => g.tick<h.tick && g.end>h.tick &&
-                    g.notes.some(p=>!h.notes.includes(p));
-                const relevant = strikes.filter(g=>g.tick>=tick ||
-                    attacks.some(h=>independentHold(g,h)));
-                const complex = attacks.length>0 && (
-                    relevant.some(g=>attacks.some(h=>independentHold(g,h))) ||
+                const held = g => g.notes.some(pitch => chart.independent[hand].has(g.tick + ':' + g.end + ':' + pitch));
+                const attacks = strikes.filter(g => g.tick >= tick);
+                const relevant = strikes.filter(g => g.tick >= tick || held(g));
+                const complex = relevant.some(held) ||
                     attacks.some((g,i)=>attacks.some((h,j)=>i!==j&&g.tick===h.tick&&g.end!==h.end)) ||
                     attacks.some(g=>g.tick!==tick&&g.tick!==tick+(end-tick)/2) ||
-                    attacks.some((g,i)=>i>0&&g.tick>attacks[i-1].end));
+                    attacks.some((g,i)=>i>0&&g.tick>attacks[i-1].end);
                 const compactNote=p=>esc(hand==='rh'&&!ambiguous.has(p)&&(event.rh.includes(p)|| (event.rh.length&&p>=Math.min(...event.rh)&&p<=Math.max(...event.rh)))?M.pitchName(p,key):note(p));
                 let body;
                 if(complex) {
                     const lanes=[];
                     const boundaries=[...new Set([tick,end,...relevant.flatMap(g=>[Math.max(tick,g.tick),Math.min(end,g.end)])])].sort((a,b)=>a-b);
                     const step=Math.min(...boundaries.slice(1).map((v,i)=>v-boundaries[i]));
-                    const width=Math.max(3, (end-tick)/step*1.5);
+                    const width=Math.min(12,Math.max(3, (end-tick)/step*1.5));
                     const percent=t=>100*(t-tick)/(end-tick);
                     for(const g of [...relevant].sort((a,b)=>a.tick-b.tick||b.end-a.end)) {
                         const start=Math.max(tick,g.tick), finish=Math.min(end,g.end);
@@ -297,7 +320,7 @@ const ChordChart = (() => {
                         if(!lane){lane={end:0,items:[]};lanes.push(lane);}
                         lane.end=finish;
                         const label=g.tick<tick?'':g.notes.length>1?'('+g.notes.map(compactNote).join('')+')':compactNote(g.notes[0]);
-                        const sustained=attacks.some(h=>independentHold(g,h));
+                        const sustained=held(g);
                         lane.items.push('<span class="chart-group chart-text-strike" '+attrs(g)+' style="left:'+percent(start)+'%;width:'+(percent(finish)-percent(start))+'%" title="'+esc(g.notes.map(p=>pitchLabel(p,key)).join(' '))+'">'+label+(sustained?'<span class="chart-continuation" aria-label="continues">→</span>':'')+'</span>');
                     }
                     const labels=[...new Set([tick,...attacks.map(g=>g.tick)])].sort((a,b)=>a-b);
@@ -308,10 +331,10 @@ const ChordChart = (() => {
                 }
                 return '<td>'+(hand==='rh'&&tick===from&&tick!==measure.start?'<div class="chart-voicing">'+esc(voicing(event,key))+'</div>':'')+(!complex&&hints.size?hintLine:'')+'<div class="chart-rhythm'+(complex?' chart-rhythm-complex':'')+'">'+body+'</div></td>';
             }
-            return `<tr data-guidance-chord="${chordIndex}" data-beat="${Math.floor(tick/score.metre.beat)}"><th scope="row">${esc(beatLabel(tick,score.metre))}</th>${handCell('lh')}${handCell('rh')}</tr>`;
+            return `<tr data-guidance-start="${tick}" data-guidance-end="${end}"><th scope="row">${esc(beatLabel(tick,score.metre))}</th>${handCell('lh')}${handCell('rh')}</tr>`;
         }).join('');
         return `<h4>Bar ${barIndex+1} guidance</h4><table><thead><tr><th scope="col">Beat</th>
-            <th scope="col">Left hand</th><th scope="col">Right hand<div class="chart-voicing">${esc(voicing(measure.segments[0].event,key))}</div></th></tr></thead><tbody>${rows}</tbody></table>
+            <th scope="col">Left hand</th><th scope="col">Right hand<div class="chart-voicing">${esc(voicing(measure.performance[0].event,key))}</div></th></tr></thead><tbody>${rows}</tbody></table>
             ${[...playingNotes].map(note => `<p class="chart-playing-note">${esc(note)}</p>`).join('')}`;
     }
 

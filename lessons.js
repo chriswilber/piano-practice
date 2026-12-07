@@ -71,6 +71,7 @@ const Studio = (() => {
     const readInts = value => String(value).split(/[ ,]+/).filter(Boolean).map(Number);
 
     function write(next) {
+        next = {...next,version:M.version};
         M.validateState(next);
         const currentPlanId = M.get(next.plans,data.currentPlanId) ? data.currentPlanId : '';
         commitData({...data,music:next,currentPlanId});
@@ -458,6 +459,7 @@ const Studio = (() => {
         const rhythmFields = (target, title) => hands.map(hand =>
             rhythmAssociation(hand,title + ' ' + hand.toUpperCase(),target,target === part ? 'section' : 'event-'+part.events.indexOf(target))).join('');
         const durations = [['bars','Bars'],['beats','Tempo beats (' + item.beatUnit + ')'],...unitPairs,['ticks','Ticks']];
+        const changeUnits = durations.slice(1);
         return `<div id="partForm">
             ${input('name','Section name',part.name)}${area('instructions','Section instructions',part.instructions)}
             <p id="chordDurationSummary" class="muted"></p>
@@ -468,8 +470,8 @@ const Studio = (() => {
                 const amount = event.durationAmount ?? event.ticks / (unit === 'bars' ? bar : unit === 'beats' ? M.units[item.beatUnit] : M.units[unit] || 1);
                 const base = (event.octave+1)*12 + M.parseNote(event.chord.root).chromatic;
                 const pitches = event.custom?.map(distance => M.pitchName(base+distance,item.key) + (Math.floor((base+distance)/12)-1)).join(' ');
-                return `<fieldset data-event="${i}"><legend>Chord ${i+1}</legend><div class="studio-grid">
-                    ${input('chord','Chord symbol (e.g. G or G/B)',event.rawChord ?? (event.chord.root + event.chord.quality))}
+                return `<fieldset data-event="${i}"><legend>Performance span ${i+1}</legend><div class="studio-grid">
+                    ${input('chord','Opening chord (e.g. Cadd9 or G/B)',event.rawChord ?? (event.chord.root + event.chord.quality))}
                     ${input('bass','Bass note (blank uses chord root)',event.bass)}
                     ${input('bassOctave','Bass octave (blank uses lesson default)',event.bassOctave ?? '','number','min="0" max="6" step="1"')}
                     ${sel('inversion','Right-hand voicing',[[0,'Root position'],[1,'First inversion'],[2,'Second inversion'],[3,'Third inversion'],['custom','Custom notes']],event.rawInversion ?? (event.custom ? 'custom' : event.inversion))}
@@ -477,10 +479,24 @@ const Studio = (() => {
                     ${input('octave','Chord-root octave',event.octave,'number','min="0" max="8"')}
                     ${input('amount','Duration',amount,'number','min=".001" step="any"')}
                     ${sel('unit','Duration unit',durations,unit)}
-                    ${rhythmFields(event,'Chord override')}
-                    ${sel('phase','Rhythm phase',[['restart','Restart at chord change'],['continue','Continue active pattern']],event.phase)}
-                    </div><p data-chord-preview class="muted"></p>${check('carry','Let a sustained note cross into the next chord',event.carry)}
-                    ${area('instructions','Chord instructions',event.instructions)}
+                    ${rhythmFields(event,'Span override')}
+                    ${sel('phase','Rhythm phase',[['restart','Restart at span start'],['continue','Continue active pattern']],event.phase)}
+                    </div><p data-chord-preview class="muted"></p>${check('carry','Let a sustained note cross into the next span',event.carry)}
+                    ${area('instructions','Span instructions',event.instructions)}
+                    <details ${(event.rawHarmonyChanges ?? event.harmonyChanges)?.length ? 'open' : ''}>
+                    <summary>Harmonic changes within this span</summary>
+                    <p>These changes update the chart. In authored playback the opening chord and bass remain the reference for the notes.
+                    Use separate performance spans when the playing reference or rhythm needs to change.</p>
+                    ${(event.rawHarmonyChanges ?? (event.harmonyChanges || []).map(change => ({
+                        amount:change.offset,unit:'ticks',symbol:change.chord.root+change.chord.quality+(change.bass ? '/' + change.bass : '')
+                    }))).map((change,j) => `<div data-harmony-change class="studio-grid">
+                        ${input('harmonyAmount','Offset from span start',change.amount,'number','min="0" step="any"')}
+                        ${sel('harmonyUnit','Offset unit',changeUnits,change.unit)}
+                        ${input('harmonySymbol','Chord with optional slash bass',change.symbol)}
+                        ${button('Remove harmonic change','harmony-remove:'+i+':'+j,true)}
+                    </div>`).join('')}
+                    ${button('Add harmonic change','harmony-add:'+i,true)}
+                    </details>
                     <details ${figureNotation(event,item) ? 'open' : ''}><summary>Timed fills and passing notes</summary>
                     ${area('figures','Hand · add or replace · offset · duration · notes',figureNotation(event,item))}
                     <p class="muted">One figure per line. For example, <code>LH replace 3.5 0.5 F#3</code>.
@@ -489,12 +505,12 @@ const Studio = (() => {
                     ${(event.techniques || []).map((a,j)=>`<p>${esc(M.get(current().techniques || [],a.technique)?.name || a.technique)} · tick ${a.offset} ${button('Remove technique','remove-technique:'+i+':'+j,true)}</p>`).join('')}
                     ${input('techniqueOffset','Technique start (ticks from chord start)',event.techniqueOffset ?? 0,'number','min="0"')}
                     ${button('Apply technique','apply-technique:'+i,true)}
-                    ${button('Play this chord','audition-chord:' + i,true)}
+                    ${button('Play this span','audition-chord:' + i,true)}
                     ${button('Move up','event-up:' + i,true)} ${button('Move down','event-down:' + i,true)}
-                    ${button('Duplicate chord','event-copy:' + i,true)} ${button('Remove chord','event-remove:' + i,true)}
+                    ${button('Duplicate span','event-copy:' + i,true)} ${button('Remove span','event-remove:' + i,true)}
                     </fieldset>`;
             }).join('')}
-            ${button('Add chord','add-event')}
+            ${button('Add performance span','add-event')}
             ${editor.part > 0 ? button('Move section up','part-up',true) : ''}
             ${editor.part + 1 < variation.sections.length ? button('Move section down','part-down',true) : ''}
             ${variation.sections.length > 1 ? button('Remove section','remove-part',true) : ''}
@@ -511,12 +527,12 @@ const Studio = (() => {
                 ${item.type === 'unstructured' ? '' : `
                 ${sel('variation','Voicing variation',empty(pairs(item.variations),'Lesson default · '+(M.effectiveVariation(item,{})?.name || '')),stage.variation || '',true)}
                 ${sel('section','Song section or progression',empty(pairs(variation?.sections || []),'Entire progression'),stage.section,true)}
-                ${input('firstChord','First chord (optional)',stage.firstChord || '','number','min="1" step="1"')}
-                ${input('lastChord','Last chord (optional)',stage.lastChord || '','number','min="1" step="1"')}
+                ${input('firstChord','First performance span (optional)',stage.firstChord || '','number','min="1" step="1"')}
+                ${input('lastChord','Last performance span (optional)',stage.lastChord || '','number','min="1" step="1"')}
                 ${sel('key','Practice key',item.keys.map(key => [key,key]),stage.key)}
                 ${rhythmAssociation('rh','Right-hand rhythm',stage,'stage-'+suffix.replace(':','_'))}
                 ${rhythmAssociation('lh','Left-hand rhythm',stage,'stage-'+suffix.replace(':','_'))}
-                ${sel('mode','Rhythm mode',[['authored','Authored arrangement'],['block','Simplified block chords']],stage.mode)}
+                ${sel('mode','Rhythm mode',[['authored','Authored arrangement'],['block','Block chords at each harmonic change']],stage.mode)}
                 ${input('tempo','Tempo (BPM)',stage.tempo,'number','min="30" max="240"')}
                 ${sel('count','Count-in bars',[[0,0],[1,1],[2,2]],stage.count)}
                 ${sel('completion','Target',[['reps','Repetitions'],['time','Time']],stage.completion,true)}`}
@@ -603,6 +619,7 @@ const Studio = (() => {
             if (chartEditor.open) updateChartEditor();
         }
         host.onchange = event => {
+            if (event.target.closest('#editorMusicalPreview')) return;
             if (event.target.matches('[data-hint-field]')) return editHintField(event.target);
             if (!event.target.dataset.field) return;
             const previousMetre = item.metre;
@@ -636,11 +653,13 @@ const Studio = (() => {
             else updateEstimate();
         };
         host.oninput = event => {
+            if (event.target.closest('#editorMusicalPreview')) return;
             if (!event.target.matches('input[data-field]:not([type=checkbox])') || event.target.closest('#chartLayout')) return;
             readEditor();
             updateEstimate();
         };
         host.onclick = event => {
+            if (event.target.closest('#editorMusicalPreview')) return;
             const action = event.target.closest('button[data-action]')?.dataset.action;
             const bar = event.target.closest('#editorChartBody [data-chart-bar]');
             if (bar) return selectEditorBar(bar);
@@ -753,6 +772,9 @@ const Studio = (() => {
                     event.techniqueOffset = Number(fieldReader(node,'techniqueOffset',0));
                     event.rawFigures = node.querySelector('[data-field="figures"]').value;
                     event.rawChord = fieldReader(node,'chord');
+                    event.rawHarmonyChanges = [...node.querySelectorAll('[data-harmony-change]')].map(row => ({
+                        amount:fieldReader(row,'harmonyAmount'),unit:fieldReader(row,'harmonyUnit'),symbol:fieldReader(row,'harmonySymbol')
+                    }));
                     event.rawInversion = fieldReader(node,'inversion');
                     event.rawPitches = fieldReader(node,'pitches');
                     event.durationUnit = fieldReader(node,'unit');
@@ -792,7 +814,7 @@ const Studio = (() => {
 
     function editorChartModel(validate = false) {
         const item = cleanLesson(editor.item);
-        if (validate) M.validateState({...current(),lessons:[...current().lessons.filter(l=>l.id!==item.id),item],plans:[]});
+        if (validate) M.validateState({...current(),version:M.version,lessons:[...current().lessons.filter(l=>l.id!==item.id),item],plans:[]});
         const variation = item.variations[editor.variation];
         M.validateChartLayout(variation.chart);
         const key = item.keys.includes(editor.previewKey) ? editor.previewKey : item.key;
@@ -814,10 +836,16 @@ const Studio = (() => {
             const chart = editorChartModel();
             editor.chartBar = Math.min(editor.chartBar || 0,chart.measures.length-1);
             const measure = chart.measures[editor.chartBar];
-            const choices = measure.segments.map(({event,index}) => [index,event.name +
-                ' · beat ' + beatText(1 + (Math.max(measure.start,event.start)-measure.start)/chart.score.metre.beat)]);
-            const hints = measure.segments.flatMap(({index,event}) => chart.hints[index].filter(hint =>
-                hint.orphan || (event.start + hint.offset >= measure.start && event.start + hint.offset < measure.end)));
+            const spans = [...new Set(measure.segments.map(segment => segment.harmony.spanIndex))];
+            const choices = spans.map(index => {
+                const event = chart.score.events[index];
+                return [index,event.name + ' · beat ' + beatText(1 +
+                    (Math.max(measure.start,event.start)-measure.start)/chart.score.metre.beat)];
+            });
+            const hints = spans.flatMap(index => chart.hints[index].filter(hint => {
+                const tick = chart.score.events[index].start + hint.offset;
+                return hint.orphan || (tick >= measure.start && tick < measure.end);
+            }));
             const mark = hint => hint.review ? `<p class="chart-review">${hint.orphan ?
                 'The musical event for this hint has changed or disappeared.' :
                 'Review this wording for the current notes, rhythm or key.'}</p>` : '';
@@ -906,6 +934,14 @@ const Studio = (() => {
             M.need(event.custom?.length || (!event.custom && event.inversion < M.qualities[event.chord.quality].length),
                 'Choose an available inversion or enter custom pitches.');
             event.ticks = M.durationTicks(event.durationAmount,event.durationUnit,item);
+            if (event.rawHarmonyChanges?.length) {
+                event.harmonyChanges = event.rawHarmonyChanges.map(({amount,unit,symbol},index) => {
+                    try { return {offset:M.durationTicks(amount,unit,item),...M.parseChordSymbol(symbol)}; }
+                    catch (error) { throw Error('Harmonic change ' + (index+1) + ': ' + error.message); }
+                });
+            } else if (event.rawHarmonyChanges) delete event.harmonyChanges;
+            M.harmonyChanges(event);
+            delete event.rawHarmonyChanges;
             event.figures = reconcileFigures(event.figures || [],parseFigures(event.rawFigures ?? '',event,item));
             delete event.techniqueOffset;
             delete event.rawFigures;
@@ -1162,6 +1198,10 @@ const Studio = (() => {
             if (command === 'event-up' || command === 'event-down') shift(part.events,i,command === 'event-up' ? -1 : 1);
             if (command === 'event-copy') part.events.splice(i+1,0,M.copy(part.events[i]));
             if (command === 'event-remove') part.events.splice(i,1);
+            if (command === 'harmony-add') {
+                part.events[i].rawHarmonyChanges.push({amount:'',unit:'beats',symbol:''});
+            }
+            if (command === 'harmony-remove') part.events[i].rawHarmonyChanges.splice(Number(second),1);
         }
         draw();
     }
@@ -1618,7 +1658,7 @@ const Studio = (() => {
                 ${musicalChoice('variation','Voicing variation')}
                 ${musicalChoice('rh','Right-hand rhythm')}
                 ${musicalChoice('lh','Left-hand rhythm')}
-                ${sel('mode','Rhythm mode',[['authored','Authored arrangement'],['block','Simplified block chords']],stage.mode)}
+                ${sel('mode','Rhythm mode',[['authored','Authored arrangement'],['block','Block chords at each harmonic change']],stage.mode)}
                 ${input('volume','Metronome volume',state.volume,'range','min="0" max="1" step=".05"')}
                 ${check('subdivide','Click subdivisions',state.subdivide)}
                 </div></details>` : `<details><summary>Metronome settings</summary><div class="studio-grid">
@@ -1695,7 +1735,7 @@ const Studio = (() => {
             const indicator = countIn ? position-musicFrom : tick;
             const number = Math.floor(((indicator % bar + bar) % bar) / beat)+1;
             if (prefs.mode !== 'chart') paintBeatIndicator(score,indicator);
-            const next = score.events.length > 1 ? ' · Next ' + score.events[(chordIndex+1)%score.events.length].name : '';
+            const next = score.harmonies.length > 1 ? ' · Next ' + score.harmonies[(chordIndex+1)%score.harmonies.length].name : '';
             const text = done ? 'Playback complete.' :
                 countIn ? 'Count-in · beat ' + number :
                     'Cycle ' + (Math.floor(Math.max(0,position-(done ? .001 : 0))/score.ticks)+1) +
@@ -1707,10 +1747,8 @@ const Studio = (() => {
                 if (!chart.measures[0].groups) ChordChart.prepareGuidance(chart);
                 guidanceNode.innerHTML = ChordChart.guidance(chart,barIndex);
             }
-            guidanceNode.querySelectorAll('[data-beat]').forEach(row => row.classList.toggle(
-                'is-active',!countIn && Number(row.dataset.beat) === Math.floor(tick/beat)));
-            guidanceNode.querySelectorAll('[data-guidance-chord]').forEach(row => row.classList.toggle(
-                'is-current-chord',!countIn && Number(row.dataset.guidanceChord) === chordIndex));
+            guidanceNode.querySelectorAll('[data-guidance-start]').forEach(row => row.classList.toggle(
+                'is-active',!countIn && Number(row.dataset.guidanceStart) <= tick && tick < Number(row.dataset.guidanceEnd)));
             guidanceNode.querySelectorAll('[data-from]').forEach(group => group.classList.toggle(
                 'is-active',!countIn && Number(group.dataset.from) <= tick && tick < Number(group.dataset.to)));
         }
@@ -1905,15 +1943,15 @@ const Studio = (() => {
         if (!stage) return '';
         const result = session.stageResults?.[index];
         if (!result) return '<p>Stage not opened.</p>';
-        const settings = result.settings;
+        const settings = result.settings || stage.stage || {};
         return `<p>${esc(result.confirmed ? 'Completed' : 'Not confirmed')} · ${esc(result.completed)} cycles ·
             ${esc(result.retries)} restarts${result.repeated ? ' · ' + esc(result.repeated) + ' stage repeats' : ''} ·
             ${esc(timeText(result.activeSeconds))} active · ${esc(timeText(Math.max(0,result.elapsedSeconds - result.activeSeconds)))} other time · ${esc(timeText(result.demoSeconds || 0))} demonstration</p>
-            ${stage.lesson.type === 'unstructured' ? '' : `<p>${esc(settings.key)} ·
-            ${esc(M.get(stage.lesson.variations,settings.variation)?.name)} ·
+            ${stage.lesson?.type === 'unstructured' ? '' : `<p>${esc(settings.key)} ·
+            ${esc(M.get(stage.lesson?.variations || [],settings.variation)?.name)} ·
             ${result.achievedTempo ? esc(result.achievedTempo) + ' BPM practised' : esc(settings.tempo) + ' BPM prescribed'} ·
-            ${esc(settings.rh ? M.get(stage.rhythms,settings.rh)?.name : 'Default RH')} /
-            ${esc(settings.lh ? M.get(stage.rhythms,settings.lh)?.name : 'Default LH')}</p>`}`;
+            ${esc(settings.rh ? M.get(stage.rhythms || [],settings.rh)?.name : 'Default RH')} /
+            ${esc(settings.lh ? M.get(stage.rhythms || [],settings.lh)?.name : 'Default LH')}</p>`}`;
     }
 
     return {refreshRecordingControls:()=>player?.refreshControls?.(),show,practiceHome,leaveEditors,back,pause,stopTransport,playerMarkup,connectPlayer,historyMarkup,importMarkup,previewImport,editing};

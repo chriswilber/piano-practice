@@ -41,7 +41,6 @@
     .chart-lines { break-inside:auto; }
     .chart-line { break-inside:avoid; }
 }
-.chart-guidance tr.is-current-chord th { color:#245c4c; }
 .chart-guidance .chart-voicing { margin-bottom:.12em; }
 
 /* Complex guidance uses the cell width, not flex intrinsic sizing. */

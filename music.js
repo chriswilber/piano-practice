@@ -1,7 +1,7 @@
 'use strict';
 
 const Music = (() => {
-    const version = 3;
+    const version = 4;
     const metres = {
         '4/4': {bar:384, beat:96, subdivision:2, count:1},
         '3/4': {bar:288, beat:96, subdivision:2, count:1},
@@ -13,6 +13,8 @@ const Music = (() => {
         '':[0,4,7], m:[0,3,7], dim:[0,3,6], aug:[0,4,8],
         '7':[0,4,7,10], add9:[0,4,7,14], maj7:[0,4,7,11], m7:[0,3,7,10], sus2:[0,2,7], sus4:[0,5,7]
     };
+    const chordPattern = new RegExp('^([A-Ga-g][#♯b♭]?)(' +
+        Object.keys(qualities).filter(Boolean).sort((a,b) => b.length-a.length).join('|') + ')?$');
     const naturals = {C:0,D:2,E:4,F:5,G:7,A:9,B:11};
     const sharpNames = ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
     const flatNames = ['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'];
@@ -40,8 +42,8 @@ const Music = (() => {
     }
 
     function parseChord(text) {
-        const match = String(text).trim().match(/^([A-Ga-g][#♯b♭]?)(add9|maj7|m7|sus2|sus4|dim|aug|m|7)?$/);
-        need(match, 'Unsupported chord: ' + text + '. Try C, Am, Bdim, Caug, G7, Cmaj7, Am7 or Csus4.');
+        const match = String(text).trim().match(chordPattern);
+        need(match, 'Unsupported chord: ' + text + '. Try C, Am, Bdim, Caug, G7, Cadd9, Cmaj7, Am7 or Csus4.');
         return {root:parseNote(match[1]).name, quality:match[2] || ''};
     }
 
@@ -73,6 +75,48 @@ const Music = (() => {
         return (flats ? flatNames : sharpNames)[mod(midi,12)];
     }
 
+    function harmonyName(chord, bass, shift, key) {
+        const root = parseNote(chord.root);
+        const bottom = parseNote(bass || chord.root);
+        const display = note => shift ? pitchName(note.pc + shift,key) : note.name.replace('#','♯').replace('b','♭');
+        const canonical = note => display(note).replace('♯','#').replace('♭','b');
+        return {root:canonical(root),quality:chord.quality,bass:canonical(bottom),
+            name:display(root) + chord.quality + (bottom.pc !== root.pc ? '/' + display(bottom) : '')};
+    }
+
+    function validateHarmony(chord, bass) {
+        const canonical = note => typeof note === 'string' && /^[A-G][#b]?$/.test(note);
+        need(object(chord) && canonical(chord.root) && owns(qualities,chord.quality) &&
+            Object.keys(chord).every(key => ['root','quality'].includes(key)), 'Enter a supported chord root and quality.');
+        need(bass === undefined || bass === '' || canonical(bass), 'Enter a valid slash bass or leave it blank.');
+    }
+
+    function harmonyChanges(event, path = 'harmonyChanges') {
+        const changes = event.harmonyChanges === undefined ? [] : event.harmonyChanges;
+        need(list(changes), path + ': enter a list of harmonic changes.');
+        let previous = 0;
+        for (const [index,change] of changes.entries()) {
+            const location = path + '[' + index + ']';
+            need(object(change) && Object.keys(change).every(key => ['offset','chord','bass'].includes(key)),
+                location + ': a change accepts only offset, chord and bass.');
+            need(integer(change.offset,1,event.ticks-1), location + ': offset must be a whole tick strictly inside the performance span.');
+            need(change.offset > previous, location + ': offsets must be in strictly increasing order.');
+            try { validateHarmony(change.chord,change.bass); }
+            catch (error) { throw Error(location + ': ' + error.message); }
+            previous = change.offset;
+        }
+        return changes;
+    }
+
+    function blockVoicing(event, harmony) {
+        return {...event,chord:harmony.chord,bass:harmony.bass,custom:null,inversion:0};
+    }
+
+    function validateKeyboard(notes, key) {
+        need(notes.rh.every(note => integer(note,21,108)) && integer(notes.lhRoot,21,96) && integer(notes.lhBass,21,96),
+            notes.name + ': voicing or bass falls outside the keyboard in ' + key + '.');
+    }
+
     function eventNotes(event, lesson, key) {
         const shift = transpose(lesson, key);
         const root = parseNote(event.chord.root);
@@ -88,7 +132,7 @@ const Music = (() => {
         const bass = event.bass ? parseNote(event.bass) : root;
         const lhBass = (bassOctave + 1) * 12 + bass.chromatic + shift;
         const display = (note, midi) => shift ? pitchName(midi,key) : note.name.replace('#','♯').replace('b','♭');
-        const name = display(root,base) + event.chord.quality + (bass.pc !== root.pc ? '/' + display(bass,lhBass) : '');
+        const {name} = harmonyName(event.chord,event.bass,shift,key);
         return {
             rh, rhRoot:base, lhRoot, lhBass, third:qualities[event.chord.quality][1],
             bassName:display(bass,lhBass), rootPc:mod(base,12), name
@@ -118,6 +162,7 @@ const Music = (() => {
         const applications = event.techniques || [];
         need(list(applications), 'Invalid technique applications.');
         const windows = [], figures = [];
+        const changes = harmonyChanges(event);
         const ids = new Set();
         for (const a of applications) {
             const t = get(definitions,a.technique);
@@ -126,7 +171,13 @@ const Music = (() => {
             need(label(a.id) && !ids.has(a.id) && a.hand === t.hand && a.ticks === t.ticks &&
                 integer(a.offset,0,event.ticks-a.ticks), t.name + ': invalid application window or hand.');
             ids.add(a.id);
-            need(t.qualities.includes(event.chord.quality) && (event.custom ? t.allowCustom === true :
+            const active = changes.findLast(change => change.offset <= a.offset)?.chord || event.chord;
+            need(parseNote(active.root).pc === parseNote(event.chord.root).pc,
+                t.name + ': technique root must match the performance root.');
+            need(!changes.some(change => change.offset > a.offset && change.offset < a.offset+a.ticks &&
+                (parseNote(change.chord.root).pc !== parseNote(active.root).pc || change.chord.quality !== active.quality)),
+                t.name + ': technique window crosses a change of harmonic root or quality.');
+            need(t.qualities.includes(active.quality) && (event.custom ? t.allowCustom === true :
                 t.inversions.includes(event.inversion)), t.name + ': incompatible chord or voicing.');
             const overlaps = f => f.hand === a.hand && f.offset < a.offset+a.ticks && f.offset+f.ticks > a.offset;
             need(!windows.some(overlaps) && !(event.figures || []).some(f => f.mode === 'replace' && overlaps(f)),
@@ -248,7 +299,7 @@ const Music = (() => {
         else need(integer(stage.reps,1,100), stage.name + ': choose 1–100 repetitions.');
         if (lesson.type === 'unstructured') {
             need(stage.completion === 'time', 'Use a timed stage for an unstructured lesson.');
-            return {events:[], ticks:0, secondsPerTick:0, countTicks:0};
+            return {events:[], harmonies:[], ticks:0, secondsPerTick:0, countTicks:0};
         }
 
         const metre = metres[lesson.metre];
@@ -277,11 +328,27 @@ const Music = (() => {
         const first = stage.firstChord === 0 || stage.firstChord === undefined ? 1 : stage.firstChord;
         const last = stage.lastChord === 0 || stage.lastChord === undefined ? sequence.length : stage.lastChord;
         need(integer(first,1,sequence.length) && integer(last,first,sequence.length),
-            stage.name + ': choose a chord range within the selected progression or section.');
+            stage.name + ': choose a performance-span range within the selected progression or section.');
         let ticks = 0;
-        const events = [];
+        const events = [], harmonies = [], blockEvents = [];
+        const shift = transpose(lesson,stage.key);
         for (const {part,event,sourceStart} of sequence.slice(first-1,last)) {
             const notes = eventNotes(event,lesson,stage.key);
+            const changes = harmonyChanges(event);
+            const timeline = [{offset:0,chord:event.chord,bass:event.bass},...changes];
+            timeline.forEach((entry,index) => {
+                const {offset,chord,bass} = entry;
+                const end = ticks + (timeline[index+1]?.offset ?? event.ticks);
+                harmonies.push({...harmonyName(chord,bass,shift,stage.key),spanIndex:events.length,
+                    sourceSpanStart:sourceStart,sourceStart:sourceStart+offset,start:ticks+offset,end,inversion:event.inversion});
+                if (stage.mode === 'block' && changes.length) {
+                    const block = blockVoicing(event,entry);
+                    const pitches = eventNotes(block,lesson,stage.key);
+                    validateKeyboard(pitches,stage.key);
+                    blockEvents.push({...block,...pitches,spanIndex:events.length,start:ticks+offset,end,patterns:{},figures:[],
+                        sectionInstructions:part.instructions});
+                }
+            });
             const patterns = {};
             for (const hand of ['rh','lh']) {
                 const rhythmId = stage.mode === 'block' ? '' : event[hand] || part[hand] || stage[hand] ||
@@ -297,12 +364,13 @@ const Music = (() => {
             }
             const applied = stage.mode === 'block' ? {figures:[],windows:[]} : techniqueFigures(event,notes,lesson.techniqueDefinitions);
             const figures = stage.mode === 'block' ? [] : [...resolveFigures(event,notes),...applied.figures];
-            events.push({...event,...notes,techniqueWindows:applied.windows,section:part.name,sectionInstructions:part.instructions,
+            events.push({...event,...notes,techniqueWindows:applied.windows,spanIndex:events.length,section:part.name,sectionInstructions:part.instructions,
                 start:ticks,end:ticks + event.ticks,sourceStart,sourceBassOctave:event.bassOctave ?? lesson.bassOctave,patterns,figures});
+            if (stage.mode === 'block' && !changes.length) blockEvents.push(events.at(-1));
             ticks += event.ticks;
         }
         need(events.length && ticks <= metre.bar * 256, stage.name + ': enter between 1 and 256 bars of music.');
-        return {events,ticks,secondsPerTick:60 / stage.tempo / beat,countTicks:stage.count * metre.bar,metre,metreName:lesson.metre};
+        return {events,harmonies,...(stage.mode === 'block' ? {blockEvents} : {}),ticks,secondsPerTick:60 / stage.tempo / beat,countTicks:stage.count * metre.bar,metre,metreName:lesson.metre};
     }
 
     function checkList(items, title) {
@@ -359,46 +427,57 @@ const Music = (() => {
             for (const hand of ['rh','lh']) validateChoices(lesson,hand);
             checkList(lesson.variations,'variations');
             need(lesson.variations.length, lesson.name + ': add a voicing variation.');
-            for (const variation of lesson.variations) {
+            for (const [variationIndex,variation] of lesson.variations.entries()) {
                 for (const hand of ['rh','lh']) validateChoices(variation,hand,lesson[hand + 'Allowed']);
                 need(!variation.tempo || number(variation.tempo,30,240), 'Invalid variation tempo.');
                 validateChartLayout(variation.chart);
                 checkList(variation.sections,'sections');
                 need(variation.sections.length, variation.name + ': add a section.');
-                for (const part of variation.sections) {
+                for (const [sectionIndex,part] of variation.sections.entries()) {
                     need(list(part.events) && part.events.length > 0, part.name + ': add at least one chord.');
-                    for (const event of part.events) {
-                        validateChartHints(event.chartHints);
-                        const chord = event.chord;
-                        need(object(chord) && parseNote(chord.root).name === chord.root &&
-                            owns(qualities,chord.quality), 'Invalid chord in ' + part.name + '.');
-                        need(event.bass === undefined || event.bass === '' ||
-                            (typeof event.bass === 'string' && parseNote(event.bass).name === event.bass),
-                            'Invalid prescribed bass in ' + part.name + '.');
-                        need(event.bassOctave === undefined || event.bassOctave === null || integer(event.bassOctave,0,6),
-                            part.name + ': bass octave must be between 0 and 6.');
-                        const legalInversion = integer(event.inversion,0,qualities[chord.quality].length - 1);
-                        need(integer(event.octave,0,8) && integer(event.ticks,1,metre.bar * 256) &&
-                            (event.custom ? list(event.custom) && event.custom.length > 0 && event.custom.length <= 16 &&
-                                event.custom.every((note,i) => integer(note,-96,96) && (!i || note > event.custom[i-1])) : legalInversion),
-                            part.name + ': invalid inversion, voicing, register or duration.');
-                        need(['restart','continue'].includes(event.phase), part.name + ': invalid rhythm phase.');
-                        for (const permittedKey of lesson.keys) {
-                            const notes = eventNotes(event,lesson,permittedKey);
-                            need(notes.rh.every(note => integer(note,21,108)) && integer(notes.lhRoot,21,96) && integer(notes.lhBass,21,96),
-                                notes.name + ': voicing or bass falls outside the keyboard in ' + permittedKey + '.');
-                            resolveFigures(event,notes);
-                            techniqueFigures(event,notes,definitions);
-                        }
-                        const size = eventNotes(event,lesson,key).rh.length;
-                        for (const hand of ['rh','lh']) {
-                            const allowed = variation[hand + 'Allowed'].length ? variation[hand + 'Allowed'] : lesson[hand + 'Allowed'];
-                            for (const id of new Set([part[hand],event[hand]].filter(Boolean))) {
-                                need(allowed.includes(id), part.name + ': event and section rhythms must be permitted.');
+                    for (const [eventIndex,event] of part.events.entries()) {
+                        const spanPath = `variations[${variationIndex}].sections[${sectionIndex}].events[${eventIndex}]`;
+                        try {
+                            validateChartHints(event.chartHints);
+                            const chord = event.chord;
+                            validateHarmony(chord,event.bass);
+                            need(event.bassOctave === undefined || event.bassOctave === null || integer(event.bassOctave,0,6),
+                                part.name + ': bass octave must be between 0 and 6.');
+                            const legalInversion = integer(event.inversion,0,qualities[chord.quality].length - 1);
+                            const custom = event.custom !== null && event.custom !== undefined;
+                            need(integer(event.octave,0,8) && integer(event.ticks,1,metre.bar * 256) &&
+                                (custom ? list(event.custom) && event.custom.length > 0 && event.custom.length <= 16 &&
+                                    event.custom.every((note,i) => integer(note,-96,96) && (!i || note > event.custom[i-1])) : legalInversion),
+                                part.name + ': invalid inversion, voicing, register or duration.');
+                            need(['restart','continue'].includes(event.phase), part.name + ': invalid rhythm phase.');
+                            const changes = harmonyChanges(event,spanPath + '.harmonyChanges');
+                            for (const permittedKey of lesson.keys) {
+                                const notes = eventNotes(event,lesson,permittedKey);
+                                validateKeyboard(notes,permittedKey);
+                                if (changes.length) {
+                                    for (const [index,harmony] of [event,...changes].entries()) {
+                                        const path = index ? spanPath + '.harmonyChanges[' + (index-1) + ']' : spanPath;
+                                        try { validateKeyboard(eventNotes(blockVoicing(event,harmony),lesson,permittedKey),permittedKey); }
+                                        catch (error) { throw Error(path + ': ' + error.message); }
+                                    }
+                                }
+                                resolveFigures(event,notes);
+                                techniqueFigures(event,notes,definitions);
                             }
-                            const forced = event[hand] || part[hand];
-                            const candidates = forced ? [forced] : allowed;
-                            for (const id of candidates) compatible(get(rhythms,id),hand.toUpperCase(),lesson.metre,size);
+                            const size = eventNotes(event,lesson,key).rh.length;
+                            for (const hand of ['rh','lh']) {
+                                const allowed = variation[hand + 'Allowed'].length ? variation[hand + 'Allowed'] : lesson[hand + 'Allowed'];
+                                for (const id of new Set([part[hand],event[hand]].filter(Boolean))) {
+                                    need(allowed.includes(id), part.name + ': event and section rhythms must be permitted.');
+                                }
+                                const forced = event[hand] || part[hand];
+                                const candidates = forced ? [forced] : allowed;
+                                for (const id of candidates) compatible(get(rhythms,id),hand.toUpperCase(),lesson.metre,size);
+                            }
+                        } catch (error) {
+                            const [location,message] = error.message.startsWith(spanPath)
+                                ? [error.message.slice(0,error.message.indexOf(':')),error.message] : [spanPath,spanPath + ': ' + error.message];
+                            throw Object.assign(Error(message),{contentPath:location});
                         }
                     }
                 }
@@ -449,7 +528,7 @@ const Music = (() => {
     function validationReport(state) {
         const errors = [];
         const record = (resource, path, code, message, extra={}) => errors.push({resourceName:resource?.name ?? null,resourceId:resource?.id ?? null,path,code,message,...extra});
-        const check = (resource,path,code,fn) => { try { fn(); } catch(e) { record(resource,path,code,e.message); } };
+        const check = (resource,path,code,fn) => { try { fn(); } catch(e) { record(resource,e.contentPath ? path + '.' + e.contentPath : path,code,e.message); } };
         if (!object(state) || state.version !== version) { record(null,'$','INVALID_VERSION','Unsupported lesson data version.'); return errors; }
         const definitions = state.techniques || [];
         for (const kind of ['rhythms','lessons','plans','techniques']) check(null,'$.'+kind,'INVALID_LIST',()=>checkList(kind==='techniques'?definitions:state[kind],kind));
@@ -501,12 +580,13 @@ const Music = (() => {
         const last = {rh:null,lh:null};
         const emit = (tick,end,notes,hand,accent = false) => output.push({tick,end,notes,hand,accent});
 
-        score.events.forEach((event, index) => {
+        const events = score.blockEvents || score.events;
+        events.forEach((event, index) => {
             for (const hand of ['rh','lh']) {
                 const rhythm = event.patterns[hand];
                 if (!rhythm) {
                     emit(event.start,event.end,hand === 'rh' ? event.rh : [event.lhBass],hand);
-                    if (displaySlot) displaySlot({hand,index,tick:event.start,end:event.end,
+                    if (displaySlot) displaySlot({hand,index:event.spanIndex ?? index,tick:event.start,end:event.end,
                         token:hand === 'lh' ? 'B' : event.rh.length === 3 ? '(LMH)' :
                             event.rh.length === 1 ? '1' : '(' + event.rh.map((_,i) => i+1).join('+') + ')'});
                 } else if (rhythm.id !== 'lh-silence') {
@@ -525,7 +605,7 @@ const Music = (() => {
                         if (item.kind !== 'play') continue;
                         let duration = unit;
                         while (duration < length && events[(position + duration / unit) % events.length].kind === 'hold') duration += unit;
-                        const next = score.events[index+1];
+                        const next = events[index+1];
                         const uninterrupted = event.carry && next?.phase === 'continue' && next.patterns[hand]?.id === rhythm.id;
                         const end = rhythm.holdToChordEnd ? event.end :
                             Math.min(event.start + elapsed + duration, uninterrupted ? score.ticks : event.end);
@@ -558,10 +638,12 @@ const Music = (() => {
     function passage(score,start,end) {
         need(integer(start,0,score.ticks-1) && integer(end,start+1,score.ticks),'Select a valid musical passage.');
         return {...score,ticks:end-start,gridOffset:start % score.metre.bar,
+            harmonies:score.harmonies.filter(segment => segment.start < end && segment.end > start)
+                .map(segment => ({...segment,start:Math.max(segment.start,start)-start,end:Math.min(segment.end,end)-start})),
             playbackHits:hits(score).filter(hit => hit.tick < end && hit.end > start).map(hit =>
                 ({...hit,tick:Math.max(hit.tick,start)-start,end:Math.min(hit.end,end)-start}))};
     }
 
     return {version,metres,units,qualities,allowances,copy,need,number,integer,get,parseNote,parseChord,parseChordSymbol,durationTicks,leftPitch,
-        pitchName,eventNotes,resolveFigures,validateTechnique,techniqueFigures,parsePattern,rhythmEvents,stageDefaults,effectiveVariation,defaultRhythm,resolve,estimate,planStages,validateState,validationReport,hits,passage,validateChartLayout,validateChartHints};
+        pitchName,eventNotes,harmonyChanges,resolveFigures,validateTechnique,techniqueFigures,parsePattern,rhythmEvents,stageDefaults,effectiveVariation,defaultRhythm,resolve,estimate,planStages,validateState,validationReport,hits,passage,validateChartLayout,validateChartHints};
 })();

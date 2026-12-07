@@ -1,6 +1,6 @@
 {
   "format": "piano-studio-content",
-  "version": 3,
+  "version": 4,
   "rhythms": [
     {
       "id": "rh-block",
@@ -420,6 +420,77 @@
     }
   ],
   "lessons": [
+    {
+      "id": "lesson-harmonic-timeline",
+      "name": "Held voicing through a chord change",
+      "type": "structured",
+      "category": "Chord fluency",
+      "instructions": "Play one held Cadd9 voicing, then follow the chart as the named harmony changes. Use block mode to hear each harmony separately.",
+      "key": "C",
+      "keys": [
+        "C",
+        "F"
+      ],
+      "metre": "4/4",
+      "beatUnit": "crotchet",
+      "tempo": 60,
+      "count": 1,
+      "octave": 4,
+      "bassOctave": 2,
+      "rh": "",
+      "lh": "",
+      "rhAllowed": [],
+      "lhAllowed": [],
+      "variations": [
+        {
+          "id": "held-voicing",
+          "name": "Held voicing",
+          "rhAllowed": [],
+          "lhAllowed": [],
+          "sections": [
+            {
+              "id": "opening",
+              "name": "Opening",
+              "events": [
+                {
+                  "chord": {
+                    "root": "C",
+                    "quality": "add9"
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "ticks": 384,
+                  "phase": "restart",
+                  "harmonyChanges": [
+                    {
+                      "offset": 192,
+                      "chord": {
+                        "root": "A",
+                        "quality": "m7"
+                      },
+                      "bass": "E"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "stages": [
+        {
+          "id": "follow-chart",
+          "name": "Follow the chart",
+          "key": "C",
+          "tempo": 60,
+          "count": 1,
+          "mode": "authored",
+          "completion": "reps",
+          "reps": 4,
+          "retries": 0
+        }
+      ]
+    },
     {
       "type": "structured",
       "category": "Chord fluency",
