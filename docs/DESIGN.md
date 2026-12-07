@@ -1,5 +1,10 @@
 # Piano Practice Studio design
 
+## Harmonic representation refinement (7 December 2026)
+
+[Musical model v4](design/musical-model.md) separates harmonic timeline, voicing reference and resolved performance. Performance spans can contain structured interior harmonic changes without altering rhythm or sustained notes. Chart and current/next harmony consume harmonic segments; guidance/audio consume actual hits. Native add9; held-note onset rendering correction independent of playback. Candidate schema is design only; implementation and acceptance pending.
+
+
 ## Release 43 architectural baseline (7 December 2026)
 
 Current normative requirements supersede conflicting historical descriptions below. Browser-only architecture and musical resolution remain unchanged. [Unified transport and recording](design/musical-preview-and-transport.md) uses one Play/Demo workspace; microphone capture extends Play, with one successful take per stage. [Action-oriented guidance](design/musical-guidance-and-technique-navigation.md) communicates strikes and meaningful complex holds, with lesson-local assistance defaults. [Navigation and presentation](design/application-navigation-and-ui.md) protects every unfinished session and applies shared 44px responsive controls and British English. [Library policy](design/library-consolidation.md) removes temporary migration while preserving local data. [Data management](design/data-exchange.md) separates content import, backup, history and guarded reset.
