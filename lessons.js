@@ -1604,7 +1604,7 @@ const Studio = (() => {
                 ${variation?.objective || variation?.considerations ? `<details><summary>Variation notes</summary>
                     ${[variation.objective,variation.considerations].filter(Boolean).map(note => `<p>${formatVoicings(note)}</p>`).join('')}
                 </details>` : ''}` : ''}
-            ${item.type !== 'unstructured' ? sel('activity','Activity',[['play','Play'],['demo','Demo']],state.activity) : ''}<div class="row">${button('Start','start')}${button('Pause','pause',true)}${button('Resume','resume',true)}${button('Stop','stop',true)}
+            ${item.type !== 'unstructured' ? sel('activity','Activity',[['play','Play'],['demo','Demo']],state.activity) : ''}<div class="row">${button('Play','start')}${previewState ? '' : button('● Play & record','record')}${button('Pause','pause',true)}${button('Stop','stop',true)}
                 </div>
             ${item.type !== 'unstructured' ? `<details id="studioPlaybackSettings"><summary>Playback settings</summary><div class="studio-grid">
                 ${sel('first','Start bar',[],0)}${sel('last','End bar',[],0)}
@@ -1725,8 +1725,13 @@ const Studio = (() => {
 
         function controls() {
             const running = state.phase === 'running', paused = state.phase === 'paused';
-            for (const name of ['start','resume','pause','stop']) action(name).disabled =
-                name === 'start' ? running || paused : name === 'resume' ? !paused : name === 'pause' ? !running : !running && !paused;
+            const pending = !previewState && capture && !['recording','paused'].includes(capture.recorder?.state);
+            action('start').disabled = running || paused || Boolean(!previewState && capture);
+            action('start').textContent = state.activity === 'demo' ? 'Start demo' : 'Play';
+            action('pause').textContent = paused ? 'Continue' : 'Pause';
+            action('pause').disabled = Boolean(pending) || (!running && !paused);
+            action('stop').disabled = Boolean(pending) || (!running && !paused);
+            if (action('record')) action('record').disabled = running || paused || Boolean(capture) || state.activity === 'demo';
             host.querySelectorAll('[data-field]').forEach(el => {
                 const name = el.dataset.field;
                 el.disabled = ['activity','handMode'].includes(name) ? running || paused :
@@ -1736,8 +1741,9 @@ const Studio = (() => {
             if (field('handMode')) field('handMode').closest('label').hidden = state.activity === 'demo';
             if (previewState && field('activity')) field('activity').disabled = true;
             if (state.locked) { field('first').disabled = field('last').disabled = true; }
-            const rec = $('recordSectionButton');
-            if (rec && !previewState) rec.disabled = state.activity === 'demo' || Boolean(capture);
+            if (!previewState && capture) host.querySelectorAll('[data-field]').forEach(el => {
+                if (!['chartMode','chartHints'].includes(el.dataset.field)) el.disabled = true;
+            });
         }
         state.refreshControls = controls;
         function display(reset = true) {
@@ -1837,13 +1843,21 @@ const Studio = (() => {
         host.onclick = async event => {
             const name = event.target.closest('button[data-action]')?.dataset.action;
             if (!name || action(name)?.disabled) return;
-            if (capture) { error.textContent = 'Finish recording first.'; return; }
             try {
-                if (name === 'stop') return stop();
-                if (name === 'pause') { transport?.pause(); state.phase = 'paused'; controls(); return; }
-                if (!['start','resume'].includes(name)) return;
-                if (name === 'resume' && transport) { state.phase = 'running'; controls(); await transport.start(); return; }
-                const resume = name === 'resume';
+                if (name === 'stop') { if (!previewState && capture) stopSectionRecording(); return stop(); }
+                if (name === 'pause' && state.phase !== 'paused') {
+                    transport?.pause();
+                    if (!previewState && capture?.recorder?.state === 'recording') capture.recorder.pause();
+                    state.phase = 'paused'; controls(); return;
+                }
+                const command = name === 'pause' ? 'resume' : name;
+                if (command === 'record') {
+                    if (!await recordSection()) { controls(); return; }
+                }
+                if (command === 'resume' && !previewState && capture?.recorder?.state === 'paused') capture.recorder.resume();
+                if (!['start','resume','record'].includes(command)) return;
+                if (command === 'resume' && transport) { state.phase = 'running'; controls(); await transport.start(); return; }
+                const resume = command === 'resume';
                 score = scoreFor();
                 slice = chart ? M.passage(score,state.locked?.start ?? chart.measures[state.first].start,state.locked?.end ?? chart.measures[state.last].end) : score;
                 if (state.locked) offset = state.locked.start;
@@ -1878,11 +1892,11 @@ const Studio = (() => {
                             const local = done ? Math.max(0,((p-.001)%slice.ticks)) : p < 0 ? p : p%slice.ticks;
                             paint(score,offset+local,done,offset);
                         } else paint(score,p,done,musicFrom);
-                        if (done) { state.phase = 'stopped'; controls(); }
+                        if (done) { state.phase = 'stopped'; if (!previewState && capture) stopSectionRecording(); controls(); }
                     }
                 });
                 await transport.start();
-            } catch (problem) { state.phase = 'stopped'; controls(); error.textContent = problem.message; }
+            } catch (problem) { if (!previewState && capture) stopSectionRecording(); state.phase = 'stopped'; controls(); error.textContent = problem.message; }
         };
     }
 
@@ -1902,5 +1916,5 @@ const Studio = (() => {
             ${esc(settings.lh ? M.get(stage.rhythms,settings.lh)?.name : 'Default LH')}</p>`}`;
     }
 
-    return {show,practiceHome,leaveEditors,back,pause,stopTransport,playerMarkup,connectPlayer,historyMarkup,importMarkup,previewImport,editing};
+    return {refreshRecordingControls:()=>player?.refreshControls?.(),show,practiceHome,leaveEditors,back,pause,stopTransport,playerMarkup,connectPlayer,historyMarkup,importMarkup,previewImport,editing};
 })();
