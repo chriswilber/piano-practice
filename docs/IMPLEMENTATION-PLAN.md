@@ -121,3 +121,6 @@ Structured inversion recall added to starter and targeted upgrade; session promp
 
 ### Release 39 — remove temporary exercise migration
 Removed the targeted exercise upgrade UI, import branch and bundle. Current structured starter material remains available via normal import. Existing local data, history and backup/restore are unchanged. Source review only; publication and device acceptance pending.
+
+### Release 40 — action-oriented guidance
+Suppress continuation-only rows and same-pitch restrike overlap in ordinary guidance. Retain independent held pitches alongside moving attacks and proportional timing for complex figures. No playback changes. Acceptance: bass D3 on beats 1/3, dash on 2/4; Sus2 held fifth with four moving semiquavers; passing bass and simultaneous chord strikes. Source review only; runtime and device acceptance pending.
