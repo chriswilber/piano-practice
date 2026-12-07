@@ -1760,6 +1760,7 @@ const Studio = (() => {
             score = scoreFor();
             if (chartNode) {
                 chart = ChordChart.make(score,M.effectiveVariation(item,stage),stage.key);
+                chart.recall = Boolean(item.randomRecall);
                 chartNode.innerHTML = ChordChart.markup(chart,true);
                 measures = [...chartNode.querySelectorAll('[data-chart-bar]')];
                 activeBar = activeChord = guidanceBar = undefined;
