@@ -1,5 +1,28 @@
 # Piano Practice Studio implementation plan
 
+## Release 43 reconciliation — current acceptance gate (7 December 2026)
+
+Baseline [9be2c001](https://github.com/chriswilber/piano-practice/commit/9be2c0016c39b6965dae847f26376ee5be32dc91). Committed: yes. Published: not independently verified. Accepted: outstanding, user-owned physical testing. Historical entries below retain evidence, not current requirements; Release 24 automatic replacement of untouched sessions is superseded by Release 41. Release 14 independent transports superseded by Release 19 and 43. Release 34 temporary migration superseded by Release 39. Earlier regression and visual gates remain open.
+
+| Acceptance area | Implementation reference | Current gate |
+| --- | --- | --- |
+| Integrated recording | 2e7d8f8d871e, 3cca09657935 | P0: shared count-in, passage, tempo, repetitions, guidance, pause/continue, stop and natural completion; denied/failed/empty replacement retains old take; ordinary Play retains take; Demo/editor exclusion; review and backup. |
+| Session lifecycle | 645070ee2eca, d4a2b63599b6, 1593d56be466 | P0: all four choices including untouched session; plan selection independent; failed save; origin return. |
+| Guidance and recall | 83b993768343, f970dced1767, c86a2ad190d8 | P1: ordinary strikes/dashes, complex held fifth, random prompts, lesson-local assistance and Demo. |
+| Library and starter | d7af257db7e0, cfd084889cd3, 9f6bfaf37b50 | P0: explicit import, no temporary migration, distinct sustain variants, preserve local data/history. |
+| Data and reset | d74ce711d92d, 1197f37e56f6, 3d8462737ad6 | P0: backup/restore, typed confirmation, guards, empty library, samples/preferences removed, installed shell retained. |
+| Presentation and release | 945ae7131ada, 32b4570642e1 | P1: shared alignment, 44px controls, British English, responsive layouts, loaded release label. |
+
+Source-review follow-ups for Code Development (not runtime-confirmed):
+- lessons.js openTechnique blocks reference access when capture exists, whereas agreed contextual navigation pauses playback and preserves position. Decide whether to allow synchronized pause of capture and reference or explicitly agree a recording-specific exception; do not silently change design.
+- lessons.js paused settings handler calls stopPractice/display(false); verify passage and settings changes cannot leave a paused recorder orphaned or allow capture to span unintended attempts. Verify microphone permission pending, navigation and finalisation guards.
+- index.html resetApplication explicitly checks active session/editor, but verify other incompatible operations (including pending instrument download/import) are excluded and reset failure does not leave an inconsistent state.
+- Lesson assistance source uses assistanceDefault === 'chart' for chart-only/hints-off; verify authoring and import/export support configurable lesson defaults rather than only the supplied recall fixture.
+- Full application-wide British English, CSS alignment and actual starter content validation have not been independently audited here.
+
+Design and decisions updated in existing documents; no application code or release increment. Documentation reconciliation is required for future behavioural releases. Do not close acceptance on source review or infer cache defects from publication delays.
+
+
 The original baseline was reviewed at `eced50b098e9e0e1fd98dec8075e5be415ac8180`. Release 12 implements [library consolidation and navigation](design/library-consolidation-implementation.md). Release 13 makes starter material a manual import. Release 11 implements the [chord chart and current bar guidance](design/chord-chart.md). Release 10 implements the sampled piano. See the [sampled piano implementation record](design/sampled-piano-implementation.md#acceptance-evidence) for verification and remaining device acceptance.
 
 ## Current implementation
