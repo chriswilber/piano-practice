@@ -1,5 +1,14 @@
 # Application navigation and UI framework
 
+## Current navigation and presentation — Release 43
+
+Supersedes conflicting Home, session replacement, independent transport and presentation requirements below. Home secondary actions are History, Import into library, Backup/Restore and Settings; Technique library is a primary resource module. Practice home offers Resume practice and End session (existing review/save/discard). Changing current plan never changes an unfinished session. Starting another activity always requires Save and start new, Discard and start new, Resume existing session or Cancel, including untouched sessions. Failed save preserves existing session. Return after exit to originating module where known, otherwise Home. No nested practice sessions.
+
+Shared presentation rules apply throughout: align labels with labels and controls with controls; centre standalone checkboxes against neighbouring controls; supporting text below controls without shifting alignment; consistent spacing and minimum 44 CSS px control height; responsive narrow-screen layouts. British English: practice noun, practise verb; application name Piano Practice Studio. Loaded release metadata appears unobtrusively bottom right on Home and bottom of Settings.
+
+Acceptance (open): exercise every replacement choice with untouched and worked sessions, plan selection without replacement, failed save, origin return/fallback; inspect all editors, playback settings, assessment and selectors on phone/iPad portrait/landscape and desktop; verify actual loaded release, not repository head. Implementation: d74ce711d92d, 1593d56be466, 645070ee2eca, d4a2b63599b6, 945ae7131ada, 32b4570642e1.
+
+
 Agreed 6 December 2026. Requirements, not implementation evidence. Supersedes conflicting navigation/presentation details in the library consolidation design; retains its data and migration requirements and the musical preview/transport separation.
 
 ## Home and module screens
