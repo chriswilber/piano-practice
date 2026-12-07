@@ -1,5 +1,10 @@
 # Practice planning, playback and review
 
+## Current session and transport requirements — Release 43
+
+Follow [unified transport and recording](musical-preview-and-transport.md), [session lifecycle](application-navigation-and-ui.md) and [progressive assistance](musical-guidance-and-technique-navigation.md). One recording per stage, successful replacement only, no independent capture controls; shared Pause/Continue and Stop. Never silently replace an unfinished session, even untouched. Plan selection independent; End session opens review; origin return or Home fallback. Existing statistics and history semantics unchanged. Acceptance remains open.
+
+
 Status: agreed design baseline; existing implementation plan reports source paths present, device acceptance outstanding.
 
 Planner prescribes a subset of lesson choices: key, variant, section/range, RH/LH rhythm, arrangement, tempo, count-in, repetitions or time, retries, instructions and success criteria. Provide defaults, quick addition, reordering and duplication. Introduce one new challenge at a time; available variants are not prescribed variants. Player overrides must not alter source lesson or original prescription.
