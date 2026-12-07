@@ -1425,6 +1425,7 @@ const Studio = (() => {
                 onchange="Studio.previewImport(this.files[0]); this.value=''"></section>
             <section><h3>Starter material</h3>
             <button type="button" onclick="Studio.previewImport(null,true)">Import optional starter material</button></section>
+            <section><h3>Upgrade migrated exercises</h3><p>Replace matching written exercises with playable versions, retaining practice history.</p><button type="button" onclick="Studio.previewImport(null,'upgrade')">Preview exercise upgrade</button></section>
             <div id="studioImportPreview" role="status"></div>`;
     }
 
@@ -1435,11 +1436,27 @@ const Studio = (() => {
         host.textContent = starter ? 'Loading optional starter material…' : 'Reading content file…';
         try {
             const bundle = starter ? await (async () => {
-                const response = await fetch('./content/studio-v1.json');
+                const response = await fetch(starter === 'upgrade' ? './content/structured-exercise-upgrade.json' : './content/studio-v1.json');
                 if (!response.ok) throw Error('Could not load starter material (HTTP ' + response.status + '). Please try again.');
                 return response.json();
             })() : JSON.parse(await file.text());
             if (!host.isConnected || request !== importRequest) return;
+            if (starter === 'upgrade') {
+                const state = current();
+                bundle.lessons = bundle.lessons.filter(l => {
+                    const old = M.get(state.lessons,l.id);
+                    return old?.type === 'unstructured' && old.category === 'Migrated exercises' && old.name === l.name;
+                }).map(l => ({...l,archived:M.get(state.lessons,l.id).archived}));
+                const upgrades = new Map(bundle.lessons.map(l=>[l.id,l]));
+                bundle.plans = state.plans.filter(p=>p.activities.some(a=>upgrades.has(a.lesson))).map(p=>({
+                    ...M.copy(p),activities:p.activities.map(a=>{
+                        const l=upgrades.get(a.lesson);
+                        return l?{...a,stages:a.stages.map(stage=>({...stage,key:l.key,variation:l.stages[0].variation,rh:l.rh,lh:l.lh,exactTime:true}))}:a;
+                    })
+                }));
+                // Never overwrite a user's existing rhythm through this targeted upgrade.
+                bundle.rhythms = bundle.rhythms.filter(r=>!M.get(state.rhythms,r.id));
+            }
             const groups = ContentLibrary.inspect(bundle,current());
             const all = Object.values(groups).flat();
             const additions = all.filter(entry => entry.status === 'add').length;
@@ -1476,7 +1493,7 @@ const Studio = (() => {
                     status.style.cssText = '';
                     const replace = Boolean(replacement?.checked);
                     ContentLibrary.merge(current(),ContentLibrary.inspect(bundle,current()),replace);
-                    commit.disabled = !additions && !replace;
+                    commit.disabled = (!additions && !replace) || (starter === 'upgrade' && !replace);
                     status.textContent = !all.length ? 'This file contains no items.' : replace ? 'Ready to replace the differing items' +
                         (additions ? ' and add the new ones.' : '.') : additions ?
                         'Ready to add ' + additions + (additions === 1 ? ' new item.' : ' new items.') :
