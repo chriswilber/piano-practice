@@ -1,5 +1,15 @@
 # Piano Practice Studio implementation plan
 
+## Release 68 — rhythm previews and contextual copying (8 December 2026)
+
+**Rhythm preview.** Reproduced the silence before changing the code. **Preview rhythm** opened an idle player. Its **Start demo** click then reached the editor, which redrew and stopped the player before the first offbeat. The preview button now starts the rhythm directly, and the preview transport handles its own controls. Preview uses the current draft, including unnamed rhythms, and plays the rhythm’s hand in isolation. Save still requires a name.
+
+**Contextual copying.** **Browse or copy rhythms…** opens the compatible rhythms from the chooser. **Copy** opens a new draft. Saving stores it independently and selects it in the library, ready for **Use selected rhythm** to return it to the originating lesson draft.
+
+**Arrangement authoring.** Arrangement settings show LH and RH defaults. Authors can choose rhythms directly wherever they are used. Older practice rhythm lists remain readable, and the builder registers assigned rhythms automatically. Validation checks the rhythm assigned to each chord against its voicing.
+
+**Regression evidence.** Chromium verified standalone and contextual previews with both the synthesised piano and the installed acoustic grand, including unsaved changes and an invalid pattern. With F as the preview chord, the LH pattern `. F . F . F – –` scheduled C on 1&, 2& and 3&, with the last note held to the barline. The RH test verified individual attacks and a final hold. Contextual tests verified copy, independent save, explicit selection, retention of unsaved lesson and chord changes, and direct assignment outside an older arrangement’s rhythm list. The lesson builder and instrument audio browser suites passed, along with all 13 engine and content tests. The existing Imagine lesson can be retested on the physical device.
+
 ## Release 66 — space simultaneous notes in guidance (8 December 2026)
 
 Pitch-addition reviews use the standard guidance table styling. Compact figures allocate space for the note labels while retaining their rhythmic positions. A figure can scroll within its cell on a narrow screen. Chromium verified that the simultaneous strike and following note have a visible gap at tablet and phone widths. All 13 engine and content tests passed.

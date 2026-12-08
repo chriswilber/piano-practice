@@ -516,13 +516,12 @@ async function run() {
         await page.evaluate(() => go('Rhythm library'));
         await page.locator('.library-list article').filter({hasText:'Created from the lesson'})
             .getByRole('button',{name:'Edit',exact:true}).click();
+        await page.evaluate(() => { window.previewPitches.length = 0; });
         await page.getByRole('button',{name:'Preview rhythm',exact:true}).click();
         const rhythmPreview = page.locator('#studioPreview #studioPlayer');
         await rhythmPreview.locator('#studioPlaybackSettings summary').click();
         assert.equal(await rhythmPreview.getByRole('slider',{name:'Piano volume'}).inputValue(),'0');
         assert.equal(await rhythmPreview.getByRole('slider',{name:'Metronome volume'}).inputValue(),'1');
-        await page.evaluate(() => { window.previewPitches.length = 0; });
-        await rhythmPreview.locator('[data-action=start]').click();
         await page.waitForFunction(() => window.previewPitches.length > 0);
         await page.evaluate(() => go('Lesson library'));
         const lessonRow = page.locator('.library-list article').filter({hasText:'Eight-bar chart'});

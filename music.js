@@ -422,7 +422,8 @@ const Music = (() => {
                     return r && r.hand === hand.toUpperCase() && (r.id === 'lh-silence' || r.metre === lesson.metre) &&
                         (!allowed || allowed.includes(id));
                 }), lesson.name + ': check the permitted ' + hand.toUpperCase() + ' rhythms.');
-                need(!owner[hand] || choices.includes(owner[hand]), lesson.name + ': default rhythm must be permitted.');
+                const effective = choices.length ? choices : allowed || choices;
+                need(!owner[hand] || effective.includes(owner[hand]), lesson.name + ': default rhythm must be permitted.');
             }
             for (const hand of ['rh','lh']) validateChoices(lesson,hand);
             checkList(lesson.variations,'variations');
@@ -470,9 +471,8 @@ const Music = (() => {
                                 for (const id of new Set([part[hand],event[hand]].filter(Boolean))) {
                                     need(allowed.includes(id), part.name + ': event and section rhythms must be permitted.');
                                 }
-                                const forced = event[hand] || part[hand];
-                                const candidates = forced ? [forced] : allowed;
-                                for (const id of candidates) compatible(get(rhythms,id),hand.toUpperCase(),lesson.metre,size);
+                                const assigned = event[hand] || part[hand] || defaultRhythm(lesson,variation,hand);
+                                compatible(get(rhythms,assigned),hand.toUpperCase(),lesson.metre,size);
                             }
                         } catch (error) {
                             const [location,message] = error.message.startsWith(spanPath)
