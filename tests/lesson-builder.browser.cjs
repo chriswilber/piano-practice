@@ -56,6 +56,14 @@ async function run() {
         assert.deepEqual(await stored(),stateBefore,'opening and saving stored lessons must preserve the full snapshot');
 
         await open('Test fill and held bass');
+        const lessonDefaults = page.locator('#variationForm details').filter({
+            has:page.getByText('Default accompaniment',{exact:true})
+        });
+        await lessonDefaults.locator('summary').click();
+        const leftRhythm = await lessonDefaults.getByRole('combobox',{name:'Lesson LH'}).boundingBox();
+        const rightRhythm = await lessonDefaults.getByRole('combobox',{name:'Lesson RH'}).boundingBox();
+        assert.equal(leftRhythm.y,rightRhythm.y);
+        assert.ok(leftRhythm.x < rightRhythm.x,'the left-hand rhythm must appear on the left');
         const openingChord = page.locator('#partForm [data-event]:visible');
         const preview = openingChord.locator('[data-chord-preview]');
         const fields = openingChord.locator('.voicing-grid');

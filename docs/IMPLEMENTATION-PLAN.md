@@ -1,5 +1,9 @@
 # Piano Practice Studio implementation plan
 
+## Release 57 — left-to-right accompaniment controls (8 December 2026)
+
+Lesson, arrangement, section, chord, stage and playback rhythm fields display left hand before right hand. Lesson and arrangement defaults occupy separate rows so optional arrangement choices cannot interrupt the lesson pair.
+
 ## Release 56 — audition directly on the lesson builder chart (8 December 2026)
 
 Play this bar, Play passage and Hear proposed passage use the existing editor chart and scheduler. Pause, Continue, Stop and playback position sit directly under the chart, with volume in a disclosure. The editable bar and selection stay in place. The editor's existing guidance disclosure remains available during playback. The practice player continues to serve practice, demonstration and library previews.

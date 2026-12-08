@@ -5,7 +5,7 @@ const Studio = (() => {
     const typeNames = {structured:'Structured exercise', song:'Song', unstructured:'Unstructured exercise'};
     const descriptionFields = [['category','Category'],['preamble','Learning objective'],['instructions','Instructions'],
         ['considerations','Considerations'],['success','Success criteria'],['reference','Reference URL']];
-    const hands = ['rh','lh'];
+    const hands = ['lh','rh'];
     let editor;
     const contexts = [];
     const context = () => contexts[contexts.length-1];
@@ -514,8 +514,11 @@ const Studio = (() => {
             </div>
             <div ${presentation ? 'hidden' : ''}>
             <details><summary>Default accompaniment</summary>
-                <div class="studio-grid">${hands.map(hand => lessonRhythmSelect(hand,'Lesson '+hand.toUpperCase(),'default') +
-                    (variation[hand+'Allowed'].length ? lessonRhythmSelect(hand,'Arrangement '+hand.toUpperCase(),'variation') : '')).join('')}</div>
+                <div class="studio-grid">${hands.map(hand =>
+                    lessonRhythmSelect(hand,'Lesson '+hand.toUpperCase(),'default')).join('')}</div>
+                ${hands.some(hand => variation[hand+'Allowed'].length) ? `<div class="studio-grid">${hands
+                    .filter(hand => variation[hand+'Allowed'].length)
+                    .map(hand => lessonRhythmSelect(hand,'Arrangement '+hand.toUpperCase(),'variation')).join('')}</div>` : ''}
             </details>
             ${part ? partForm(item,variation,part) : ''}
             ${button('Add section','add-part',true)}
@@ -939,8 +942,8 @@ const Studio = (() => {
                 ${input('firstChord','First performance span (optional)',stage.firstChord || '','number','min="1" step="1"')}
                 ${input('lastChord','Last performance span (optional)',stage.lastChord || '','number','min="1" step="1"')}
                 ${sel('key','Practice key',item.keys.map(key => [key,key]),stage.key)}
-                ${activityIndex === undefined ? lessonRhythmSelect('rh','Right-hand rhythm','stage-'+i) : rhythmAssociation('rh','Right-hand rhythm',stage,'stage-'+suffix.replace(':','_'))}
                 ${activityIndex === undefined ? lessonRhythmSelect('lh','Left-hand rhythm','stage-'+i) : rhythmAssociation('lh','Left-hand rhythm',stage,'stage-'+suffix.replace(':','_'))}
+                ${activityIndex === undefined ? lessonRhythmSelect('rh','Right-hand rhythm','stage-'+i) : rhythmAssociation('rh','Right-hand rhythm',stage,'stage-'+suffix.replace(':','_'))}
                 ${sel('mode','Rhythm mode',[['authored','Authored arrangement'],['block','Block chords at each harmonic change']],stage.mode)}
                 ${input('tempo','Tempo (BPM)',stage.tempo,'number','min="30" max="240"')}
                 ${sel('count','Count-in bars',[[0,0],[1,1],[2,2]],stage.count)}
@@ -2346,8 +2349,8 @@ const Studio = (() => {
                 ${check('chartHints','Show chord chart hints',display.hints)}
                 ${input('tempo','Tempo (BPM)',stage.tempo,'number','min="30" max="240"')}
                 ${sel('key','Key',item.keys.map(key => [key,key]),stage.key) +
-                    musicalChoice('variation','Voicing variation') + musicalChoice('rh','Right-hand rhythm') +
-                    musicalChoice('lh','Left-hand rhythm')}
+                    musicalChoice('variation','Voicing variation') + musicalChoice('lh','Left-hand rhythm') +
+                    musicalChoice('rh','Right-hand rhythm')}
                 ${sel('mode','Rhythm mode',[['authored','Authored arrangement'],['block','Block chords at each harmonic change']],stage.mode)}
                 ${PianoInstrument.volumeControls()}
                 ${check('subdivide','Click subdivisions',state.subdivide)}
