@@ -471,6 +471,19 @@ const Studio = (() => {
         return `<div class="row builder-tabs" aria-label="Lesson builder areas">${['Music','Presentation','Practice'].map(name =>
             `<button data-action="builder-area:${name.toLowerCase()}" aria-pressed="${tab === name.toLowerCase()}" class="${tab === name.toLowerCase() ? '' : 'alt'}">${name}</button>`).join('')}</div>
             <div class="studio-grid">${input('name','Lesson name',item.name)}</div>
+            ${tab === 'music' && item.type !== 'unstructured' ? `
+                <button type="button" class="alt" data-action="builder-help" aria-haspopup="dialog">Which tool should I use?</button>
+                <dialog id="builderHelp" class="chart-reference-dialog" aria-labelledby="builderHelpTitle">
+                    <h2 id="builderHelpTitle">Which tool should I use?</h2>
+                    <ol>
+                        <li><strong>Chord.</strong> Enter the harmony for the passage.</li>
+                        <li><strong>Rhythm.</strong> Choose a repeating accompaniment for either hand.</li>
+                        <li><strong>Technique.</strong> Apply a reusable gesture, such as holding one note while the others move.</li>
+                        <li><strong>Timed notes and fills.</strong> Write out the notes, onsets and lengths for this passage.</li>
+                    </ol>
+                    <p>A one-off held bass can be a timed note. If you use the same held-bass-and-offbeat gesture across lessons, it can become a technique.</p>
+                    <form method="dialog"><button type="submit">Close</button></form>
+                </dialog>` : ''}
             <details id="lessonSettings" ${item.type === 'unstructured' ? 'open' : ''} ${tab !== 'music' ? 'hidden' : ''}><summary>Lesson settings</summary>
             ${item.type !== 'unstructured' ? `<div class="studio-grid">${hands.map(hand =>
                 lessonRhythmSelect(hand,'Lesson '+hand.toUpperCase(),'default')).join('')}</div>` : ''}
@@ -1928,6 +1941,7 @@ const Studio = (() => {
             return;
         }
         readEditor();
+        if (command === 'builder-help') return $('builderHelp').showModal();
         if (command === 'builder-area') { editor.area = first; return draw(); }
         if (command === 'builder-multi') {
             editor.multiBar = !editor.multiBar;

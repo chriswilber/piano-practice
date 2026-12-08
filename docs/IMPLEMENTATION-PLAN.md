@@ -5,6 +5,10 @@
 [Agreed principles](design/persistence-and-recovery.md). After immediate lesson builder priority, audit recovery, design local checkpoints and common status, abstract persistence, then evaluate optional cloud provider. Implementation not yet authorised; coordinate draft lifecycle with builder.
 
 
+## Release 78 — musical authoring help in Lesson Builder (8 December 2026)
+
+**Which tool should I use?** opens a brief guide in the Music area. It explains when to use a chord, a rhythm, a reusable technique or timed notes and fills. Chromium checked that the guide closes back to the same editor and leaves saved lesson and practice data intact.
+
 ## Release 77 — shorten timed-note actions (8 December 2026)
 
 In **Timed notes and fills**, the **Action** menu shows **Add** and **Replace**. Add remains the default. Both options retain their playback behaviour.

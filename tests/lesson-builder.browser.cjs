@@ -75,6 +75,14 @@ async function run() {
         assert.deepEqual(await stored(),stateBefore,'opening and saving stored lessons must preserve the full snapshot');
 
         await open('Test fill and held bass');
+        const helpButton = page.getByRole('button',{name:'Which tool should I use?'});
+        const help = page.getByRole('dialog',{name:'Which tool should I use?'});
+        await helpButton.click();
+        assert.deepEqual(await help.locator('li strong').allTextContents(),['Chord.','Rhythm.','Technique.','Timed notes and fills.']);
+        await help.getByRole('button',{name:'Close',exact:true}).click();
+        assert(await help.isHidden());
+        assert(await helpButton.evaluate(button=>button===document.activeElement));
+        assert.deepEqual(await stored(),stateBefore,'opening help should not change the lesson or practice history');
         const lessonDefaults = page.locator('#lessonSettings');
         assert(await lessonDefaults.evaluate(panel => Boolean(panel.compareDocumentPosition(
             document.getElementById('builderSection')) & Node.DOCUMENT_POSITION_FOLLOWING)));
