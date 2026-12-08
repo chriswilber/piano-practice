@@ -1,7 +1,7 @@
 const PianoInstrument = (() => {
     const preferenceKey = 'piano-studio:instrument';
     const storeName = 'samples';
-    let manifestRequest;
+    const manifests = new Map();
     let databaseRequest;
     let prepared;
     let preparing;
@@ -87,14 +87,24 @@ const PianoInstrument = (() => {
         catch { return fallbackPreference; }
     }
 
-    function manifest() {
-        return manifestRequest ||= fetch('./piano-samples.json').then(response => {
-            if (!response.ok) throw Error('The acoustic piano manifest is unavailable.');
-            return response.json();
-        }).catch(error => {
-            manifestRequest = undefined;
-            throw error;
-        });
+    function manifest(previous = false) {
+        const url = previous ? './piano-samples-v1.json' : './piano-samples.json';
+        if (!manifests.has(url)) {
+            manifests.set(url, fetch(url).then(response => {
+                if (!response.ok) throw Error('The acoustic piano manifest is unavailable.');
+                return response.json();
+            }).catch(error => {
+                manifests.delete(url);
+                throw error;
+            }));
+        }
+        return manifests.get(url);
+    }
+
+    async function previousInstallation() {
+        const pack = await manifest(true);
+        const {token} = await readStatus(pack);
+        return token ? {pack, token} : undefined;
     }
 
     function database() {
@@ -165,7 +175,7 @@ const PianoInstrument = (() => {
         return samples;
     }
 
-    async function install(pack, context, signal) {
+    async function install(pack, context, signal, previous) {
         prepared = undefined;
         await transact('readwrite', store => store.delete(readyKey(pack)));
         let completed = 0;
@@ -174,10 +184,16 @@ const PianoInstrument = (() => {
             const key = sampleKey(pack, sample);
             const saved = await transact('readonly', store => store.get(key));
             if (!await valid(sample, saved)) {
-                const response = await fetch(sample.url, {signal, cache:'no-store'});
-                if (!response.ok) throw Error('A piano sample could not be downloaded.');
-                const bytes = await response.arrayBuffer();
-                if (!await valid(sample, bytes)) throw Error('A piano download failed its integrity check.');
+                const previousSample = previous?.samples.find(entry =>
+                    entry.id === sample.id && entry.sha256 === sample.sha256);
+                let bytes = previousSample && await transact('readonly', store =>
+                    store.get(sampleKey(previous, previousSample)));
+                if (!await valid(sample, bytes)) {
+                    const response = await fetch(sample.url, {signal, cache:'no-store'});
+                    if (!response.ok) throw Error('A piano sample could not be downloaded.');
+                    bytes = await response.arrayBuffer();
+                    if (!await valid(sample, bytes)) throw Error('A piano download failed its integrity check.');
+                }
                 signal.throwIfAborted();
                 await transact('readwrite', store => store.put(bytes, key));
             }
@@ -243,7 +259,7 @@ const PianoInstrument = (() => {
                 const pitch = midi(note);
                 const sample = samples.reduce((nearest, candidate) =>
                     Math.abs(candidate.midi - pitch) < Math.abs(nearest.midi - pitch) ? candidate : nearest);
-                if (Math.abs(sample.midi - pitch) > 2) return synth.note(pitch, start, damping, velocity, pedal);
+                if (Math.abs(sample.midi - pitch) > 1) return synth.note(pitch, start, damping, velocity, pedal);
                 start = Math.max(start, context.currentTime);
                 const rate = 2 ** ((pitch - sample.midi) / 12);
                 const elapsed = pedal?.elapsed || 0;
@@ -296,9 +312,13 @@ const PianoInstrument = (() => {
         if (preference() !== 'grand') return synthesizer(context);
         report('Preparing acoustic piano…');
         try {
-            const pack = await manifest();
-            const {token} = await readStatus(pack);
-            if (!token) throw Error('Install the acoustic piano in Settings.');
+            let pack = await manifest();
+            let {token} = await readStatus(pack);
+            if (!token) {
+                const previous = await previousInstallation();
+                if (!previous) throw Error('Install the acoustic piano in Settings.');
+                ({pack, token} = previous);
+            }
             if (prepared?.token !== token || prepared.context !== context) {
                 if (preparing?.token !== token || preparing.context !== context) {
                     const request = {token, context};
@@ -413,21 +433,24 @@ const PianoInstrument = (() => {
             const pack = await manifest();
             size = (pack.downloadBytes / 1e6).toFixed(2) + ' MB';
             describeInstrument();
+            let previous;
             async function refresh() {
                 const {count, token} = await readStatus(pack);
+                previous = token ? undefined : await previousInstallation();
                 if (!host.isConnected) return;
                 download.hidden = false;
                 preview.disabled = Boolean(operation);
                 download.disabled = Boolean(operation);
                 download.textContent = token ? 'Reinstall acoustic piano' :
-                    count ? 'Resume installation' : 'Download acoustic piano';
+                    count ? 'Resume installation' : previous ? 'Update acoustic piano' : 'Download acoustic piano';
                 cancelButton.hidden = !operation?.controller;
                 cancelButton.disabled = Boolean(operation?.controller?.signal.aborted);
-                remove.hidden = !count;
+                remove.hidden = !count && !previous;
                 remove.disabled = Boolean(operation);
                 availability.textContent = token ? 'Installed for offline playback · ' + size :
-                    count ? `Partially installed (${count}/${pack.samples.length}) · ${size} total` :
+                    count ? `Update or installation in progress (${count}/${pack.samples.length}) · ${size} total` :
                         'Optional download · ' + size + ' · Stored on this device';
+                if (previous) availability.textContent += ' · Previous piano remains available offline.';
                 setMessage(message);
             }
 
@@ -451,7 +474,7 @@ const PianoInstrument = (() => {
 
             download.onclick = async () => {
                 const reinstall = download.textContent === 'Reinstall acoustic piano';
-                if (!confirm((reinstall ? 'Reinstall' : 'Install') + ' the acoustic piano on this device? Download up to ' + size + '.')) return;
+                if (!confirm((reinstall ? 'Reinstall' : previous ? 'Update' : 'Install') + ' the acoustic piano on this device? Download up to ' + size + '.')) return;
                 const controller = new AbortController();
                 try {
                     ac = ac || new (window.AudioContext || window.webkitAudioContext)();
@@ -461,7 +484,7 @@ const PianoInstrument = (() => {
                         await resumed;
                         controller.signal.throwIfAborted();
                         if (reinstall) await clearDownloads();
-                        await install(pack, ac, controller.signal);
+                        await install(pack, ac, controller.signal, previous?.pack);
                         setMessage('Acoustic piano installed. Select Acoustic grand to use it for piano playback.');
                     }, controller);
                 } catch (error) {

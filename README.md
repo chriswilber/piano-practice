@@ -164,7 +164,10 @@ recordings of a real piano and needs the optional sample pack for offline
 playback. Settings shows its download size and installation status. You can
 resume, cancel, reinstall or remove the pack, and switching to the synthesised
 piano keeps any samples already installed. If the acoustic samples are
-unavailable, playback uses synthesis and displays a message.
+unavailable, playback uses synthesis and displays a message. If the previous pack
+is installed, choose **Update acoustic piano** to get the eight-second bank.
+The previous pack remains available offline until the update finishes.
+[Listen to both banks](https://chriswilber.github.io/piano-practice/audio/comparison/).
 
 **Piano volume** and **Metronome volume** are also available under **Playback
 settings**. Set either slider to its minimum to mute that sound. Metronome

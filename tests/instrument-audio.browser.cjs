@@ -27,7 +27,7 @@ async function run() {
             ({selector,text}) => document.querySelector(selector)?.textContent.includes(text), {selector,text});
         assert.match(await description.textContent(), /No additional download/);
         await choice.selectOption('grand');
-        await waitText('#pianoDescription','2.41 MB');
+        await waitText('#pianoDescription','1.75 MB');
         await page.locator('#pianoPreview').click();
         await waitText('#pianoPreviewMessage','Using synthesised piano');
         await page.getByRole('button',{name:'Download acoustic piano'}).click();
