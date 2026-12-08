@@ -1,5 +1,10 @@
 # Significant design decisions
 
+## Persistence principles (8 December 2026)
+
+Every Save commits to permanent storage; periodic local checkpoints protect unfinished work; common status distinguishes work since checkpoint and permanent save. [Persistence and recovery](design/persistence-and-recovery.md). Provider and implementation details remain open.
+
+
 ## Lesson builder priority (8 December 2026)
 
 Agreed chart-first authoring, complete musical definition independent of display, progressive complexity and lossless editing. Private Imagine edit is primary physical usability test. Defer dynamics engine. [Interaction and acceptance specification](design/lesson-builder.md).
