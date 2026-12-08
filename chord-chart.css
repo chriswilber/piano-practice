@@ -69,3 +69,7 @@
 .chart-text-labels span { position:absolute; }
 .chart-guidance .chart-technique-line { font-size:.85em; margin:0; }
 .chart-guidance .chart-voicing { font-size:.82em; color:#58665e; font-weight:400; }
+
+.chart-pedal-state, .chart-pedal-cues { font-size:.9em; }
+.chart-pedal-cues span { display:inline-block; margin-inline-end:.8em; }
+.chart-pedal-cues span.is-active { font-weight:700; }

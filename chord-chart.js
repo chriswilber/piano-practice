@@ -19,7 +19,7 @@ const ChordChart = (() => {
         try {
             const saved = JSON.parse(localStorage.getItem(preferenceKey));
             return {mode:['guided','playalong','chart'].includes(saved?.mode) ? saved.mode : 'guided',
-                hints:saved?.hints !== false};
+                hints:saved?.hints !== false,pedal:saved?.pedal !== false};
         } catch { return {mode:'guided',hints:true}; }
     }
 
@@ -272,9 +272,11 @@ const ChordChart = (() => {
         chart.independent = independent;
     }
 
-    function guidance(chart, barIndex) {
+    function guidance(chart, barIndex, showPedal = true) {
         const {score,key} = chart;
         const measure = chart.measures[barIndex];
+        const pedal = showPedal ? (score.pedal || []).filter(entry => entry.tick >= measure.start && entry.tick < measure.end) : [];
+        const down = showPedal && M.pedalDownBefore(score,measure.start);
         const grid = new Set([measure.start,measure.end,...measure.performance.map(segment => segment.from)]);
         for (let tick = measure.start; tick < measure.end; tick += score.metre.beat) grid.add(tick);
         const positions = [...grid].sort((a,b) => a-b);
@@ -339,9 +341,12 @@ const ChordChart = (() => {
                 }
                 return '<td>'+(hand==='rh'&&tick===from&&tick!==measure.start?'<div class="chart-voicing">'+esc(voicing(event,key))+'</div>':'')+(!complex&&hints.size?hintLine:'')+'<div class="chart-rhythm'+(complex?' chart-rhythm-complex':'')+'">'+body+'</div></td>';
             }
-            return `<tr data-guidance-start="${tick}" data-guidance-end="${end}"><th scope="row">${esc(beatLabel(tick,score.metre))}</th>${handCell('lh')}${handCell('rh')}</tr>`;
+            const cues = pedal.filter(entry => entry.tick >= tick && entry.tick < end);
+            const pedalRow = cues.length ? `<tr class="chart-pedal-cues" data-guidance-start="${tick}" data-guidance-end="${end}">
+                <td colspan="3">${cues.map(({tick,action}) => `<span data-from="${tick}" data-to="${cues.find(cue => cue.tick > tick)?.tick ?? end}">${esc(M.onsetLabel(tick,score.metre))} · Pedal ${action}</span>`).join('')}</td></tr>` : '';
+            return `<tr data-guidance-start="${tick}" data-guidance-end="${end}"><th scope="row">${esc(beatLabel(tick,score.metre))}</th>${handCell('lh')}${handCell('rh')}</tr>${pedalRow}`;
         }).join('');
-        return `<h4>Bar ${barIndex+1} guidance</h4><table><thead><tr><th scope="col">Beat</th>
+        return `<h4>Bar ${barIndex+1} guidance</h4>${down ? '<p class="chart-pedal-state">Pedal already down at the start of this bar</p>' : ''}<table><thead><tr><th scope="col">Beat</th>
             <th scope="col">Left hand</th><th scope="col">Right hand<div class="chart-voicing">${esc(voicing(measure.performance[0].event,key))}</div></th></tr></thead><tbody>${rows}</tbody></table>
             ${[...playingNotes].map(note => `<p class="chart-playing-note">${esc(note)}</p>`).join('')}`;
     }

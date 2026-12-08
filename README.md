@@ -14,6 +14,10 @@ browser-checkpointed work in amber. Open it to recover unfinished work after a
 restart. Connect Dropbox in Settings to save completed work across devices.
 [Setup and acceptance details](docs/design/persistence-release-72.md)
 
+## Author sustain pedal
+
+Open **Sustain pedal** in a lesson builder span. Add **Pedal down** and **Pedal up** at beat positions such as `4&` or `2:1e` for a span across bars. Use `1+5t` for precise timing shortly after the beat. For a legato change, strike the new chord, lift the pedal, then press it again while the new keys are held. Use **Show sustain pedal guidance** in Playback settings to control the cues. [Timing and transport details](docs/design/sustain-pedal.md)
+
 ## Navigation
 
 Home is the launcher. Open a dedicated module and use Home to change tasks. An unfinished practice session is indicated on Home. In the lesson builder, Choose rhythm or Change rhythm opens contextual rhythm selection for lesson defaults and chord/section overrides. Save library resources independently, then explicitly select them to return to the originating draft. In the planner, Add lesson and Change lesson open the lesson library. Changing a lesson replaces its lesson-specific stages after confirmation. Cancel selection leaves the original association unchanged.

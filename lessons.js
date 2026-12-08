@@ -579,16 +579,6 @@ const Studio = (() => {
         }));
     }
 
-    const timedNoteOffsets = new Map([['',0],['e',1/4],['&',1/2],['a',3/4],['la',1/3],['li',2/3]]);
-
-    function displayedOnset(tick, metre, withBar = false) {
-        const bar = Math.floor(tick/metre.bar)+1;
-        const beat = Math.floor(tick%metre.bar/metre.beat)+1;
-        const offset = tick%metre.beat;
-        const subdivision = [...timedNoteOffsets].find(([,fraction]) => fraction*metre.beat === offset)?.[0];
-        return (withBar ? bar+':' : '') + beat + (subdivision ?? '+'+offset+'t');
-    }
-
     function timedNoteOnset(text,{start,end,metre,withBar}) {
         const match = /^(?:(\d+):\s*)?(\d+)\s*(e|&|a|la|li|\+\d+t)?$/i.exec(text);
         M.need(match && (!withBar || match[1]),withBar ?
@@ -598,7 +588,7 @@ const Studio = (() => {
         const beat = Number(match[2]);
         const subdivision = (match[3] || '').toLowerCase();
         const ticks = subdivision.startsWith('+') ? Number(subdivision.slice(1,-1)) :
-            timedNoteOffsets.get(subdivision)*metre.beat;
+            M.onsetFractions.get(subdivision)*metre.beat;
         M.need(bar >= 1 && beat >= 1 && beat <= metre.bar/metre.beat && ticks < metre.beat,
             'Choose a beat and subdivision within the chart bar.');
         const tick = (bar-1)*metre.bar + (beat-1)*metre.beat + ticks;
@@ -616,6 +606,44 @@ const Studio = (() => {
         const end = start+draftDuration(event,item).ticks;
         const metre = M.metres[item.metre];
         return {event,start,end,metre,withBar:Math.floor(start/metre.bar) !== Math.floor((end-1)/metre.bar)};
+    }
+
+    function pedalControls(index,event) {
+        const actions = event.pedalActions || [];
+        let timing;
+        if (actions.length) {
+            try { timing = timedNoteContext(index); }
+            catch { return '<details><summary>Sustain pedal</summary><p>Correct the span durations to edit the pedal actions.</p></details>'; }
+        }
+        return `<details data-pedal-editor ${actions.length ? 'open' : ''}><summary>Sustain pedal</summary>
+            <p>Enter a beat and subdivision, e.g. 4&amp;. For a span across bars, include the bar, e.g. 2:1e.
+            Use an exact tick offset for fine timing, e.g. 1+5t.</p>
+            ${actions.map(({offset,action,onset},row) => `<div class="studio-grid" data-pedal-row="${row}">
+                <label>Pedal onset <input data-pedal-field="onset" autocomplete="off"
+                    value="${esc(onset ?? M.onsetLabel(timing.start+offset,timing.metre,timing.withBar))}"></label>
+                <label>Pedal action <select data-pedal-field="action">
+                    ${options([['down','Pedal down'],['up','Pedal up']],action)}</select></label>
+                ${button('Remove pedal action','pedal-remove:'+index+':'+row,true)}
+            </div>`).join('')}
+            ${button('Add pedal action','pedal-add:'+index,true)}
+        </details>`;
+    }
+
+    function editPedalControl(control) {
+        const row = control.closest('[data-pedal-row]');
+        const index = Number(row.closest('[data-event]').dataset.event);
+        const event = editor.item.variations[editor.variation].sections[editor.part].events[index];
+        const entry = event.pedalActions[Number(row.dataset.pedalRow)];
+        if (control.dataset.pedalField === 'action') entry.action = control.value;
+        else {
+            try {
+                entry.offset = timedNoteOnset(control.value.trim(),timedNoteContext(index));
+                delete entry.onset;
+            } catch {
+                entry.onset = control.value;
+            }
+        }
+        updateEstimate();
     }
 
     function figurePitches(event,item,figure) {
@@ -662,7 +690,7 @@ const Studio = (() => {
 
     function figureChoices(event,item,{start,metre,withBar}) {
         return (event.figures || []).map((figure,index) => [
-            index,figure.hand+' · '+displayedOnset(start+figure.offset,metre,withBar)+' · '+figurePitches(event,item,figure)
+            index,figure.hand+' · '+M.onsetLabel(start+figure.offset,metre,withBar)+' · '+figurePitches(event,item,figure)
         ]);
     }
 
@@ -689,7 +717,7 @@ const Studio = (() => {
             const draft = pending.get(i);
             return timedNoteRow(index,i,draft?.values ?? {
                 hand:figure.hand, mode:figure.mode,
-                onset:displayedOnset(timing.start+figure.offset,timing.metre,timing.withBar),
+                onset:M.onsetLabel(timing.start+figure.offset,timing.metre,timing.withBar),
                 length:figure.ticks/M.units[item.beatUnit], notes:figurePitches(authored,item,figure)
             },draft?.error);
         }).join('') + (pending.has('new') ? timedNoteRow(index,'new',pending.get('new').values,pending.get('new').error) : '');
@@ -798,7 +826,7 @@ const Studio = (() => {
             const remove = row.querySelector('button');
             remove.dataset.action = 'fill-remove:'+index+':'+figureIndex;
             remove.setAttribute('aria-label','Remove timed note '+(figureIndex+1));
-            row.querySelector('[data-note-field="onset"]').value = displayedOnset(timing.start+offset,timing.metre,timing.withBar);
+            row.querySelector('[data-note-field="onset"]').value = M.onsetLabel(timing.start+offset,timing.metre,timing.withBar);
             issue.textContent = '';
             issue.hidden = true;
             updateTimedNoteActions(host,draft,timing);
@@ -870,7 +898,7 @@ const Studio = (() => {
         if (command === 'fill-review') {
             ChordChart.prepareGuidance(updated);
             host.querySelector('[data-fill-review]').innerHTML = `<p>Bars ${bars.map(bar=>bar+1).join(', ')} · beat
-                ${displayedOnset(position,chart.score.metre)} · ${source.hand} · ${esc(fillField(host,'extra'))}</p>
+                ${M.onsetLabel(position,chart.score.metre)} · ${source.hand} · ${esc(fillField(host,'extra'))}</p>
                 ${bars.map(bar => '<div class="chart-guidance">'+ChordChart.guidance(updated,bar)+'</div>').join('')}
                 ${button('Hear proposed passage','fill-hear:'+index,true)}
                 ${button('Apply to these bars','fill-apply:'+index)}`;
@@ -1068,6 +1096,7 @@ const Studio = (() => {
                     </div>`).join('')}
                     ${button('Add harmonic change','harmony-add:'+i,true)}
                     </details>
+                    ${pedalControls(i,event)}
                     ${fillControls(i)}
                     <details><summary>Techniques and chord operations</summary>
                     ${(event.techniques || []).map((a,j)=>`<p>${esc(M.get(current().techniques || [],a.technique)?.name || a.technique)} · tick ${a.offset} ${button('Remove technique','remove-technique:'+i+':'+j,true)}</p>`).join('')}
@@ -1204,6 +1233,7 @@ const Studio = (() => {
             }
             if (event.target.matches('[data-fill-field]')) return refreshFillReview(event.target);
             if (event.target.matches('[data-note-field]')) return changeTimedNote(event.target);
+            if (event.target.matches('[data-pedal-field=action]')) return editPedalControl(event.target);
 
             if (event.target.matches('[data-lesson-rhythm]')) return changeLessonRhythm(event.target);
             if (!event.target.dataset.field) return;
@@ -1241,6 +1271,7 @@ const Studio = (() => {
         host.oninput = event => {
             if (event.target.closest('#editorMusicalPreview, #studioPreview')) return;
             if (event.target.matches('[data-fill-field]')) return refreshFillReview(event.target);
+            if (event.target.matches('[data-pedal-field=onset]')) return editPedalControl(event.target);
             if (event.target.matches('[data-chord-picker] input')) {
                 showChordChoices(event.target);
                 // Incomplete text can still filter suggestions. Validate it when the field is left.
@@ -1672,6 +1703,9 @@ const Studio = (() => {
             });
         }
         M.harmonyChanges(event);
+        M.need(!event.pedalActions?.some(entry => entry.onset !== undefined),
+            'Enter a valid pedal onset within the span.');
+        M.pedalActions(event);
         for (const field of ['rawChord','rawInversion','rawPitches','rawHarmonyChanges','rawDurationUnit','rawDurationAmount','techniqueOffset']) delete event[field];
         return event;
     }
@@ -2128,6 +2162,23 @@ const Studio = (() => {
                 if (!confirm('Remove this chord and its playing details?')) return;
                 part.events.splice(i,1);
             }
+            if (command === 'pedal-add' || command === 'pedal-remove') {
+                const {event,start,end,metre} = timedNoteContext(i);
+                const actions = event.pedalActions ||= [];
+                if (command === 'pedal-add') {
+                    const barStart = (editor.chartBar || 0)*metre.bar;
+                    const offset = Math.min(end-1,Math.max(start,barStart))-start;
+                    actions.push({offset,action:'down'});
+                } else actions.splice(Number(second),1);
+                if (!actions.length) delete event.pedalActions;
+                draw();
+                const pedal = $('partForm').querySelector('[data-event="'+i+'"] [data-pedal-editor]');
+                pedal.open = true;
+                const focus = command === 'pedal-add' ? [...pedal.querySelectorAll('[data-pedal-field=onset]')].at(-1) :
+                    pedal.querySelector('[data-action^="pedal-add:"]');
+                focus?.focus({preventScroll:true});
+                return;
+            }
             if (command === 'harmony-add') {
                 harmonyDraft(part.events[i],item).push({amount:'',unit:'beats',symbol:''});
             }
@@ -2261,7 +2312,7 @@ const Studio = (() => {
     }
 
     function createTransport({score,stage,sound,click,subdivide,loop,initial,restartAtBar,resumeHolds,clickMetre,clickTempo,update,played,report}) {
-        const music = score.playbackHits ?? (score.ticks ? M.hits(score) : []);
+        const music = score.ticks ? M.soundingHits(score) : [];
         const tickSeconds = score.secondsPerTick || 1;
         const count = score.countTicks;
         const cycle = score.ticks;
@@ -2292,6 +2343,17 @@ const Studio = (() => {
             return Math.min(finish,Math.max(countFrom,(time-origin)/tickSeconds));
         }
 
+        function playHit(note, cycleStart, tick) {
+            const at = origin + (cycleStart+tick)*tickSeconds;
+            const end = origin + Math.min(finish,cycleStart+(note.soundEnd ?? note.end))*tickSeconds;
+            if (at < ac.currentTime-.01 || end <= at) return;
+            const level = (note.hand === 'lh' ? .08 : .062) * (note.accent ? 1.25 : 1);
+            const pedal = note.soundEnd === undefined ? undefined : {
+                elapsed:tick >= note.end ? ((note.elapsedTicks || 0)+tick-note.tick)*tickSeconds : 0
+            };
+            for (const pitch of note.notes) instrument.note(pitch,at,end,level,pedal);
+        }
+
         function schedule() {
             const until = lengthAt(ac.currentTime + .12);
             if (clickGrid) {
@@ -2316,13 +2378,10 @@ const Studio = (() => {
                 holdAt = undefined;
                 const cycleStart = Math.floor(moment/cycle)*cycle;
                 const local = moment-cycleStart;
-                const start = origin + moment*tickSeconds;
                 for (const note of music) {
                     if (note.tick >= local) break;
-                    if (note.end <= local || (sound !== 'both' && sound !== note.hand)) continue;
-                    const level = (note.hand === 'lh' ? .08 : .062) * (note.accent ? 1.25 : 1);
-                    for (const pitch of note.notes) instrument.note(pitch,start,
-                        origin + Math.min(finish,cycleStart + note.end)*tickSeconds,level);
+                    if ((note.soundEnd ?? note.end) <= local || (sound !== 'both' && sound !== note.hand)) continue;
+                    playHit(note,cycleStart,local);
                 }
             }
             while (music.length && sound !== 'metronome') {
@@ -2330,12 +2389,7 @@ const Studio = (() => {
                 const tick = playCycle * cycle + note.tick;
                 if (tick >= until || tick >= finish) break;
                 if (tick >= Math.max(position,musicFrom) && (sound === 'both' || sound === note.hand)) {
-                    const at = origin + tick * tickSeconds;
-                    const end = origin + Math.min(finish,playCycle * cycle + note.end) * tickSeconds;
-                    if (at >= ac.currentTime - .01 && end > at) {
-                        for (const pitch of note.notes) instrument.note(pitch,at,end,
-                            (note.hand === 'lh' ? .08 : .062) * (note.accent ? 1.25 : 1));
-                    }
+                    playHit(note,playCycle*cycle,note.tick);
                 }
                 noteIndex++;
                 if (noteIndex === music.length) { noteIndex = 0; playCycle++; }
@@ -2660,6 +2714,8 @@ const Studio = (() => {
                 ${sel('count','Count-in',[[0,'Off'],[1,'One bar'],[2,'Two bars']],stage.count)}${check('click','Metronome',state.click)}
                 ${sel('chartMode','Display',[['guided','Chart, play-along and guidance'],['playalong','Chart and play-along'],['chart','Chord chart only']],display.mode)}
                 ${check('chartHints','Show chord chart hints',display.hints)}
+                ${item.variations.some(v => v.sections.some(part => part.events.some(event => event.pedalActions?.length)))
+                    ? check('pedalGuidance','Show sustain pedal guidance',display.pedal !== false) : ''}
                 ${targetTempo ? `<div>${tempoInput}<small class="muted" id="studioTargetTempo">Lesson target · ${esc(targetTempo)} BPM</small></div>` : tempoInput}
                 ${sel('key','Key',item.keys.map(key => [key,key]),stage.key) +
                     musicalChoice('variation','Voicing variation') + musicalChoice('lh','Left-hand rhythm') +
@@ -2753,7 +2809,7 @@ const Studio = (() => {
             if (guidanceBar !== barIndex) {
                 guidanceBar = barIndex;
                 if (!chart.measures[0].groups) ChordChart.prepareGuidance(chart);
-                guidanceNode.innerHTML = ChordChart.guidance(chart,barIndex);
+                guidanceNode.innerHTML = ChordChart.guidance(chart,barIndex,prefs.pedal !== false);
             }
             guidanceNode.querySelectorAll('[data-guidance-start]').forEach(row => row.classList.toggle(
                 'is-active',!countIn && Number(row.dataset.guidanceStart) <= tick && tick < Number(row.dataset.guidanceEnd)));
@@ -2782,12 +2838,12 @@ const Studio = (() => {
                 const name = el.dataset.field;
                 el.disabled = ['activity','handMode'].includes(name) ? running || paused :
                     ['completed','confirmed'].includes(name) ? state.activity === 'demo' || running || paused || (chart && (state.first !== 0 || state.last !== measures.length-1)) :
-                    ['chartMode','chartHints'].includes(name) ? false : running || (paused && !['tempo','clickTempo','first','last','repetitions','loop'].includes(name));
+                    ['chartMode','chartHints','pedalGuidance'].includes(name) ? false : running || (paused && !['tempo','clickTempo','first','last','repetitions','loop'].includes(name));
             });
             if (field('handMode')) field('handMode').closest('label').hidden = state.activity === 'demo';
             if (previewState && field('activity')) field('activity').disabled = true;
             if (!previewState && capture) host.querySelectorAll('[data-field]').forEach(el => {
-                if (!['chartMode','chartHints'].includes(el.dataset.field)) el.disabled = true;
+                if (!['chartMode','chartHints','pedalGuidance'].includes(el.dataset.field)) el.disabled = true;
             });
         }
         state.refreshControls = controls;
@@ -2858,8 +2914,8 @@ const Studio = (() => {
             try {
                 if (name === 'completed') { state.result.completed = Math.max(0,Math.floor(value)||0); return; }
                 if (name === 'confirmed') { state.result.confirmed = value; return; }
-                if (name === 'chartMode' || name === 'chartHints') {
-                    prefs[name === 'chartMode' ? 'mode' : 'hints'] = value; if (!item.assistanceDefault) ChordChart.savePreferences(prefs); applyDisplay();
+                if (['chartMode','chartHints','pedalGuidance'].includes(name)) {
+                    prefs[{chartMode:'mode',chartHints:'hints',pedalGuidance:'pedal'}[name]] = value; if (!item.assistanceDefault) ChordChart.savePreferences(prefs); applyDisplay();
                     guidanceBar = undefined;
                     if (chart) paint(score,offset+(slice?.ticks ? Math.max(0,position)%slice.ticks : 0),false,offset);
                     return;

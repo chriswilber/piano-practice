@@ -76,8 +76,8 @@ async function run() {
                 const instrument = await PianoInstrument.prepare(offline, text => {
                     if (text.includes('unavailable')) throw Error(text);
                 });
-                for (const [at,length,notes] of passage) {
-                    for (const note of notes) instrument.note(note,at+.08,at+.08+length,note<55 ? .10 : .0775);
+                for (const [at,length,notes,pedal] of passage) {
+                    for (const note of notes) instrument.note(note,at+.08,at+.08+length,note<55 ? .10 : .0775,pedal);
                 }
                 if (clicks) PianoInstrument.click(offline,1550,.08,.14);
                 const data = (await offline.startRendering()).getChannelData(0);
@@ -98,7 +98,10 @@ async function run() {
                     }
                     energy += value**2;
                 }
-                return {weightedDb:level(Math.sqrt(energy/data.length)),peak,peakDb:level(peak)};
+                const windowPeak = (from,to) => data.subarray(from*48000,to*48000)
+                    .reduce((peak,sample) => Math.max(peak,Math.abs(sample)),0);
+                return {weightedDb:level(Math.sqrt(energy/data.length)),peak,peakDb:level(peak),
+                    afterKeyUp:windowPeak(.5,.6),afterDamping:windowPeak(1.4,1.5)};
             }
 
             const measurements = {};
@@ -114,12 +117,23 @@ async function run() {
             const clickReference = await render('synth',[],{clicks:true});
             const silence = await render('synth',passages.chords,{pianoVolume:0,metronomeVolume:0,clicks:true});
             const half = await render('synth',passages.chords,{pianoVolume:.5});
-            return {measurements,pianoOnly,pianoReference,clickOnly,clickReference,silence,half};
+            const pedal = {};
+            for (const kind of ['synth','grand']) pedal[kind] = {
+                dry:await render(kind,[[0,.125,[60]]]),
+                wet:await render(kind,[[0,.9,[60],{elapsed:0}]]),
+                chased:await render(kind,[[0,.9,[60],{elapsed:.7}]])
+            };
+            return {pedal,measurements,pianoOnly,pianoReference,clickOnly,clickReference,silence,half};
         });
         console.table(Object.entries(results.measurements).map(([passage,{synth,grand}]) => ({
             passage,synthWeighted:synth.weightedDb.toFixed(2),grandWeighted:grand.weightedDb.toFixed(2),
             synthPeak:synth.peakDb.toFixed(2),grandPeak:grand.peakDb.toFixed(2)
         })));
+        for (const {dry,wet,chased} of Object.values(results.pedal)) {
+            assert.ok(wet.afterKeyUp > .001 && wet.afterKeyUp > dry.afterKeyUp*10);
+            assert.ok(chased.peak > .001 && chased.peak < wet.peak);
+            assert.ok(wet.afterDamping < .00001);
+        }
         assert.ok(Math.abs(results.pianoOnly.peak - results.pianoReference.peak) < 1e-6);
         assert.ok(Math.abs(results.clickOnly.peak - results.clickReference.peak) < 1e-6);
         assert.equal(results.silence.peak,0);

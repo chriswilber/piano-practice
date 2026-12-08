@@ -572,6 +572,47 @@ async function run() {
         const updatedLesson = (await stored()).music.lessons.find(lesson=>lesson.name==='Eight-bar chart');
         assert.deepEqual(updatedLesson.variations[0].sections.map(section=>section.name),['Section','Bridge','Ending']);
         assert.deepEqual(updatedLesson.variations[0].sections[0],authored.variations[0].sections[0]);
+        await open('Eight-bar chart');
+        const pedalEditor = page.locator('#partForm [data-event]:visible [data-pedal-editor]');
+        const addPedal = () => pedalEditor.getByRole('button',{name:'Add pedal action'}).click();
+        const pedalRow = index => pedalEditor.locator('[data-pedal-row]').nth(index);
+        const pedalOnset = index => pedalRow(index).getByRole('textbox',{name:'Pedal onset'});
+        await pedalEditor.getByText('Sustain pedal',{exact:true}).click();
+        await addPedal();
+        await pedalOnset(0).fill('1&');
+        await page.locator('#editorChartBody [data-chart-bar="1"]').click();
+        await pedalEditor.getByText('Sustain pedal',{exact:true}).click();
+        await addPedal();
+        await pedalOnset(0).fill('9');
+        assert.match(await page.locator('#builderChartError').textContent(),/valid pedal onset/);
+        await pedalOnset(0).fill('1+5t');
+        await pedalRow(0).getByRole('combobox',{name:'Pedal action'}).selectOption('up');
+        await addPedal();
+        await pedalOnset(1).fill('1+6t');
+        await addPedal();
+        await pedalRow(2).getByRole('button',{name:'Remove pedal action'}).click();
+        await page.locator('#builderGuidance summary').click();
+        assert.match(await page.locator('#builderGuidance').textContent(),/1\+5t · Pedal up/);
+        assert.match(await page.locator('#builderGuidance').textContent(),/1\+6t · Pedal down/);
+        await page.evaluate(() => {
+            const prepare = PianoInstrument.prepare;
+            window.scheduledPedalTails = [];
+            PianoInstrument.prepare = async (...args) => {
+                const instrument = await prepare(...args);
+                return {...instrument,note(...note) {
+                    if (note[4]?.elapsed > 0) window.scheduledPedalTails.push(note[2]-note[1]);
+                    return instrument.note(...note);
+                }};
+            };
+        });
+        await action('audition-bar').click();
+        await page.waitForFunction(() => window.scheduledPedalTails.length > 0);
+        await stopPreview.click();
+        await action('save').click();
+        await page.locator('.library-list').waitFor();
+        const savedPedals = (await stored()).music.lessons.find(lesson=>lesson.name==='Eight-bar chart')
+            .variations[0].sections[0].events.slice(0,2).map(event => event.pedalActions);
+        assert.deepEqual(savedPedals,[[{offset:48,action:'down'}],[{offset:5,action:'up'},{offset:6,action:'down'}]]);
         await page.evaluate(() => go('Rhythm library'));
         await page.locator('.library-list article').filter({hasText:'Created from the lesson'})
             .getByRole('button',{name:'Edit',exact:true}).click();
@@ -589,6 +630,11 @@ async function run() {
         const practice = page.locator('#studioPlayer');
         const settings = practice.locator('#studioPlaybackSettings');
         await settings.locator('summary').click();
+        const pedalGuidance = settings.getByRole('checkbox',{name:'Show sustain pedal guidance'});
+        assert.match(await practice.locator('#studioGuidance').textContent(),/Pedal down/);
+        await pedalGuidance.uncheck();
+        assert.doesNotMatch(await practice.locator('#studioGuidance').textContent(),/Pedal down/);
+        await pedalGuidance.check();
         const practiceTempo = settings.getByRole('spinbutton',{name:'Tempo (BPM)',exact:true});
         assert.equal(await practiceTempo.inputValue(),String(updatedLesson.tempo));
         assert.equal(await practiceTempo.getAttribute('aria-describedby'),'studioTargetTempo');

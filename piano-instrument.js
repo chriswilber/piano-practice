@@ -211,12 +211,12 @@ const PianoInstrument = (() => {
     function synthesizer(context) {
         const output = outputs(context).synth;
         return {
-            note(note, start, end, velocity) {
+            note(note, start, end, velocity, pedal) {
                 const hz = 440 * 2 ** ((midi(note) - 69) / 12);
-                strike(output, hz, start, end, velocity, 1.8);
-                strike(output, hz * 2.002, start, end, velocity * .42, .55);
-                strike(output, hz * 3.009, start, end, velocity * .19, .20);
-                strike(output, hz * 4.026, start, end, velocity * .09, .08);
+                strike(output, hz, start, end, velocity, 1.8, pedal);
+                strike(output, hz * 2.002, start, end, velocity * .42, .55, pedal);
+                strike(output, hz * 3.009, start, end, velocity * .19, .20, pedal);
+                strike(output, hz * 4.026, start, end, velocity * .09, .08, pedal);
             }
         };
     }
@@ -239,17 +239,19 @@ const PianoInstrument = (() => {
         const output = outputs(context).grand;
         const synth = synthesizer(context);
         return {
-            note(note, start, keyUp, velocity) {
+            note(note, start, damping, velocity, pedal) {
                 const pitch = midi(note);
                 const sample = samples.reduce((nearest, candidate) =>
                     Math.abs(candidate.midi - pitch) < Math.abs(nearest.midi - pitch) ? candidate : nearest);
-                if (Math.abs(sample.midi - pitch) > 2) return synth.note(pitch, start, keyUp, velocity);
+                if (Math.abs(sample.midi - pitch) > 2) return synth.note(pitch, start, damping, velocity, pedal);
                 start = Math.max(start, context.currentTime);
                 const rate = 2 ** ((pitch - sample.midi) / 12);
-                const duration = sample.buffer.duration / rate;
+                const elapsed = pedal?.elapsed || 0;
+                const duration = sample.buffer.duration / rate - elapsed;
+                if (duration <= .006) return;
                 const release = pitch < 48 ? .25 : .16;
                 const naturalEnd = start + duration;
-                const releaseAt = Math.min(Math.max(keyUp, start + .003), naturalEnd - .03);
+                const releaseAt = Math.min(Math.max(damping, start + .003), naturalEnd - Math.min(.03,duration/2));
                 const end = Math.min(releaseAt + release, naturalEnd);
 
                 const overlapping = [...voices].filter(voice => voice.cancelAt > start && voice.end > start);
@@ -273,7 +275,7 @@ const PianoInstrument = (() => {
                     source.disconnect();
                     gain.disconnect();
                 };
-                source.start(start);
+                source.start(start,elapsed*rate);
                 source.stop(end);
             }
         };

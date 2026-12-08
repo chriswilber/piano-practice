@@ -471,6 +471,24 @@
             "$ref": "#/$defs/timedFigure"
           }
         },
+        "pedalActions": {
+          "type": "array",
+          "description": "Timed sustain actions for both hands on the span's tick grid. At the same offset, actions run in array order.",
+          "items": {
+            "type": "object",
+            "required": ["offset", "action"],
+            "properties": {
+              "offset": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Ticks from span start, strictly less than its duration."
+              },
+              "action": {
+                "enum": ["down", "up"]
+              }
+            }
+          }
+        },
         "chartHints": {
           "type": "array",
           "maxItems": 256,

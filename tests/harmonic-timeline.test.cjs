@@ -137,3 +137,75 @@ test('v3 backup opens with its recorded snapshots and v4 import keeps dependent 
     assert.equal(C.prepare({...backup,music:replacement}).history,history);
     assert.throws(()=>C.inspect({...incoming,version:3},existing),/Convert older lesson packages/);
 });
+
+function pedalFixture() {
+    const {lesson,stage,span} = fixture();
+    const section = lesson.variations[0].sections[0];
+    delete span.harmonyChanges;
+    const other = {...M.copy(span),chord:{root:'F',quality:''},inversion:0,custom:null,
+        figures:[{id:'new-note',hand:'RH',mode:'replace',offset:0,ticks:96,notes:[0]}],
+        pedalActions:[{offset:5,action:'up'},{offset:6,action:'down'},{offset:192,action:'up'}]};
+    span.figures = [{id:'released-note',hand:'RH',mode:'replace',offset:0,ticks:72,notes:[0]}];
+    span.pedalActions = [{offset:24,action:'down'}];
+    section.events = [span,other];
+    return {lesson,stage:{...stage,lastChord:0},span,other};
+}
+
+test('legato pedal releases old notes across the barline and preserves the new key', () => {
+    const {lesson,stage} = pedalFixture();
+    const score = M.resolve(stage,lesson,[]);
+    const rhythm = M.hits(score);
+    const playback = M.soundingHits(score);
+    const timing = notes => serial(notes.filter(note => note.hand === 'rh')
+        .map(({tick,end,soundEnd}) => [tick,end,soundEnd ?? end]));
+    assert.deepEqual(timing(rhythm),[[0,72,72],[384,480,480]]);
+    assert.deepEqual(timing(playback),[[0,72,389],[384,480,576]]);
+    assert.equal(playback.find(note => note.hand === 'lh').soundEnd,389);
+    const slice = M.passage(score,384,576);
+    assert.equal(slice.initialPedalDown,true);
+    assert.deepEqual(timing(slice.playbackHits),[[0,0,5],[0,96,192]]);
+    assert.equal(slice.playbackHits.find(note => note.hand === 'rh').elapsedTicks,384);
+    assert.deepEqual(serial(slice.pedal),[{tick:5,action:'up'},{tick:6,action:'down'}]);
+    const second = M.resolve({...stage,firstChord:2},lesson,[]);
+    assert.equal(second.initialPedalDown,true);
+    assert.deepEqual(timing(M.soundingHits(second)),[[0,96,192]]);
+});
+
+test('same-tick actions preserve author order and down follows coincident key releases', () => {
+    const {lesson,stage,span,other} = pedalFixture();
+    span.pedalActions[0].offset = 72;
+    other.pedalActions = [{offset:0,action:'up'},{offset:0,action:'down'}];
+    let score = M.resolve(stage,lesson,[]);
+    assert.deepEqual(serial(score.pedal.map(entry => entry.action)),['down','up','down']);
+    const right = score => M.soundingHits(score).filter(note => note.hand === 'rh');
+    assert.equal(right(score)[0].soundEnd,undefined);
+    assert.equal(right(score)[1].soundEnd,score.ticks);
+    other.pedalActions.reverse();
+    score = M.resolve(stage,lesson,[]);
+    assert.equal(right(score)[1].soundEnd,undefined);
+});
+
+test('pedal guides show exact positions and carry, and can be hidden', () => {
+    const {lesson,stage} = pedalFixture();
+    const score = M.resolve(stage,lesson,[]);
+    const chart = Chart.make(score,lesson.variations[0],'C');
+    Chart.prepareGuidance(chart);
+    assert.match(Chart.guidance(chart,0),/1e · Pedal down/);
+    assert.match(Chart.guidance(chart,1),/Pedal already down/);
+    assert.match(Chart.guidance(chart,1),/1\+5t · Pedal up/);
+    assert.doesNotMatch(Chart.guidance(chart,1,false),/Pedal/);
+});
+
+test('pedal data round-trips and invalid actions identify their span and row', () => {
+    const document = bundle();
+    const {lesson,span} = pedalFixture();
+    document.lessons = [lesson];
+    document.plans = [];
+    const base = C.prepare().music;
+    const imported = C.merge(base,C.inspect(document,base),false);
+    assert.deepEqual(serial(imported.lessons[0].variations[0].sections[0].events[0].pedalActions),serial(span.pedalActions));
+    span.pedalActions[0].offset = span.ticks;
+    assert.throws(() => C.merge(base,C.inspect(document,base),false), /pedalActions\[0\].*within this span/);
+    span.pedalActions[0] = {offset:1,action:'half'};
+    assert.throws(() => C.merge(base,C.inspect(document,base),false), /pedalActions\[0\].*choose pedal down or pedal up/);
+});
