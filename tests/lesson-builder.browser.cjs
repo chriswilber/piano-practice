@@ -70,9 +70,9 @@ async function run() {
         assert.deepEqual(await stored(),stateBefore,'opening and saving stored lessons must preserve the full snapshot');
 
         await open('Test fill and held bass');
-        const lessonDefaults = page.locator('#variationForm details').filter({
-            has:page.getByText('Default accompaniment',{exact:true})
-        });
+        const lessonDefaults = page.locator('#lessonSettings');
+        assert(await lessonDefaults.evaluate(panel => Boolean(panel.compareDocumentPosition(
+            document.getElementById('builderSection')) & Node.DOCUMENT_POSITION_FOLLOWING)));
         await lessonDefaults.locator('summary').click();
         const leftRhythm = await lessonDefaults.getByRole('combobox',{name:'Lesson LH'}).boundingBox();
         const rightRhythm = await lessonDefaults.getByRole('combobox',{name:'Lesson RH'}).boundingBox();
@@ -368,7 +368,7 @@ async function run() {
         await changePicker.getByRole('option',{name:'G/B',exact:true}).tap();
         assert.match(await page.locator('[data-chart-bar="7"]').textContent(),/G\/B/);
         assert.equal(await page.locator('#editorChartBody [data-chart-bar]').count(),8);
-        await page.getByText('Default accompaniment',{exact:true}).click();
+        await page.getByText('Lesson settings',{exact:true}).click();
         const defaultRhythm = page.locator('[data-lesson-rhythm="default:lh"]');
         const existingRhythm = await defaultRhythm.locator('option:not([data-create-rhythm])').nth(1).getAttribute('value');
         await defaultRhythm.selectOption(existingRhythm);
@@ -433,6 +433,33 @@ async function run() {
         assert.deepEqual(authoredEvents[7].custom,[4,7,12,14]);
         assert.equal(authoredEvents[7].chord.quality,'add9');
         assert.deepEqual(authoredEvents[7].harmonyChanges[0],{offset:192,chord:{root:'G',quality:''},bass:'B'});
+        await open('Eight-bar chart');
+        const sectionChooser = page.getByRole('combobox',{name:'Section',exact:true});
+        const sectionName = page.getByRole('textbox',{name:'Section name',exact:true});
+        const sectionNames = () => sectionChooser.locator('option').allTextContents();
+        assert.deepEqual(await sectionNames(),['Section','Create new section']);
+        await sectionChooser.selectOption({label:'Create new section'});
+        assert.equal(await sectionChooser.inputValue(),'1');
+        assert.equal(await sectionName.inputValue(),'New section');
+        assert(await sectionName.evaluate(field => field === document.activeElement));
+        await sectionName.fill('Bridge');
+        assert.deepEqual(await sectionNames(),['Section','Bridge','Create new section']);
+        await sectionChooser.selectOption('0');
+        await sectionChooser.selectOption({label:'Create new section'});
+        await sectionName.fill('Ending');
+        assert.deepEqual(await sectionNames(),['Section','Bridge','Ending','Create new section']);
+        await page.getByRole('button',{name:'Move section earlier'}).click();
+        assert.deepEqual(await sectionNames(),['Section','Ending','Bridge','Create new section']);
+        assert.equal(await sectionChooser.inputValue(),'1');
+        assert.equal(await page.locator('#builderBarHeading').textContent(),'Bar 9');
+        await page.getByRole('button',{name:'Move section later'}).click();
+        assert.deepEqual(await sectionNames(),['Section','Bridge','Ending','Create new section']);
+        assert.equal(await page.locator('#builderBarHeading').textContent(),'Bar 10');
+        await action('save').click();
+        await page.locator('.library-list').waitFor();
+        const updatedLesson = (await stored()).music.lessons.find(lesson=>lesson.name==='Eight-bar chart');
+        assert.deepEqual(updatedLesson.variations[0].sections.map(section=>section.name),['Section','Bridge','Ending']);
+        assert.deepEqual(updatedLesson.variations[0].sections[0],authored.variations[0].sections[0]);
         await page.evaluate(() => go('Rhythm library'));
         await page.locator('.library-list article').filter({hasText:'Created from the lesson'})
             .getByRole('button',{name:'Edit',exact:true}).click();

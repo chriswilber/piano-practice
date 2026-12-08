@@ -458,8 +458,9 @@ const Studio = (() => {
         return `<div class="row builder-tabs" aria-label="Lesson builder areas">${['Music','Presentation','Practice'].map(name =>
             `<button data-action="builder-area:${name.toLowerCase()}" aria-pressed="${tab === name.toLowerCase()}" class="${tab === name.toLowerCase() ? '' : 'alt'}">${name}</button>`).join('')}</div>
             <div class="studio-grid">${input('name','Lesson name',item.name)}</div>
-            ${item.type !== 'unstructured' && variation && tab !== 'practice' ? variationForm(item,variation,part) : ''}
-            <details ${item.type === 'unstructured' ? 'open' : ''} ${tab !== 'music' ? 'hidden' : ''}><summary>Lesson settings</summary>
+            <details id="lessonSettings" ${item.type === 'unstructured' ? 'open' : ''} ${tab !== 'music' ? 'hidden' : ''}><summary>Lesson settings</summary>
+            ${item.type !== 'unstructured' ? `<div class="studio-grid">${hands.map(hand =>
+                lessonRhythmSelect(hand,'Lesson '+hand.toUpperCase(),'default')).join('')}</div>` : ''}
             <div class="studio-grid">
             ${sel('type','Lesson type',Object.entries(typeNames),item.type,true)}</div>
             ${descriptionFields.map(([key,title]) => ['category','reference'].includes(key) ? input(key,title,item[key]) : area(key,title,item[key])).join('')}
@@ -480,6 +481,7 @@ const Studio = (() => {
             ${variation ? button('Duplicate variation','copy-variation',true) : ''}</div>
             </details></div>`}
             ${item.type === 'unstructured' ? '</details>' : ''}
+            ${item.type !== 'unstructured' && variation && tab !== 'practice' ? variationForm(item,variation,part) : ''}
             <div id="builderPractice" ${tab === 'practice' ? '' : 'hidden'}>
             <h3>Default practice stages</h3><p id="studioEstimate">${esc(estimate)}</p>
             ${stageList(item,item.stages)}
@@ -489,10 +491,18 @@ const Studio = (() => {
 
     function variationForm(item, variation, part) {
         const presentation = editor.area === 'presentation';
+        const sections = variation.sections.map((section,i) => [i,section.name]);
+        if (!presentation) sections.push(['@new','Create new section']);
         return `<article id="variationForm">
-            ${variation && item.variations.length > 1 ? `<label>Arrangement <select id="builderArrangement">${options(
+            ${item.variations.length > 1 ? `<label>Arrangement <select id="builderArrangement">${options(
                 item.variations.map((choice,i) => [i,choice.name]),editor.variation)}</select></label>` : ''}
-            <label>Section <select id="builderSection">${options(variation.sections.map((section,i) => [i,section.name]),editor.part)}</select></label>
+            ${presentation ? '' : arrangementSettings(item,variation)}
+            <label>Section <select id="builderSection">${options(sections,editor.part)}</select></label>
+            ${!presentation && sections.length > 2 ? `<div class="row" aria-label="Section order">
+                ${editor.part > 0 ? button('Move section earlier','part-up',true) : ''}
+                ${editor.part + 1 < variation.sections.length ? button('Move section later','part-down',true) : ''}
+            </div>` : ''}
+            ${!presentation && part ? sectionSettings(variation,part) : ''}
             <div id="editorChart">
                 <div id="editorChartBody"><div class="chart-lines"></div></div>
                 <p id="builderChartError" role="alert"></p>
@@ -512,17 +522,15 @@ const Studio = (() => {
                 </div>
                 </details>
             </div>
-            <div ${presentation ? 'hidden' : ''}>
-            <details><summary>Default accompaniment</summary>
-                <div class="studio-grid">${hands.map(hand =>
-                    lessonRhythmSelect(hand,'Lesson '+hand.toUpperCase(),'default')).join('')}</div>
-                ${hands.some(hand => variation[hand+'Allowed'].length) ? `<div class="studio-grid">${hands
-                    .filter(hand => variation[hand+'Allowed'].length)
-                    .map(hand => lessonRhythmSelect(hand,'Arrangement '+hand.toUpperCase(),'variation')).join('')}</div>` : ''}
-            </details>
-            ${part ? partForm(item,variation,part) : ''}
-            ${button('Add section','add-part',true)}
-            <details><summary>Arrangement settings</summary>
+            ${!presentation && part ? partForm(item,part) : ''}
+        </article>`;
+    }
+
+    function arrangementSettings(item,variation) {
+        return `<details><summary>Arrangement settings</summary>
+            ${hands.some(hand => variation[hand+'Allowed'].length) ? `<div class="studio-grid">${hands
+                .filter(hand => variation[hand+'Allowed'].length)
+                .map(hand => lessonRhythmSelect(hand,'Arrangement '+hand.toUpperCase(),'variation')).join('')}</div>` : ''}
             ${input('name','Variation name',variation.name)}
             ${area('description','Description',variation.description)}
             ${area('objective','Learning objective',variation.objective)}
@@ -531,8 +539,15 @@ const Studio = (() => {
             <div class="studio-grid">${hands.map(hand => multi(hand + 'Allowed','Restrict ' + hand.toUpperCase() + ' rhythms (optional)',
                 optionsFor(item,hand,item[hand + 'Allowed']),variation[hand + 'Allowed']) + button('Add permitted rhythm →','permit-rhythm:variation:'+hand,true)).join('')}</div>
             ${button('Remove arrangement','remove-variation',true)}
-            </details></div>
-        </article>`;
+        </details>`;
+    }
+
+    function sectionSettings(variation,part) {
+        return `<details id="sectionSettings"><summary>Section settings and accompaniment</summary>
+            ${input('name','Section name',part.name)}${area('instructions','Section instructions',part.instructions)}
+            <div class="studio-grid">${hands.map(hand => lessonRhythmSelect(hand,'Section '+hand.toUpperCase(),'section')).join('')}</div>
+            ${variation.sections.length > 1 ? button('Remove section','remove-part',true) : ''}
+        </details>`;
     }
 
     function figureBase(event,item,hand) {
@@ -1015,16 +1030,11 @@ const Studio = (() => {
         return true;
     }
 
-    function partForm(item, variation, part) {
-        const rhythmFields = (target,title) => hands.map(hand => lessonRhythmSelect(hand,
-            title+' '+hand.toUpperCase(),target === part ? 'section' : 'event-'+part.events.indexOf(target))).join('');
+    function partForm(item,part) {
         const durations = [['bars','Bars'],['beats','Tempo beats (' + item.beatUnit + ')'],...unitPairs,['ticks','Ticks']];
         const changeUnits = durations.slice(1);
         return `<div id="partForm">
-            <details><summary>Section settings and accompaniment</summary>
-            ${input('name','Section name',part.name)}${area('instructions','Section instructions',part.instructions)}
-            <div class="studio-grid">${rhythmFields(part,'Section')}</div>
-            </details><h3 id="builderBarHeading">Selected bar</h3>
+            <h3 id="builderBarHeading">Selected bar</h3>
             <p id="chordDurationSummary" class="muted"></p>
             ${part.events.map((event,i) => {
                 const bar = M.metres[item.metre].bar;
@@ -1047,7 +1057,7 @@ const Studio = (() => {
                     ${input('octave','Chord-root octave',event.octave,'number','min="0" max="8"')}
                     ${input('amount','Duration',amount,'number','min=".001" step="any"')}
                     ${sel('unit','Duration unit',durations,unit)}
-                    ${rhythmFields(event,'Chord')}
+                    ${hands.map(hand => lessonRhythmSelect(hand,'Chord '+hand.toUpperCase(),'event-'+i)).join('')}
                     ${sel('phase','Rhythm phase',[['restart','Restart at span start'],['continue','Continue active pattern']],event.phase)}
                     </div>${check('carry','Let a sustained note cross into the next span',event.carry)}
                     </details><p data-chord-preview class="muted" aria-live="polite">
@@ -1082,9 +1092,6 @@ const Studio = (() => {
                     </details></fieldset>`;
             }).join('')}
             ${button('Add chord at end of section','add-event',true)}
-            ${editor.part > 0 ? button('Move section up','part-up',true) : ''}
-            ${editor.part + 1 < variation.sections.length ? button('Move section down','part-down',true) : ''}
-            ${variation.sections.length > 1 ? button('Remove section','remove-part',true) : ''}
             </div>`;
     }
 
@@ -1188,8 +1195,14 @@ const Studio = (() => {
             if (event.target.closest('#editorMusicalPreview')) return;
             if (event.target.matches('[data-hint-field]')) return editHintField(event.target);
             if (['builderSection','builderArrangement'].includes(event.target.id)) {
-                const command = event.target.id === 'builderSection' ? 'part' : 'variation';
-                try { editAction(command+':'+event.target.value); } catch (error) { msg(error); }
+                const section = event.target.id === 'builderSection';
+                const value = event.target.value;
+                const action = section && value === '@new' ? 'add-part' : (section ? 'part:' : 'variation:')+value;
+                try { editAction(action); }
+                catch (error) {
+                    event.target.value = section ? editor.part : editor.variation;
+                    msg(error);
+                }
                 return;
             }
             if (event.target.matches('[data-fill-field]')) return refreshFillReview(event.target);
@@ -1389,8 +1402,12 @@ const Studio = (() => {
             }
             return;
         }
-        const parent = control.closest('#partForm') ? part : control.closest('#variationForm') ? variation : item;
+        const parent = control.closest('#sectionSettings, #partForm') ? part : control.closest('#variationForm') ? variation : item;
         parent[field] = field === 'keys' ? value.split(/[ ,]+/).filter(Boolean) : field === 'count' ? Number(value) : value;
+        if (parent === part && field === 'name') {
+            const select = $('builderSection');
+            select.options[editor.part].textContent = value;
+        }
         if (field === 'key' || field === 'keys') {
             try {
                 if (field === 'key') parent.key = M.parseNote(value).name;
@@ -1818,6 +1835,25 @@ const Studio = (() => {
         play();
     }
 
+    function focusSection(variation,index,item,sections = variation.sections,rename = false) {
+        // Commit the focused field while it still belongs to the previous section.
+        document.activeElement?.blur();
+        const bar = barForSection({...variation,sections},index,item);
+        variation.sections = sections;
+        editor.part = index;
+        editor.chartBar = bar;
+        editor.selectedBars = new Set();
+        editor.multiBar = false;
+        draw();
+        if (rename) {
+            const settings = $('sectionSettings');
+            settings.open = true;
+            const name = settings.querySelector('[data-field="name"]');
+            name.focus();
+            name.select();
+        } else $('builderSection')?.focus({preventScroll:true});
+    }
+
     function shift(items,index,offset) {
         const next = index + offset;
         if (next >= 0 && next < items.length) [items[index],items[next]] = [items[next],items[index]];
@@ -1991,11 +2027,7 @@ const Studio = (() => {
                 editor.selectedBars = new Set();
                 editor.layoutDraft = undefined;
             }
-            if (command === 'part') {
-                editor.part = i;
-                editor.chartBar = barForSection(variation,i,item);
-                editor.selectedBars = new Set();
-            }
+            if (command === 'part') return focusSection(variation,i,item);
             if (command === 'builder-line-break') {
                 const chart = variation.chart ||= {};
                 const bars = new Set(chart.breaks || []);
@@ -2029,16 +2061,17 @@ const Studio = (() => {
                 }
             }
             if (command === 'add-part') {
-                variation.sections.push(newPart(item));
-                editor.part = variation.sections.length - 1;
-                editor.chartBar = barForSection(variation,editor.part,item);
-                editor.selectedBars = new Set();
+                const addition = newPart(item);
+                addition.name = 'New section';
+                const sections = [...variation.sections,addition];
+                return focusSection(variation,sections.length-1,item,sections,true);
             }
             if (command === 'part-up' || command === 'part-down') {
-                const offset = command === 'part-up' ? -1 : 1;
-                shift(variation.sections,editor.part,offset);
-                editor.part += offset;
-                editor.chartBar = barForSection(variation,editor.part,item);
+                const destination = editor.part+(command === 'part-up' ? -1 : 1);
+                const sections = [...variation.sections];
+                if (destination < 0 || destination >= sections.length) return;
+                shift(sections,editor.part,destination-editor.part);
+                return focusSection(variation,destination,item,sections);
             }
             if (command === 'remove-part') {
                 if (!confirm('Remove this section and its music?')) return;

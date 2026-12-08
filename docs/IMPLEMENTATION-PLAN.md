@@ -1,5 +1,9 @@
 # Piano Practice Studio implementation plan
 
+## Release 61 — lesson settings and section navigation (8 December 2026)
+
+Lesson LH and RH defaults sit in **Lesson settings** above the arrangement and chart. Arrangement defaults live in **Arrangement settings**, and section settings sit beside the section chooser. The chooser ends with **Create new section**, which appends a section to the arrangement and focuses its name. **Move section earlier** and **Move section later** sit below the chooser and retain the edited section after moving it. Chromium verified creation from a section in the middle of the workflow, appending, renaming, both reorder directions, chart position and saving. All 13 engine and content tests passed.
+
 ## Release 60 — edit timed notes in place (8 December 2026)
 
 Each timed figure has an editable row for hand, onset, length, notes and accompaniment. Onsets use chart beat and subdivision labels such as `4e` and `4&`. Chords spanning barlines use bar-prefixed onsets such as `3:1&`. Positions outside named subdivisions retain exact tick offsets such as `3+5t`. Valid edits update the draft, preserving figure IDs and metadata. Incomplete rows block save and audition until corrected or removed.
