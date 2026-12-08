@@ -398,8 +398,7 @@ const Studio = (() => {
         const choices = () => current().rhythms.filter(pattern => pattern.id === target[hand] ||
             (!pattern.archived && fits(pattern)));
         const apply = id => {
-            if (id && !item[allowedField].includes(id)) item[allowedField].push(id);
-            if (id && restricted && !restricted.includes(id)) restricted.push(id);
+            registerAssignedRhythm(item,hand,id,restricted);
             target[hand] = id;
         };
         return {value:target[hand] || '',fallback,fits,choices,apply};
@@ -1184,6 +1183,10 @@ const Studio = (() => {
         refreshTimedNotes();
         host.onchange = event => {
             if (event.target.closest('#editorMusicalPreview, #studioPreview')) return;
+            if (event.target.id === 'builderPreviewTempo') {
+                editor.previewTempo = event.target.value;
+                return $('editorMusicalPreview').querySelector('[data-action="stop"]')?.click();
+            }
             if (event.target.matches('[data-hint-field]')) return editHintField(event.target);
             if (['builderSection','builderArrangement'].includes(event.target.id)) {
                 const section = event.target.id === 'builderSection';
@@ -1417,8 +1420,13 @@ const Studio = (() => {
         M.validateChartLayout(variation.chart);
         const key = item.keys.includes(editor.previewKey) ? editor.previewKey : item.key;
         const stage = {...M.stageDefaults(item),name:item.name || 'Lesson draft',variation:variation.id,key,rh:'',lh:''};
+        const tempos = [['default','Default · ' + stage.tempo + ' BPM']];
+        const hasTarget = M.number(item.targetTempo,30,240);
+        if (hasTarget) tempos.unshift(['target','Target · ' + item.targetTempo + ' BPM']);
+        const previewTempo = hasTarget && editor.previewTempo !== 'default' ? 'target' : 'default';
+        if (previewTempo === 'target') stage.tempo = item.targetTempo;
         const score = M.resolve(stage,withTechniques(item),current().rhythms);
-        return {...ChordChart.make(score,variation,key),tempo:stage.tempo};
+        return {...ChordChart.make(score,variation,key),tempos,previewTempo};
     }
 
     function barForSection(variation,index,item,within = 0) {
@@ -1505,7 +1513,10 @@ const Studio = (() => {
         const presentation = editor.area === 'presentation';
         const selected = [...(editor.selectedBars || [])].filter(index => index < chart.measures.length).sort((a,b)=>a-b);
         if (!keepControls || !host.querySelector('[data-hint-field="key"]')) host.innerHTML = `
-            <label>Preview key <select data-hint-field="key">${options(editor.item.keys.map(key => [key,key]),chart.key)}</select></label>
+            <div class="studio-grid">
+                <label>Preview key <select data-hint-field="key">${options(editor.item.keys.map(key => [key,key]),chart.key)}</select></label>
+                <label>Preview tempo <select id="builderPreviewTempo"></select></label>
+            </div>
             <div class="chart-lines"></div>
             <div class="row">${button('Play this bar','audition-bar',true)} ${button('Play passage','audition-passage',true)}
             ${presentation ? button(measure.lineBreak ? 'Remove line break' : 'Start new line at this bar','builder-line-break',true) :
@@ -1532,6 +1543,12 @@ const Studio = (() => {
                 ${button('Move bar later','builder-bar:later',true)}
             </div>`}
             <p id="builderSelection" role="status"></p><details id="builderGuidance"><summary>How this bar plays</summary><div class="chart-guidance"></div></details>`;
+        const tempo = $('builderPreviewTempo');
+        if (tempo.options.length !== chart.tempos.length ||
+            chart.tempos.some(([id,label],index) => tempo.options[index].value !== id || tempo.options[index].text !== label)) {
+            tempo.innerHTML = options(chart.tempos,chart.previewTempo);
+        }
+        tempo.value = chart.previewTempo;
         host.querySelector('.chart-lines').innerHTML = ChordChart.markup(chart,true);
         for (const bar of host.querySelectorAll('[data-chart-bar]')) {
             const index = Number(bar.dataset.chartBar);
@@ -1656,6 +1673,29 @@ const Studio = (() => {
             for (const part of variation.sections) for (const event of part.events) cleanEvent(event,item);
         }
         return item;
+    }
+
+    function registerAssignedRhythm(lesson,hand,id,arrangementChoices) {
+        if (!id) return;
+        const lessonChoices = lesson[hand+'Allowed'];
+        if (!lessonChoices.includes(id)) lessonChoices.push(id);
+        if (arrangementChoices?.length && !arrangementChoices.includes(id)) arrangementChoices.push(id);
+    }
+
+    function registerLessonRhythms(item) {
+        // A draft can contain assignments made before the builder registered them automatically.
+        if (item.type === 'unstructured') return;
+        for (const hand of hands) {
+            registerAssignedRhythm(item,hand,item[hand]);
+            for (const arrangement of item.variations) {
+                const choices = arrangement[hand+'Allowed'];
+                registerAssignedRhythm(item,hand,arrangement[hand],choices);
+                for (const section of arrangement.sections) {
+                    registerAssignedRhythm(item,hand,section[hand],choices);
+                    for (const chord of section.events) registerAssignedRhythm(item,hand,chord[hand],choices);
+                }
+            }
+        }
     }
 
     function updateChordPreviews() {
@@ -1936,6 +1976,7 @@ const Studio = (() => {
             if (kind === 'allowances') next.allowances = M.copy(item);
             else {
                 const saved = kind === 'lessons' ? cleanLesson(item) : M.copy(item);
+                if (kind === 'lessons') registerLessonRhythms(saved);
                 next[kind] ??= [];
                 const index = next[kind].findIndex(existing => existing.id === item.id);
                 if (index < 0) next[kind].push(saved);

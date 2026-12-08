@@ -1,5 +1,13 @@
 # Piano Practice Studio implementation plan
 
+## Release 69 — lesson preview tempo and rhythm assignment saving (8 December 2026)
+
+The chart preview now starts at the lesson’s target tempo when one is set, and uses the lesson default otherwise. **Preview tempo**, beside **Preview key**, shows the BPM and lets the author switch between target and default for the current editing session. The chart uses that choice for bars, passages, individual chords and timed-note reviews. It does not write to lesson settings or practice history.
+
+Lesson saves now register already-assigned rhythms that are missing from older practice rhythm lists. This resolves the “event and section rhythms must be permitted” error without altering the chord’s rhythm, notes or timing. The regression fixture reproduces the failed save with a chord rhythm missing from its arrangement list, then verifies the repaired list and preserved assignment.
+
+Chromium checked the default fallback and measured half-second beats at a 120 BPM target and one-second beats at a 60 BPM default. The lesson builder and contextual rhythm editor browser suites passed, along with all 13 engine and content tests.
+
 ## Release 68 — rhythm previews and contextual copying (8 December 2026)
 
 **Rhythm preview.** Reproduced the silence before changing the code. **Preview rhythm** opened an idle player. Its **Start demo** click then reached the editor, which redrew and stopped the player before the first offbeat. The preview button now starts the rhythm directly, and the preview transport handles its own controls. Preview uses the current draft, including unnamed rhythms, and plays the rhythm’s hand in isolation. Save still requires a name.

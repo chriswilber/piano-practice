@@ -126,21 +126,22 @@ async function run() {
         assert.equal(lesson.variations[0].rh,rh);
         assert.deepEqual(lesson.variations[0].lhAllowed,[]);
         assert.deepEqual(lesson.variations[0].rhAllowed,[]);
-        await page.evaluate(({id,lh,rh}) => {
+        const originalLH = originals.find(rhythm=>rhythm.hand==='LH').id;
+        const originalRH = originals.find(rhythm=>rhythm.hand==='RH').id;
+        await page.evaluate(({id,lh,rh,originalRH}) => {
             const music = structuredClone(data.music);
             const variation = music.lessons.find(item=>item.id===id).variations[0];
             variation.lhAllowed = [lh];
             variation.rhAllowed = [rh];
+            variation.sections[0].events[0].rh = originalRH;
             commitData({...data,music});
             go('Lesson library');
-        },{id:lesson.id,lh,rh});
+        },{id:lesson.id,lh,rh,originalRH});
         const menu = page.getByRole('button',{name:'More actions for Unsaved contextual lesson',exact:true});
         await menu.click();
         await menu.locator('..').getByRole('menuitem',{name:'Edit',exact:true,includeHidden:true}).evaluate(button=>button.click());
         await page.getByText('Section settings and accompaniment',{exact:true}).click();
         const sectionLH = page.locator('[data-lesson-rhythm="section:lh"]');
-        const originalLH = originals.find(rhythm=>rhythm.hand==='LH').id;
-        const originalRH = originals.find(rhythm=>rhythm.hand==='RH').id;
         assert(!(await sectionLH.locator('option').evaluateAll(options=>options.map(option=>option.value))).includes(originalRH));
         await sectionLH.selectOption(originalLH);
         await action('save').click();
@@ -148,6 +149,8 @@ async function run() {
         assert.equal(updated.sections[0].lh,originalLH);
         assert.equal(updated.lh,lh);
         assert.deepEqual(updated.lhAllowed,[lh,originalLH]);
+        assert.equal(updated.sections[0].events[0].rh,originalRH);
+        assert.deepEqual(updated.rhAllowed,[rh,originalRH]);
         assert.deepEqual(errors,[]);
         console.log('Standalone and contextual rhythm previews and copy passed.');
     } finally {

@@ -22,6 +22,8 @@ async function run() {
             template.id = 'test-fill';
             template.name = 'Test fill and held bass';
             template.count = 0;
+            template.tempo = 60;
+            template.targetTempo = 120;
             variation.chart = {breaks:[3],endings:[{bar:4,number:1}]};
             const first = Music.copy(part.events[0]);
             first.harmonyChanges = [{offset:179,chord:{root:'C',quality:'maj7'}}];
@@ -35,6 +37,7 @@ async function run() {
             const placements = Music.copy(template);
             placements.id = 'test-timed-placement';
             placements.name = 'Test timed-note placement';
+            placements.targetTempo = 0;
             const plain = {...Music.copy(fill),figures:[],harmonyChanges:[]};
             delete plain.chartHints;
             placements.variations[0].chart = {};
@@ -64,6 +67,8 @@ async function run() {
         for (const item of stateBefore.music.lessons) {
             if (item.archived || item.type === 'unstructured') continue;
             await open(item.name);
+            const tempo = page.getByRole('combobox',{name:'Preview tempo'});
+            assert.equal(await tempo.inputValue(),item.targetTempo ? 'target' : 'default');
             await action('save').click();
             await page.locator('.library-list').waitFor();
         }
@@ -208,6 +213,12 @@ async function run() {
         await page.evaluate(() => {
             const prepare = PianoInstrument.prepare;
             window.previewPitches = [];
+            window.previewClicks = [];
+            const click = PianoInstrument.click;
+            PianoInstrument.click = (...args) => {
+                window.previewClicks.push(args[2]);
+                return click(...args);
+            };
             PianoInstrument.prepare = async (...args) => {
                 const instrument = await prepare(...args);
                 return {...instrument,note(...note) {
@@ -218,6 +229,25 @@ async function run() {
         });
         const transportPanel = page.locator('#editorMusicalPreview');
         const stopPreview = transportPanel.locator('[data-action=stop]');
+        const previewTempo = page.getByRole('combobox',{name:'Preview tempo'});
+        assert.equal(await previewTempo.locator('option:checked').textContent(),'Target · 120 BPM');
+        const expectBeatSpacing = async seconds => {
+            await page.waitForFunction(() => window.previewClicks.length >= 2);
+            const [first,second] = await page.evaluate(() => window.previewClicks);
+            assert(Math.abs(second-first-seconds)<.001);
+            await stopPreview.click();
+            await page.evaluate(() => {
+                window.previewClicks.length = 0;
+                window.previewPitches.length = 0;
+            });
+        };
+        await action('audition-bar').click();
+        await expectBeatSpacing(.5);
+        await previewTempo.selectOption('default');
+        assert.equal(await previewTempo.locator('option:checked').textContent(),'Default · 60 BPM');
+        await action('audition-bar').click();
+        await expectBeatSpacing(1);
+        await previewTempo.selectOption('target');
         await action('fill-hear:2').click();
         await page.waitForFunction(() => window.previewPitches.length > 0);
         await stopPreview.click();
