@@ -19,14 +19,25 @@ const Studio = (() => {
         const ctx = context();
         if (!ctx) return;
         if (use) { const item = M.get(current()[ctx.kind] || [],ctx.selected); M.need(item && ctx.compatible(item),'Choose a compatible resource.'); ctx.apply(item); }
-        contexts.pop(); editor = ctx.parent; draw(); window.scrollTo(0,ctx.scroll);
+        contexts.pop(); editor = ctx.parent; draw();
+        if (ctx.returnTo) {
+            const select = $('studioFields').querySelector('[data-lesson-rhythm="'+ctx.returnTo+'"]');
+            for (let ancestor = select?.parentElement; ancestor; ancestor = ancestor.parentElement) {
+                if (ancestor.matches('details')) ancestor.open = true;
+            }
+            select?.focus({preventScroll:true});
+        }
+        window.scrollTo(0,ctx.scroll);
     }
     function leaveEditors() {
         if ((editing() || contexts.length) && !confirm('Discard all open unsaved drafts? Saved resources will remain.')) return false;
         contexts.length = 0; editor = undefined; return true;
     }
     function back() {
-        if (editing()) { if (!confirm('Discard unsaved editor changes?')) return; return show(editor.kind === 'allowances' ? 'plans' : editor.kind); }
+        if (editing()) {
+            if (!confirm('Discard unsaved editor changes?')) return;
+            return context()?.returnTo ? returnResource(false) : show(editor.kind === 'allowances' ? 'plans' : editor.kind);
+        }
         if ($('viewItemBack')) return $('viewItemBack').click();
         if (context()) return returnResource(false);
         go('Home');
@@ -352,9 +363,81 @@ const Studio = (() => {
             (!ids || ids.includes(r.id)) && (!r.archived || (ids || item[hand + 'Allowed']).includes(r.id)));
     }
 
-    function rhythmAssociation(hand,title,target,scope,ids) {
+    function rhythmAssociation(hand,title,target,scope) {
         const value = target[hand];
         return `<label>${esc(title)}<span class="row"><span>${esc(rhythm(value)?.name || 'Inherited / built-in')}</span>${button(value ? 'Change rhythm →' : 'Choose rhythm →','choose-rhythm:'+scope+':'+hand,true)}</span></label>`;
+    }
+
+    function lessonRhythmBinding(scope,hand) {
+        const item = editor.item;
+        const stage = scope.startsWith('stage-') ? item.stages[Number(scope.slice(6))] : null;
+        const variation = stage ? M.effectiveVariation(item,stage) : item.variations[editor.variation];
+        const part = variation?.sections[editor.part];
+        const event = scope.startsWith('event-') ? part.events[Number(scope.slice(6))] : null;
+        const target = event || stage || (scope === 'default' ? item : scope === 'variation' ? variation : part);
+        const allowedField = hand+'Allowed';
+        const restricted = scope !== 'default' && variation?.[allowedField]?.length ? variation[allowedField] : null;
+        const inherited = (event && part[hand]) || (scope === 'default' ? '' : scope === 'variation' ?
+            item[hand] : M.defaultRhythm(item,variation,hand));
+        const fallback = inherited ? 'Inherit · '+(rhythm(inherited)?.name || inherited) : 'Use built-in rhythm';
+        const fits = pattern => {
+            if (pattern.hand !== hand.toUpperCase() || (pattern.metre !== item.metre && pattern.id !== 'lh-silence')) return false;
+            if (!event || hand !== 'rh' || !pattern.sizes.length) return true;
+            try { return pattern.sizes.includes(M.eventNotes(cleanEvent(M.copy(event),item),item,item.key).rh.length); }
+            catch { return false; }
+        };
+        const choices = () => current().rhythms.filter(pattern => pattern.id === target[hand] ||
+            (!pattern.archived && (!restricted || restricted.includes(pattern.id)) && fits(pattern)));
+        const apply = id => {
+            if (id && !item[allowedField].includes(id)) item[allowedField].push(id);
+            if (id && restricted && !restricted.includes(id)) restricted.push(id);
+            target[hand] = id;
+        };
+        return {value:target[hand] || '',fallback,fits,choices,apply};
+    }
+
+    function lessonRhythmOptions(binding) {
+        return options([['',binding.fallback], ...pairs(binding.choices())],binding.value) +
+            '<option data-create-rhythm>Create new rhythm…</option>';
+    }
+
+    function lessonRhythmSelect(hand,title,scope) {
+        return `<label>${esc(title)}<select data-lesson-rhythm="${scope}:${hand}">
+            ${lessonRhythmOptions(lessonRhythmBinding(scope,hand))}</select></label>`;
+    }
+
+    function changeLessonRhythm(control) {
+        const [scope,hand] = control.dataset.lessonRhythm.split(':');
+        const binding = lessonRhythmBinding(scope,hand);
+        if (control.selectedOptions[0]?.hasAttribute('data-create-rhythm')) {
+            const item = newItem('rhythms');
+            const metre = editor.item.metre;
+            item.hand = hand.toUpperCase();
+            item.metre = metre;
+            item.unit = metre === '6/8' ? 'quaver' : 'crotchet';
+            item.notation = Array(M.metres[metre].bar / M.units[item.unit]).fill(hand === 'rh' ? '(LH)' : 'B').join(' ');
+            item.sizes = [];
+            contexts.push({kind:'rhythms',parent:editor,scroll:window.scrollY,
+                returnTo:control.dataset.lessonRhythm,compatible:binding.fits,apply:binding.apply});
+            openEditor('rhythms',item);
+            window.scrollTo(0,0);
+            return;
+        }
+        binding.apply(control.value);
+        for (const select of $('studioFields').querySelectorAll('[data-lesson-rhythm]')) {
+            select.innerHTML = lessonRhythmOptions(lessonRhythmBinding(...select.dataset.lessonRhythm.split(':')));
+        }
+        const {item,variation:index} = editor;
+        const variation = item.variations[index];
+        const field = hand+'Allowed';
+        for (const select of $('studioFields').querySelectorAll('select[data-field="'+field+'"]')) {
+            const arrangement = Boolean(select.closest('#variationForm'));
+            const owner = arrangement ? variation : item;
+            const available = optionsFor(item,hand,arrangement ? item[field] : undefined);
+            select.innerHTML = available.map(pattern => `<option value="${esc(pattern.id)}"
+                ${owner[field].includes(pattern.id) ? 'selected' : ''}>${esc(pattern.name)}${pattern.archived ? ' (archived)' : ''}</option>`).join('');
+        }
+        updateEstimate();
     }
 
     function lessonForm(item) {
@@ -425,8 +508,8 @@ const Studio = (() => {
             </div>
             <div ${presentation ? 'hidden' : ''}>
             <details><summary>Default accompaniment</summary>
-                <div class="studio-grid">${hands.map(hand => rhythmAssociation(hand,'Lesson '+hand.toUpperCase(),item,'default') +
-                    (variation[hand+'Allowed'].length ? rhythmAssociation(hand,'Arrangement '+hand.toUpperCase(),variation,'variation') : '')).join('')}</div>
+                <div class="studio-grid">${hands.map(hand => lessonRhythmSelect(hand,'Lesson '+hand.toUpperCase(),'default') +
+                    (variation[hand+'Allowed'].length ? lessonRhythmSelect(hand,'Arrangement '+hand.toUpperCase(),'variation') : '')).join('')}</div>
             </details>
             ${part ? partForm(item,variation,part) : ''}
             ${button('Add section','add-part',true)}
@@ -722,11 +805,8 @@ const Studio = (() => {
     }
 
     function partForm(item, variation, part) {
-        const rhythmFields = (target, title) => hands.map(hand => {
-            const inherited = (target === part ? '' : part[hand]) || M.defaultRhythm(item,variation,hand);
-            return rhythmAssociation(hand,title + ' ' + hand.toUpperCase(),target,target === part ? 'section' : 'event-'+part.events.indexOf(target)) +
-                `<small>Inherited ${hand.toUpperCase()}: ${esc(rhythm(inherited)?.name || 'Built-in')}${target[hand] ? ' ' + button('Reset '+hand.toUpperCase(),'reset-rhythm:'+(target === part ? 'section' : part.events.indexOf(target))+':'+hand,true) : ''}</small>`;
-        }).join('');
+        const rhythmFields = (target,title) => hands.map(hand => lessonRhythmSelect(hand,
+            title+' '+hand.toUpperCase(),target === part ? 'section' : 'event-'+part.events.indexOf(target))).join('');
         const durations = [['bars','Bars'],['beats','Tempo beats (' + item.beatUnit + ')'],...unitPairs,['ticks','Ticks']];
         const changeUnits = durations.slice(1);
         return `<div id="partForm">
@@ -743,7 +823,7 @@ const Studio = (() => {
                 const pitches = event.custom?.map(distance => M.pitchName(base+distance,item.key) + (Math.floor((base+distance)/12)-1)).join(' ');
                 return `<fieldset data-event="${i}" hidden><legend data-event-label>Chord</legend><div class="studio-grid">
                     ${chordPicker('chord','Chord symbol',event.rawChord ?? (event.chord.root + event.chord.quality))}
-                    </div><details><summary>Accompaniment and voicing</summary><div class="studio-grid">
+                    </div><details><summary>Accompaniment and voicing</summary><div class="studio-grid voicing-grid">
                     ${input('bass','Bass note (blank uses chord root)',event.bass)}
                     ${input('bassOctave','Bass octave (blank uses lesson default)',event.bassOctave ?? '','number','min="0" max="6" step="1"')}
                     ${sel('inversion','Right-hand voicing',[[0,'Root position'],[1,'First inversion'],[2,'Second inversion'],[3,'Third inversion'],['custom','Custom notes']],event.rawInversion ?? (event.custom ? 'custom' : event.inversion))}
@@ -794,7 +874,6 @@ const Studio = (() => {
         return stages.map((stage,i) => {
             const suffix = activityIndex === undefined ? String(i) : activityIndex + ':' + i;
             const variation = M.effectiveVariation(item,stage);
-            const rhythmChoices = hand => variation?.[hand + 'Allowed']?.length ? variation[hand + 'Allowed'] : item[hand + 'Allowed'];
             return `<fieldset data-stage="${i}"><legend>Stage ${i+1}</legend><div class="studio-grid">
                 ${input('name','Stage name',stage.name)}
                 ${item.type === 'unstructured' ? '' : `
@@ -803,8 +882,8 @@ const Studio = (() => {
                 ${input('firstChord','First performance span (optional)',stage.firstChord || '','number','min="1" step="1"')}
                 ${input('lastChord','Last performance span (optional)',stage.lastChord || '','number','min="1" step="1"')}
                 ${sel('key','Practice key',item.keys.map(key => [key,key]),stage.key)}
-                ${rhythmAssociation('rh','Right-hand rhythm',stage,'stage-'+suffix.replace(':','_'))}
-                ${rhythmAssociation('lh','Left-hand rhythm',stage,'stage-'+suffix.replace(':','_'))}
+                ${activityIndex === undefined ? lessonRhythmSelect('rh','Right-hand rhythm','stage-'+i) : rhythmAssociation('rh','Right-hand rhythm',stage,'stage-'+suffix.replace(':','_'))}
+                ${activityIndex === undefined ? lessonRhythmSelect('lh','Left-hand rhythm','stage-'+i) : rhythmAssociation('lh','Left-hand rhythm',stage,'stage-'+suffix.replace(':','_'))}
                 ${sel('mode','Rhythm mode',[['authored','Authored arrangement'],['block','Block chords at each harmonic change']],stage.mode)}
                 ${input('tempo','Tempo (BPM)',stage.tempo,'number','min="30" max="240"')}
                 ${sel('count','Count-in bars',[[0,0],[1,1],[2,2]],stage.count)}
@@ -891,6 +970,7 @@ const Studio = (() => {
             }
             if (event.target.matches('[data-fill-field]')) return refreshFillReview(event.target);
 
+            if (event.target.matches('[data-lesson-rhythm]')) return changeLessonRhythm(event.target);
             if (!event.target.dataset.field) return;
             const previousMetre = item.metre;
             const previousType = item.type;
@@ -1437,7 +1517,10 @@ const Studio = (() => {
         const {kind,item} = editor;
         const i = Number(first);
         const returnView = kind === 'allowances' ? 'plans' : kind;
-        if (command === 'cancel') { if (confirm('Discard unsaved changes?')) return show(returnView); return; }
+        if (command === 'cancel') {
+            if (confirm('Discard unsaved changes?')) return context()?.returnTo ? returnResource(false) : show(returnView);
+            return;
+        }
         readEditor();
         if (command === 'builder-area') { editor.area = first; return draw(); }
         if (command === 'builder-multi') {
@@ -1529,7 +1612,13 @@ const Studio = (() => {
                 if (index < 0) next[kind].push(saved);
                 else { if (kind === 'rhythms' && !confirm('Save changes to this shared rhythm? All lessons and plans using it will use the updated pattern.')) return; next[kind][index] = saved; }
             }
+            const ctx = kind === 'rhythms' && context();
+            if (ctx?.returnTo) M.need(ctx.compatible(item),'Match the rhythm hand, metre and voicing of the selected lesson part.');
             write(next);
+            if (ctx?.returnTo) {
+                ctx.apply(item.id);
+                return returnResource(false);
+            }
             return show(returnView);
         }
         if (['add-chart-hint','restore-chart-hint','rebind-chart-hint'].includes(command)) {
@@ -1583,9 +1672,6 @@ const Studio = (() => {
                 editor.part = i;
                 editor.chartBar = barForSection(variation,i,item);
                 editor.selectedBars = new Set();
-            }
-            if (command === 'reset-rhythm') {
-                (first === 'section' ? part : part.events[i])[second] = '';
             }
             if (command === 'builder-line-break') {
                 const chart = variation.chart ||= {};

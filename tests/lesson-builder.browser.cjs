@@ -158,9 +158,37 @@ async function run() {
         assert.match(await page.locator('[data-chart-bar="7"]').textContent(),/G\/B/);
         assert.equal(await page.locator('#editorChartBody [data-chart-bar]').count(),8);
         await page.getByText('Default accompaniment',{exact:true}).click();
-        await action('choose-rhythm:default:lh').click();
-        await page.locator('.library-list input[data-resource]').first().check();
-        await action('use').click();
+        const defaultRhythm = page.locator('[data-lesson-rhythm="default:lh"]');
+        const existingRhythm = await defaultRhythm.locator('option:not([data-create-rhythm])').nth(1).getAttribute('value');
+        await defaultRhythm.selectOption(existingRhythm);
+        assert.equal(await defaultRhythm.inputValue(),existingRhythm);
+        assert.equal(await page.locator('#editorChartBody [data-chart-bar]').count(),8);
+
+        await chord.getByText('Accompaniment and voicing',{exact:true}).click();
+        const override = chord.locator('[data-lesson-rhythm="event-7:lh"]');
+        const firstRowAlignment = await chord.locator('.voicing-grid').evaluate(grid => {
+            const bass = grid.querySelector('[data-field="bass"]').getBoundingClientRect();
+            const octave = grid.querySelector('[data-field="bassOctave"]').getBoundingClientRect();
+            return Math.abs(bass.bottom-octave.bottom);
+        });
+        assert(firstRowAlignment < 2);
+        assert.match(await override.locator('option').first().textContent(),/^Inherit · /);
+        await override.selectOption(existingRhythm);
+        assert.equal(await override.inputValue(),existingRhythm);
+        await override.selectOption('');
+        assert.equal(await override.inputValue(),'');
+        await override.selectOption({label:'Create new rhythm…'});
+        await page.getByRole('heading',{name:'Rhythm editor',exact:true}).waitFor();
+        assert.equal(await page.locator('[data-field="hand"]').inputValue(),'LH');
+        await action('cancel').click();
+        assert.equal(await override.inputValue(),'');
+        await override.selectOption({label:'Create new rhythm…'});
+        await page.locator('[data-field="name"]:visible').fill('Created from the lesson');
+        await action('save').click();
+        await override.waitFor();
+        assert.equal(await override.locator('option:checked').textContent(),'Created from the lesson');
+        assert.equal(await page.locator('[data-field="name"]:visible').first().inputValue(),'Eight-bar chart');
+        const rhythmId = await override.inputValue();
         await page.setViewportSize({width:390,height:844});
         assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
         assert(await page.locator('#editorChartBody [data-chart-bar]').first().evaluate(el=>el.getBoundingClientRect().height >= 44));
@@ -171,6 +199,7 @@ async function run() {
         assert(authored.lh);
         const authoredEvents = authored.variations[0].sections[0].events;
         assert.equal(authoredEvents.length,8);
+        assert.equal(authoredEvents[7].lh,rhythmId);
         assert.equal(authoredEvents[7].chord.quality,'add9');
         assert.deepEqual(authoredEvents[7].harmonyChanges[0],{offset:192,chord:{root:'G',quality:''},bass:'B'});
         assert.deepEqual(errors,[]);
