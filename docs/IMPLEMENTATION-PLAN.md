@@ -1,5 +1,9 @@
 # Piano Practice Studio implementation plan
 
+## Release 63 — keep rhythm permission edits in place (8 December 2026)
+
+Changes to the lesson and arrangement rhythm lists refresh the related choices without rebuilding the builder. Chromium verified that changing a permitted rhythm keeps Lesson settings open, retains the edited control, and leaves the scroll position in place. All 13 engine and content tests passed.
+
 ## Release 62 — show pitch addition targets before review (8 December 2026)
 
 **Add pitches across selected bars…** shows the target bar numbers alongside the pitch inputs as soon as the panel opens. The label and review share the same selection logic. Chromium verified that the label follows changes to the selected bars, including a selection with a missing match, before opening the review.

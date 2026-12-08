@@ -356,7 +356,7 @@ const Studio = (() => {
     }
 
     function multi(field, title, items, selected) {
-        return `<label>${esc(title)}<select data-field="${field}" data-redraw multiple size="${Math.min(5,Math.max(2,items.length))}">
+        return `<label>${esc(title)}<select data-field="${field}" multiple size="${Math.min(5,Math.max(2,items.length))}">
             ${items.map(item => `<option value="${esc(item.id)}" ${selected.includes(item.id) ? 'selected' : ''}>${esc(item.name)}${item.archived ? ' (archived)' : ''}</option>`).join('')}
             </select></label>`;
     }
@@ -413,6 +413,26 @@ const Studio = (() => {
             ${lessonRhythmOptions(lessonRhythmBinding(scope,hand))}</select></label>`;
     }
 
+    function refreshLessonRhythmOptions() {
+        for (const select of $('studioFields').querySelectorAll('[data-lesson-rhythm]')) {
+            select.innerHTML = lessonRhythmOptions(lessonRhythmBinding(...select.dataset.lessonRhythm.split(':')));
+        }
+    }
+
+    function refreshRhythmPermissionLists(hand,source) {
+        const {item,variation:index} = editor;
+        const variation = item.variations[index];
+        const field = hand+'Allowed';
+        for (const select of $('studioFields').querySelectorAll('select[data-field="'+field+'"]')) {
+            if (select === source) continue;
+            const arrangement = Boolean(select.closest('#variationForm'));
+            const owner = arrangement ? variation : item;
+            const available = optionsFor(item,hand,arrangement ? item[field] : undefined);
+            select.innerHTML = available.map(pattern => `<option value="${esc(pattern.id)}"
+                ${owner[field].includes(pattern.id) ? 'selected' : ''}>${esc(pattern.name)}${pattern.archived ? ' (archived)' : ''}</option>`).join('');
+        }
+    }
+
     function changeLessonRhythm(control) {
         const [scope,hand] = control.dataset.lessonRhythm.split(':');
         const binding = lessonRhythmBinding(scope,hand);
@@ -431,19 +451,8 @@ const Studio = (() => {
             return;
         }
         binding.apply(control.value);
-        for (const select of $('studioFields').querySelectorAll('[data-lesson-rhythm]')) {
-            select.innerHTML = lessonRhythmOptions(lessonRhythmBinding(...select.dataset.lessonRhythm.split(':')));
-        }
-        const {item,variation:index} = editor;
-        const variation = item.variations[index];
-        const field = hand+'Allowed';
-        for (const select of $('studioFields').querySelectorAll('select[data-field="'+field+'"]')) {
-            const arrangement = Boolean(select.closest('#variationForm'));
-            const owner = arrangement ? variation : item;
-            const available = optionsFor(item,hand,arrangement ? item[field] : undefined);
-            select.innerHTML = available.map(pattern => `<option value="${esc(pattern.id)}"
-                ${owner[field].includes(pattern.id) ? 'selected' : ''}>${esc(pattern.name)}${pattern.archived ? ' (archived)' : ''}</option>`).join('');
-        }
+        refreshLessonRhythmOptions();
+        refreshRhythmPermissionLists(hand);
         updateEstimate();
     }
 
@@ -1235,6 +1244,10 @@ const Studio = (() => {
                         Object.assign(stage,defaults,{name,id,instructions,success});
                     }
                 }
+            }
+            if (kind === 'lessons' && ['lhAllowed','rhAllowed'].includes(event.target.dataset.field)) {
+                refreshLessonRhythmOptions();
+                refreshRhythmPermissionLists(event.target.dataset.field.slice(0,2),event.target);
             }
             if (event.target.hasAttribute('data-redraw') ||
                 (kind === 'lessons' && ['key','keys'].includes(event.target.dataset.field))) draw();

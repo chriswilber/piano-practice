@@ -78,6 +78,20 @@ async function run() {
         const rightRhythm = await lessonDefaults.getByRole('combobox',{name:'Lesson RH'}).boundingBox();
         assert.equal(leftRhythm.y,rightRhythm.y);
         assert.ok(leftRhythm.x < rightRhythm.x,'the left-hand rhythm must appear on the left');
+        const permittedLeft = lessonDefaults.getByRole('listbox',{name:'Permitted LH rhythms'});
+        const originalAllowed = await permittedLeft.evaluate(field=>[...field.selectedOptions].map(option=>option.value));
+        await permittedLeft.scrollIntoViewIfNeeded();
+        const beforeChange = await permittedLeft.evaluate(field => {
+            window.permittedRhythmField = field;
+            return scrollY;
+        });
+        const otherSelection = originalAllowed.length ? [] : [await permittedLeft.locator('option').first().getAttribute('value')];
+        await permittedLeft.selectOption(otherSelection);
+        assert.deepEqual(await permittedLeft.evaluate(field=>[...field.selectedOptions].map(option=>option.value)),otherSelection);
+        assert(await lessonDefaults.evaluate(panel=>panel.open));
+        assert(await permittedLeft.evaluate(field=>field === window.permittedRhythmField));
+        assert.equal(await page.evaluate(() => scrollY),beforeChange);
+        await permittedLeft.selectOption(originalAllowed);
         const openingChord = page.locator('#partForm [data-event]:visible');
         const preview = openingChord.locator('[data-chord-preview]');
         const fields = openingChord.locator('.voicing-grid');
