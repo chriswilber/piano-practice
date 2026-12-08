@@ -146,7 +146,7 @@ async function run() {
         await action('audition-passage').click();
         await page.waitForFunction(() => window.previewPitches.length > 0);
         await playingChord.waitFor();
-        const playbackSettings = transportPanel.locator('#studioPlaybackSettings');
+        const playbackSettings = transportPanel.locator('details');
         await playbackSettings.locator('summary').click();
         const pianoVolume = playbackSettings.getByRole('slider',{name:'Piano volume'});
         const metronomeVolume = playbackSettings.getByRole('slider',{name:'Metronome volume'});
@@ -162,13 +162,19 @@ async function run() {
         assert.equal(await chartBars.count(),4);
         assert.equal(await page.locator('#editorChartBody [aria-current="true"]').getAttribute('data-chart-bar'),'2');
         assert.equal(await page.locator('#editorChartBody [aria-pressed="true"]').count(),2);
-        assert.equal(await transportPanel.locator('[data-field=first]').inputValue(),'1');
-        assert.equal(await transportPanel.locator('[data-field=last]').inputValue(),'2');
+        assert.equal(await page.locator('#studioPlayer, #studioGuidance').count(),0);
+        assert.match(await transportPanel.locator('[role=status]').textContent(),/^Bar [12] · Beat /);
+        const pausePreview = transportPanel.locator('[data-action=pause]');
+        await pausePreview.click();
+        assert.equal(await pausePreview.textContent(),'Continue');
+        await pausePreview.click();
+        await page.waitForFunction(() =>
+            document.querySelector('#editorMusicalPreview [data-action=pause]')?.textContent === 'Pause');
         await stopPreview.click();
         assert.equal(await page.locator('#editorChartBody .chart-symbol.is-active').count(),0);
         assert.equal(await page.locator('#editorChartBody [aria-pressed="true"]').count(),2);
         await chartBars.first().click();
-        assert.equal(await transportPanel.locator('#studioPlayer').count(),0);
+        assert.equal(await transportPanel.locator('[data-action=stop]').count(),0);
         assert.deepEqual(await stored(),stateBefore,'audition must not write practice data');
         await action('builder-area:presentation').click();
         await page.locator('[data-field=assistanceDefault]').selectOption('chart');

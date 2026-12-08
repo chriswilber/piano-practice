@@ -496,7 +496,6 @@ const Studio = (() => {
             <div id="editorChart">
                 <div id="editorChartBody"><div class="chart-lines"></div></div>
                 <p id="builderChartError" role="alert"></p>
-                <div id="editorMusicalPreview"></div>
             </div>
             <div ${presentation ? '' : 'hidden'}>
                 ${sel('assistanceDefault','Initial practice display',[
@@ -706,7 +705,7 @@ const Studio = (() => {
         });
         const updated = editorChartModel(draft);
         if (command === 'fill-hear') {
-            return auditionDraft(draft,updated,{first:bars[0],last:Math.min(bars.at(-1)+1,updated.measures.length-1)});
+            return auditionDraft(updated,{first:bars[0],last:Math.min(bars.at(-1)+1,updated.measures.length-1)});
         }
         if (command === 'fill-review') {
             ChordChart.prepareGuidance(updated);
@@ -1297,10 +1296,11 @@ const Studio = (() => {
         const host = $('editorChartBody');
         if (!host) return;
         const preview = $('editorMusicalPreview');
-        if (preview?.querySelector('#studioPlayer')) {
+        if (preview?.querySelector('[data-action]')) {
             stopDemo();
             preview.replaceChildren();
         }
+        host.querySelector('.chart-symbol.is-active')?.classList.remove('is-active');
         const errorNode = $('builderChartError');
         let chart;
         try {
@@ -1344,6 +1344,7 @@ const Studio = (() => {
             <div class="row">${button('Play this bar','audition-bar',true)} ${button('Play passage','audition-passage',true)}
             ${presentation ? button(measure.lineBreak ? 'Remove line break' : 'Start new line at this bar','builder-line-break',true) :
                 button(editor.multiBar ? 'Finish selecting bars' : 'Select multiple bars','builder-multi',true)}</div>
+            <div id="editorMusicalPreview"></div>
             ${presentation ? `
                 <h4>Bar ${editor.chartBar+1} hints</h4>
                 ${hints.map((hint,i) => `<div class="chart-hint-editor" data-hint-index="${i}">
@@ -1555,19 +1556,91 @@ const Studio = (() => {
         }
     }
 
-    function auditionDraft(draft,chart,{first,last,chord}) {
+    function auditionDraft(chart,{first,last,chord}) {
         const panel = $('editorMusicalPreview');
         stopDemo();
-        $('editorChartBody').querySelectorAll('.chart-symbol.is-active').forEach(symbol => symbol.classList.remove('is-active'));
-        const lesson = cleanLesson(draft);
-        const stage = {...M.stageDefaults(lesson),name:lesson.name || 'Lesson draft',
-            variation:lesson.variations[editor.variation].id,key:chart.key,rh:'',lh:'',tempo:chart.tempo};
-        const section = {studio:{lesson:withTechniques(lesson),stage,rhythms:current().rhythms}};
-        const previewState = {section,result:{settings:M.copy(stage),completed:0,activeSeconds:0,elapsedSeconds:0},
-            sharedChart:true,activity:'demo',click:true,subdivide:false,loop:false,first,last,locked:chord};
-        panel.innerHTML = playerMarkup(section,previewState);
-        connectPlayer(previewState);
-        panel.querySelector('[data-action="start"]').click();
+        $('editorChartBody').querySelector('.chart-symbol.is-active')?.classList.remove('is-active');
+        const start = chord?.start ?? chart.measures[first].start;
+        const end = chord?.end ?? chart.measures[last ?? chart.measures.length-1].end;
+        const slice = M.passage(chart.score,start,end);
+        slice.countTicks = chart.score.countTicks;
+        panel.innerHTML = `<div class="row">
+            ${button('Pause','pause',true)} ${button('Stop','stop',true)}
+            <span data-audition-status role="status"></span>
+            </div><details><summary>Preview volume</summary>
+                <div class="studio-grid">${PianoInstrument.volumeControls()}</div>
+            </details>`;
+        PianoInstrument.connectVolumes(panel);
+        const status = panel.querySelector('[data-audition-status]');
+        const pause = panel.querySelector('[data-action="pause"]');
+        const stop = panel.querySelector('[data-action="stop"]');
+        let activeChord;
+
+        function clearHighlight() {
+            activeChord?.classList.remove('is-active');
+            activeChord = undefined;
+        }
+
+        function finish(text) {
+            clearHighlight();
+            panel.textContent = text;
+        }
+
+        const audition = createTransport({
+            score:slice,stage:{completion:'reps',reps:1},sound:'both',click:true,
+            resumeHolds:true,
+            report:text=>{ status.textContent = text; },
+            update(position,done) {
+                if (done) return finish('Playback complete.');
+                if (position < 0) {
+                    clearHighlight();
+                    status.textContent = 'Count-in';
+                    return;
+                }
+                const tick = Math.min(end-.001,start+position);
+                const {bar,beat} = chart.score.metre;
+                const index = Math.floor(tick/bar);
+                const segment = chart.measures[index].segments.find(segment => tick < segment.to);
+                const symbol = $('editorChartBody')?.querySelector(
+                    `[data-chart-bar="${index}"] [data-chart-chord="${segment.index}"]`);
+                if (symbol !== activeChord) {
+                    clearHighlight();
+                    activeChord = symbol;
+                    activeChord?.classList.add('is-active');
+                }
+                const text = 'Bar ' + (index+1) + ' · Beat ' + (Math.floor((tick % bar)/beat)+1);
+                if (status.textContent !== text) status.textContent = text;
+            }
+        });
+        transport = audition;
+
+        async function play() {
+            pause.disabled = true;
+            try {
+                await audition.start();
+                if (transport === audition && audition.running) {
+                    pause.textContent = 'Pause';
+                    pause.disabled = false;
+                }
+            } catch (error) {
+                if (transport === audition) {
+                    stopDemo();
+                    finish(error.message);
+                }
+            }
+        }
+        pause.onclick = () => {
+            if (!audition.running) return play();
+            audition.pause();
+            pause.textContent = 'Continue';
+            status.textContent = 'Paused';
+        };
+        stop.onclick = event => {
+            event.stopPropagation();
+            stopDemo();
+            finish('');
+        };
+        play();
     }
 
     function shift(items,index,offset) {
@@ -1645,7 +1718,7 @@ const Studio = (() => {
                     last:Math.floor((chord.end-1)/chart.score.metre.bar)});
             } else if (command === 'audition-bar') range.last = bar;
             else if (selected.length) Object.assign(range,{first:Math.min(...selected),last:Math.max(...selected)});
-            return auditionDraft(item,chart,range);
+            return auditionDraft(chart,range);
         }
         if (command === 'apply-technique' || command === 'remove-technique') {
             const event = item.variations[editor.variation].sections[editor.part].events[i];
@@ -2251,30 +2324,28 @@ const Studio = (() => {
             if (planValue !== value && planValue !== lessonValue && available(planValue)) entries.push(['@inherit','Restore practice plan variation · '+label(planValue)]);
             return sel(name,title,entries,state.overrides?.[name] ?? '@inherit').replace('</label>','<small class="muted playback-source">'+source+'</small></label>');
         }
-        const sharedChart = state.sharedChart;
         const transportControls = `<div class="row">${button('Play','start')}${previewState ? '' : button('● Play & record','record')}
             ${button('Pause','pause',true)}${button('Stop','stop',true)}</div>`;
-        return `<article id="studioPlayer">${sharedChart ? '<h3>Passage preview</h3>' : `<h3>${esc(item.name)} · ${esc(prescribed.name)}</h3>`}
+        return `<article id="studioPlayer"><h3>${esc(item.name)} · ${esc(prescribed.name)}</h3>
             ${!previewState && active?.studioPlan?.instructions ? `<p>${esc(active.studioPlan.instructions)}</p>` : ''}
             ${item.reference ? `<p><a href="${esc(item.reference)}" target="_blank" rel="noopener noreferrer">Open lesson reference</a></p>` : ''}
             <p id="studioPosition" role="status"></p>
-            ${sharedChart ? transportControls : ''}
-            ${item.type !== 'unstructured' ? `${sharedChart ? '' : '<div id="studioChart" class="chart-lines" aria-label="Practice chord chart"></div>'}
+            ${item.type !== 'unstructured' ? `<div id="studioChart" class="chart-lines" aria-label="Practice chord chart"></div>
                 <div id="studioBar"></div><div id="studioGuidance" class="chart-guidance"></div>
                 ${variation?.objective || variation?.considerations ? `<details><summary>Variation notes</summary>
                     ${[variation.objective,variation.considerations].filter(Boolean).map(note => `<p>${formatVoicings(note)}</p>`).join('')}
                 </details>` : ''}` : ''}
-            ${!sharedChart && item.type !== 'unstructured' ? sel('activity','Activity',[['play','Play'],['demo','Demo']],state.activity) : ''}
-            ${sharedChart ? '' : transportControls}
+            ${item.type !== 'unstructured' ? sel('activity','Activity',[['play','Play'],['demo','Demo']],state.activity) : ''}
+            ${transportControls}
             ${item.type !== 'unstructured' ? `<details id="studioPlaybackSettings"><summary>Playback settings</summary><div class="studio-grid">
                 ${sel('first','Start bar',[],0)}${sel('last','End bar',[],0)}
                 ${input('repetitions','Repetitions (0 = stage default)',state.repetitions,'number','min="0" step="1"')}${check('loop','Repeat passage continuously',state.loop)}
                 ${sel('handMode','Hands to practise',[['lh','LH only'],['rh','RH only'],['lh-user','LH user, RH machine'],['rh-user','RH user, LH machine'],['both','LH & RH']],state.handMode)}
                 ${sel('count','Count-in',[[0,'Off'],[1,'One bar'],[2,'Two bars']],stage.count)}${check('click','Metronome',state.click)}
                 ${sel('chartMode','Display',[['guided','Chart, play-along and guidance'],['playalong','Chart and play-along'],['chart','Chord chart only']],display.mode)}
-                ${sharedChart ? '' : check('chartHints','Show chord chart hints',display.hints)}
+                ${check('chartHints','Show chord chart hints',display.hints)}
                 ${input('tempo','Tempo (BPM)',stage.tempo,'number','min="30" max="240"')}
-                ${sharedChart ? '' : sel('key','Key',item.keys.map(key => [key,key]),stage.key) +
+                ${sel('key','Key',item.keys.map(key => [key,key]),stage.key) +
                     musicalChoice('variation','Voicing variation') + musicalChoice('rh','Right-hand rhythm') +
                     musicalChoice('lh','Left-hand rhythm')}
                 ${sel('mode','Rhythm mode',[['authored','Authored arrangement'],['block','Block chords at each harmonic change']],stage.mode)}
@@ -2318,8 +2389,7 @@ const Studio = (() => {
         const error = $('studioPlayerMessage');
         const scoreFor = () => M.resolve(stage,item,rhythms);
         const prefs = state.display ||= lessonDisplay(item);
-        const {sharedChart} = state;
-        const chartNode = sharedChart ? $('editorChartBody').querySelector('.chart-lines') : $('studioChart');
+        const chartNode = $('studioChart');
         const guidanceNode = $('studioGuidance'), status = $('studioPosition');
         let chart, measures, guidanceBar, activeBar, activeChord;
         let score, slice, offset = 0, position = 0;
@@ -2344,16 +2414,15 @@ const Studio = (() => {
             const chordIndex = chart.measures[barIndex].segments.find(segment => tick < segment.to).index;
             const measure = measures[barIndex];
             const chord = measure.querySelector('[data-chart-chord="' + chordIndex + '"]');
-            if (!sharedChart && activeBar !== measure) {
+            if (activeBar !== measure) {
                 activeBar?.removeAttribute('aria-current');
                 measure.setAttribute('aria-current','true');
                 activeBar = measure;
             }
-            const playingChord = sharedChart && (done || state.phase === 'stopped') ? null : chord;
-            if (playingChord !== activeChord) {
+            if (chord !== activeChord) {
                 activeChord?.classList.remove('is-active');
-                playingChord?.classList.add('is-active');
-                activeChord = playingChord;
+                chord?.classList.add('is-active');
+                activeChord = chord;
             }
             const indicator = countIn ? position-musicFrom : tick;
             const number = Math.floor(((indicator % bar + bar) % bar) / beat)+1;
@@ -2378,7 +2447,7 @@ const Studio = (() => {
 
         function applyDisplay() {
             if (!chartNode) return;
-            if (!sharedChart) chartNode.classList.toggle('hide-hints',!prefs.hints);
+            chartNode.classList.toggle('hide-hints',!prefs.hints);
             guidanceNode.hidden = prefs.mode !== 'guided';
             $('studioBar').hidden = status.hidden = prefs.mode === 'chart';
         }
@@ -2401,7 +2470,6 @@ const Studio = (() => {
             });
             if (field('handMode')) field('handMode').closest('label').hidden = state.activity === 'demo';
             if (previewState && field('activity')) field('activity').disabled = true;
-            if (state.locked) { field('first').disabled = field('last').disabled = true; }
             if (!previewState && capture) host.querySelectorAll('[data-field]').forEach(el => {
                 if (!['chartMode','chartHints'].includes(el.dataset.field)) el.disabled = true;
             });
@@ -2412,8 +2480,7 @@ const Studio = (() => {
             if (chartNode) {
                 chart = ChordChart.make(score,M.effectiveVariation(item,stage),stage.key);
                 chart.recall = Boolean(item.randomRecall);
-                if (!sharedChart) chartNode.innerHTML = ChordChart.markup(chart,true);
-                else activeChord?.classList.remove('is-active');
+                chartNode.innerHTML = ChordChart.markup(chart,true);
                 measures = [...chartNode.querySelectorAll('[data-chart-bar]')];
                 activeBar = activeChord = guidanceBar = undefined;
                 state.first = Math.min(state.first,measures.length-1);
@@ -2436,7 +2503,7 @@ const Studio = (() => {
             display();
         }
         function inspect(measure) {
-            if (!measure || state.locked || state.phase === 'running') return;
+            if (!measure || state.phase === 'running') return;
             state.first = Number(measure.dataset.chartBar);
             state.last = Math.max(state.first,state.last);
             stop();
@@ -2453,7 +2520,7 @@ const Studio = (() => {
             dialog.onclose=()=>dialog.remove();
             document.body.append(dialog);dialog.showModal();
         }
-        if (chartNode && !sharedChart) {
+        if (chartNode) {
             chartNode.onclick = e => {const ref=e.target.closest('[data-technique-ref]');if(ref){e.stopPropagation();openTechnique(ref.dataset.techniqueRef);return;}inspect(e.target.closest('[data-chart-bar]'));};
             chartNode.onkeydown = e => { if (!e.target.closest('[data-technique-ref]') && ['Enter',' '].includes(e.key) && e.target.closest('[data-chart-bar]')) { e.preventDefault(); inspect(e.target.closest('[data-chart-bar]')); } };
         }
@@ -2521,8 +2588,7 @@ const Studio = (() => {
                 if (command === 'resume' && transport) { state.phase = 'running'; controls(); await transport.start(); return; }
                 const resume = command === 'resume';
                 score = scoreFor();
-                slice = chart ? M.passage(score,state.locked?.start ?? chart.measures[state.first].start,state.locked?.end ?? chart.measures[state.last].end) : score;
-                if (state.locked) offset = state.locked.start;
+                slice = chart ? M.passage(score,chart.measures[state.first].start,chart.measures[state.last].end) : score;
                 slice.countTicks = score.countTicks;
                 const full = !chart || (state.first === 0 && state.last === measures.length-1);
                 const demo = state.activity === 'demo';
@@ -2560,7 +2626,6 @@ const Studio = (() => {
                 await transport.start();
             } catch (problem) {
                 if (!previewState && capture) stopSectionRecording();
-                if (sharedChart) activeChord?.classList.remove('is-active');
                 state.phase = 'stopped'; controls(); error.textContent = problem.message;
             }
         };

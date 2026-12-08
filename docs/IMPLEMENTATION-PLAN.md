@@ -1,5 +1,9 @@
 # Piano Practice Studio implementation plan
 
+## Release 56 — audition directly on the lesson builder chart (8 December 2026)
+
+Play this bar, Play passage and Hear proposed passage use the existing editor chart and scheduler. Pause, Continue, Stop and playback position sit directly under the chart, with volume in a disclosure. The editable bar and selection stay in place. The editor's existing guidance disclosure remains available during playback. The practice player continues to serve practice, demonstration and library previews.
+
 ## Release 55 — instrument audio and volume (8 December 2026)
 
 Estimated 6 PTUs before editing. Two each for signal routing and calibration, preferences and sample status, and verification and release. Both instruments share a calibrated piano path. Piano and click volumes persist locally and can be adjusted during playback. Settings shows the selected instrument description and acoustic sample status separately. Application and service worker cache version 55 ship together.
