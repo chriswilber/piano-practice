@@ -1199,7 +1199,7 @@ const Studio = (() => {
         const title = {rhythms:'Rhythm editor',lessons:'Lesson builder',plans:'Practice plan',allowances:'Learning allowances',techniques:'Technique editor'}[kind];
         $('view').innerHTML = `<section id="studioEditor"><h2>${title}</h2><div id="studioFields">${body}</div>
             <p id="studioMessage" role="status"></p>
-            <div class="row">${button('Save','save')}${button('Cancel','cancel',true)}</div></section>`;
+            <div class="row">${button('Save','save')}${button('Save & exit','save-exit',true)}${button('Cancel','cancel',true)}</div></section>`;
         syncBack();
         const host = $('studioEditor');
         host.addEventListener('toggle', event => {
@@ -2013,7 +2013,7 @@ const Studio = (() => {
             };
             return selectResource('techniques','',compatible,t=>event.techniques.push({id:uid(),technique:t.id,hand:t.hand,offset:event.techniqueOffset || 0,ticks:t.ticks}));
         }
-        if (command === 'save') {
+        if (command === 'save' || command === 'save-exit') {
             if (kind === 'lessons') requireCompleteTimedNotes();
             if (kind === 'lessons') M.need(![...$('studioFields').querySelectorAll('input[data-field]')].some(control=>control.validity.badInput),
                 'Correct the invalid lesson field before saving.');
@@ -2034,6 +2034,15 @@ const Studio = (() => {
             const ctx = kind === 'rhythms' && context();
             if (ctx?.returnTo) M.need(ctx.compatible(item),'Match the rhythm hand, metre and voicing of the selected lesson part.');
             write(next,editor.recoveryId);
+            if (command === 'save') {
+                // Keep the current view and treat further edits as a new draft.
+                const committed = kind === 'allowances' ? current().allowances : M.get(current()[kind],item.id);
+                editor.base = JSON.stringify(committed);
+                editor.recoveryId = uid();
+                Persistence.reconcile();
+                msg('Saved on this device.');
+                return;
+            }
             if (ctx?.applyOnSave) {
                 ctx.apply(item.id);
                 return returnResource(false);

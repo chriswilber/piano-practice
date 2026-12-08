@@ -69,7 +69,7 @@ async function run() {
             await open(item.name);
             const tempo = page.getByRole('combobox',{name:'Preview tempo'});
             assert.equal(await tempo.inputValue(),item.targetTempo ? 'target' : 'default');
-            await action('save').click();
+            await action('save-exit').click();
             await page.locator('.library-list').waitFor();
         }
         assert.deepEqual(await stored(),stateBefore,'opening and saving stored lessons must preserve the full snapshot');
@@ -135,7 +135,7 @@ async function run() {
         await layout.locator('[data-field=endings]').fill('4:');
         assert.match(await page.locator('#builderChartError').textContent(),/ending number/);
         assert.equal(await page.locator('#editorChartBody [data-chart-bar]').count(),4);
-        await action('save').click();
+        await action('save-exit').click();
         assert.deepEqual(await stored(),stateBefore);
         await layout.locator('[data-field=endings]').fill('4:1');
         await action('builder-area:music').click();
@@ -291,7 +291,7 @@ async function run() {
         assert.deepEqual(await stored(),stateBefore,'audition must not write practice data');
         await action('builder-area:presentation').click();
         await page.locator('[data-field=assistanceDefault]').selectOption('chart');
-        await action('save').click();
+        await action('save-exit').click();
         await page.locator('.library-list').waitFor();
 
         const after = await stored();
@@ -346,7 +346,7 @@ async function run() {
         await wording.getByRole('button',{name:'Keep wording',exact:true}).click();
         assert.equal(await hintFlag.getAttribute('data-review'),'false');
         assert.equal(await wording.getByRole('textbox',{name:'Wording'}).inputValue(),'Chromatic line');
-        await action('save').click();
+        await action('save-exit').click();
         await open('Test fill and held bass');
         assert.equal(await hintFlag.getAttribute('data-review'),'false');
         const reviewed = (await stored()).music.lessons.find(lesson=>lesson.id===afterLesson.id);
@@ -377,7 +377,7 @@ async function run() {
         await action('fill-add:0').click();
         const newRow = page.getByRole('group',{name:'New timed note'});
         assert.equal(await newRow.getByRole('textbox',{name:'Onset'}).inputValue(),'');
-        await action('save').click();
+        await action('save-exit').click();
         assert.match(await page.locator('#studioMessage').textContent(),/unfinished timed notes/);
         await newRow.getByRole('textbox',{name:'Onset'}).fill('1');
         await newRow.getByRole('textbox',{name:'Length'}).fill('0.25');
@@ -419,7 +419,7 @@ async function run() {
         await page.setViewportSize({width:390,height:844});
         assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
         assert(await longPlacement.getByRole('combobox',{name:'Accompaniment'}).isVisible());
-        await action('save').click();
+        await action('save-exit').click();
         await page.locator('.library-list').waitFor();
         const placed = (await stored()).music.lessons.find(item=>item.id==='test-timed-placement');
         const placedEvents = placed.variations[0].sections[0].events;
@@ -513,7 +513,7 @@ async function run() {
         assert.equal(await override.inputValue(),'');
         await override.selectOption({label:'Create new rhythm…'});
         await page.locator('[data-field="name"]:visible').fill('Created from the lesson');
-        await action('save').click();
+        await action('save-exit').click();
         await override.waitFor();
         assert.equal(await override.locator('option:checked').textContent(),'Created from the lesson');
         assert.equal(await page.locator('[data-field="name"]:visible').first().inputValue(),'Eight-bar chart');
@@ -532,7 +532,7 @@ async function run() {
         assert.ok((await customNotes.boundingBox()).y > (await voicing.boundingBox()).y);
         assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
         assert(await page.locator('#editorChartBody [data-chart-bar]').first().evaluate(el=>el.getBoundingClientRect().height >= 44));
-        await action('save').click();
+        await action('save-exit').click();
         await page.locator('.library-list').waitFor();
         assert(Date.now()-authoringStarted < 120000);
         const authored = (await stored()).music.lessons.find(lesson=>lesson.name==='Eight-bar chart');
@@ -567,7 +567,7 @@ async function run() {
         await page.getByRole('button',{name:'Move section later'}).click();
         assert.deepEqual(await sectionNames(),['Section','Bridge','Ending','Create new section']);
         assert.equal(await page.locator('#builderBarHeading').textContent(),'Bar 10');
-        await action('save').click();
+        await action('save-exit').click();
         await page.locator('.library-list').waitFor();
         const updatedLesson = (await stored()).music.lessons.find(lesson=>lesson.name==='Eight-bar chart');
         assert.deepEqual(updatedLesson.variations[0].sections.map(section=>section.name),['Section','Bridge','Ending']);
@@ -608,7 +608,7 @@ async function run() {
         await action('audition-bar').click();
         await page.waitForFunction(() => window.scheduledPedalTails.length > 0);
         await stopPreview.click();
-        await action('save').click();
+        await action('save-exit').click();
         await page.locator('.library-list').waitFor();
         const savedPedals = (await stored()).music.lessons.find(lesson=>lesson.name==='Eight-bar chart')
             .variations[0].sections[0].events.slice(0,2).map(event => event.pedalActions);

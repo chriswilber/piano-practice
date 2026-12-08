@@ -45,8 +45,18 @@ async function run() {
 
         await page.getByRole('button',{name:/Lesson library/}).click();
         await page.getByRole('button',{name:'+ New lesson',exact:true}).click();
+        await name.fill('Practice');
+        const save = page.getByRole('button',{name:'Save',exact:true});
+        await save.click();
+        assert.equal(await name.inputValue(),'Practice');
+        assert.doesNotMatch(await status.textContent(),/Work still at risk/);
         await name.fill('Practice recovery');
-        await page.getByRole('button',{name:'Save',exact:true}).click();
+        await save.click();
+        assert.equal(await name.inputValue(),'Practice recovery');
+        await name.fill('Discard this name');
+        await page.getByRole('button',{name:'Cancel',exact:true}).click();
+        await page.getByText('Practice recovery',{exact:true}).waitFor();
+        assert.equal(await page.getByText('Discard this name',{exact:true}).count(),0);
         await page.getByRole('button',{name:'Practise',exact:true}).click();
         await page.locator('#sectionNotes').fill('Use both hands');
         await page.locator('#sectionRating').selectOption('Developing');

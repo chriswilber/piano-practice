@@ -74,7 +74,7 @@ async function run() {
         assert(!(await saved()).rhythms.some(rhythm=>rhythm.notation===fifth),'preview must not save an unnamed rhythm');
         await field('name').fill('Original left hand');
         await field('notation').fill('. B . B . B – –');
-        await action('save').click();
+        await action('save-exit').click();
         await action('new').click();
         await field('name').fill('Original right hand');
         await field('unit').selectOption('quaver');
@@ -82,7 +82,7 @@ async function run() {
         await field('notation').fill(arpeggio);
         await expectPreview('grand',rightNotes);
         await field('notation').fill('L . L . L – – –');
-        await action('save').click();
+        await action('save-exit').click();
         const before = await saved();
         const originals = before.rhythms.filter(rhythm=>rhythm.name.startsWith('Original'));
 
@@ -105,7 +105,7 @@ async function run() {
             await field('previewChord').fill('F');
             await expectPreview(instrument,notes);
             assert.deepEqual((await saved()).rhythms.filter(rhythm=>rhythm.name.startsWith('Original')&&!rhythm.name.endsWith('(copy)')),originals);
-            await action('save').click();
+            await action('save-exit').click();
             const copy = (await saved()).rhythms.find(rhythm=>rhythm.name===name+' (copy)');
             assert(copy && copy.id !== originals.find(rhythm=>rhythm.name===name).id);
             assert.equal(copy.notation,notation);
@@ -120,7 +120,7 @@ async function run() {
         };
         const lh = await copyFromLesson('lh','Original left hand',fifth,'grand',leftNotes);
         const rh = await copyFromLesson('rh','Original right hand',arpeggio,'synth',rightNotes);
-        await action('save').click();
+        await action('save-exit').click();
         const lesson = (await saved()).lessons.find(item=>item.name==='Unsaved contextual lesson');
         assert.equal(lesson.variations[0].lh,lh);
         assert.equal(lesson.variations[0].rh,rh);
@@ -144,7 +144,7 @@ async function run() {
         const sectionLH = page.locator('[data-lesson-rhythm="section:lh"]');
         assert(!(await sectionLH.locator('option').evaluateAll(options=>options.map(option=>option.value))).includes(originalRH));
         await sectionLH.selectOption(originalLH);
-        await action('save').click();
+        await action('save-exit').click();
         const updated = (await saved()).lessons.find(item=>item.id===lesson.id).variations[0];
         assert.equal(updated.sections[0].lh,originalLH);
         assert.equal(updated.lh,lh);

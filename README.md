@@ -9,6 +9,10 @@ your progress and decide what to practise next.
 
 ## Recover work and sync devices
 
+In an editor, **Save** keeps the form open at the current position. **Save &
+exit** saves and returns to the library or the calling form. **Cancel**
+discards changes made since the last save.
+
 The **Unsaved activities** footer shows work that is at risk in red and
 browser-checkpointed work in amber. Open it to recover unfinished work after a
 restart. Connect Dropbox in Settings to save completed work across devices.
