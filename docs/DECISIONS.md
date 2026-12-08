@@ -1,5 +1,10 @@
 # Significant design decisions
 
+## Acoustic piano sample duration (8 December 2026)
+
+Agreed target: retain the existing 30 sampled pitches, nearest-pitch playback (maximum one semitone across the standard 88-key keyboard), single velocity layer and mono MP3 encoding. Use up to eight seconds of natural sample decay, with a gentle fade where truncation is necessary; do not artificially extend shorter originals. Verify existing and source sample durations before replacing assets. Estimated decoded sample memory ceiling is 42.34 MB at 44.1 kHz mono float32, excluding overhead; actual memory depends on AudioContext sample rate. Validate download size, preparation time, audible decay and sustain behaviour on iPad. Revisit velocity layers with expressive dynamics; stereo and increased pitch density are not priorities. Feature squad owns implementation and testing; no code or asset changes authorised by this architecture record.
+
+
 ## Sustain pedal architecture (8 December 2026)
 
 Agreed: model sustain pedal independently of pitch, authored key duration, rhythm and dynamics. Two fundamental timed actions, pedal down and pedal up, at any musical position, independent of hands; state persists until changed. Authoring interface must support inserting/editing actions and practice guidance must be able to communicate them. Player distinguishes key release from sound release: pedal down sustains released notes subject to natural decay; pedal up damps released notes while held keys continue sounding. Legato pedal change is new chord attack followed by pedal up and down while new keys remain held. No implicit pedal change at every chord boundary. Do not alter authored key durations to simulate pedal. Feature squad owns schema, timing/order, playback implementation, guidance, seeking/looping/transport behaviour, tests and release; optional combined change-pedal authoring shortcut is a proposal, not a requirement. No implementation authorised here.
