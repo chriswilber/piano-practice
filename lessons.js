@@ -870,7 +870,7 @@ const Studio = (() => {
             ChordChart.prepareGuidance(updated);
             host.querySelector('[data-fill-review]').innerHTML = `<p>Bars ${bars.map(bar=>bar+1).join(', ')} · beat
                 ${displayedOnset(position,chart.score.metre)} · ${source.hand} · ${esc(fillField(host,'extra'))}</p>
-                ${bars.map(bar => ChordChart.guidance(updated,bar)).join('')}
+                ${bars.map(bar => '<div class="chart-guidance">'+ChordChart.guidance(updated,bar)+'</div>').join('')}
                 ${button('Hear proposed passage','fill-hear:'+index,true)}
                 ${button('Apply to these bars','fill-apply:'+index)}`;
             return;

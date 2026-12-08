@@ -59,7 +59,8 @@
 /* Compact notation: timing geometry is local to the figure, not the table cell. */
 .chart-guidance .chart-rhythm, .chart-guidance .chart-rhythm-complex { font-size:1em; font-weight:600; }
 .chart-guidance .chart-rhythm.chart-rhythm-complex { display:flex; align-items:center; flex-wrap:wrap; gap:.35em 1em; }
-.chart-compact-figure { max-width:100%; min-width:0; }
+.chart-guidance .chart-rhythm.chart-rhythm-complex { overflow-x:auto; }
+.chart-compact-figure { flex:0 0 auto; }
 .chart-text-lane, .chart-text-labels { position:relative; height:1.35em; }
 .chart-text-strike { position:absolute; display:flex; align-items:center; white-space:nowrap; box-sizing:border-box; }
 .chart-continuation { display:flex; flex:1; align-items:center; font-weight:400; min-width:0; }

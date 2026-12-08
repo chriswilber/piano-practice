@@ -187,6 +187,24 @@ async function run() {
         await chord.locator('[data-fill-field=extra]').fill('F4');
         await action('fill-review:2').click();
         assert.match(await chord.locator('[data-fill-review]').textContent(),/Bars 2, 3/);
+        const fillReview = chord.locator('[data-fill-review]');
+        const renderSpacing = () => fillReview.locator('.chart-guidance').first().evaluate(guide => {
+            const labels = [...guide.querySelectorAll('tr:last-child td:last-child .chart-text-strike')]
+                .map(strike=>strike.firstChild);
+            const [first,next] = labels.map(label => {
+                const range = document.createRange();
+                range.selectNodeContents(label);
+                return range.getBoundingClientRect();
+            });
+            return {first:labels[0].textContent,next:labels[1].textContent,gap:next.left-first.right};
+        });
+        const tablet = await renderSpacing();
+        assert.match(tablet.first,/^\([AF]{2}\)$/);
+        assert(tablet.next.length > 0 && tablet.gap > 0);
+        await page.setViewportSize({width:390,height:844});
+        assert((await renderSpacing()).gap > 0);
+        assert(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth));
+        await page.setViewportSize({width:768,height:1024});
         await page.evaluate(() => {
             const prepare = PianoInstrument.prepare;
             window.previewPitches = [];

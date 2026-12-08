@@ -1,5 +1,9 @@
 # Piano Practice Studio implementation plan
 
+## Release 66 — space simultaneous notes in guidance (8 December 2026)
+
+Pitch-addition reviews use the standard guidance table styling. Compact figures allocate space for the note labels while retaining their rhythmic positions. A figure can scroll within its cell on a narrow screen. Chromium verified that the simultaneous strike and following note have a visible gap at tablet and phone widths. All 13 engine and content tests passed.
+
 ## Release 65 — one timed-note editor (8 December 2026)
 
 **Timed notes and fills** is the in-app editor for timed figures, including simultaneous pitches and exact off-grid onsets. The separate text box was removed. The lesson JSON format is unchanged. Chromium verified that an edited export can be imported as a replacement without changing practice history. All 13 engine and content tests passed.

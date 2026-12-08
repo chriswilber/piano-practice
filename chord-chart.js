@@ -306,28 +306,36 @@ const ChordChart = (() => {
                     attacks.some((g,i)=>attacks.some((h,j)=>i!==j&&g.tick===h.tick&&g.end!==h.end)) ||
                     attacks.some(g=>g.tick!==tick&&g.tick!==tick+(end-tick)/2) ||
                     attacks.some((g,i)=>i>0&&g.tick>attacks[i-1].end);
-                const compactNote=p=>esc(hand==='rh'&&!ambiguous.has(p)&&(event.rh.includes(p)|| (event.rh.length&&p>=Math.min(...event.rh)&&p<=Math.max(...event.rh)))?M.pitchName(p,key):note(p));
+                const compactNote=p=>hand==='rh'&&!ambiguous.has(p)&&(event.rh.includes(p)|| (event.rh.length&&p>=Math.min(...event.rh)&&p<=Math.max(...event.rh)))?M.pitchName(p,key):note(p);
                 let body;
                 if(complex) {
                     const lanes=[];
                     const boundaries=[...new Set([tick,end,...relevant.flatMap(g=>[Math.max(tick,g.tick),Math.min(end,g.end)])])].sort((a,b)=>a-b);
                     const step=Math.min(...boundaries.slice(1).map((v,i)=>v-boundaries[i]));
-                    const width=Math.min(12,Math.max(3, (end-tick)/step*1.5));
+                    let width=Math.min(12,Math.max(3, (end-tick)/step*1.5));
                     const percent=t=>100*(t-tick)/(end-tick);
                     for(const g of [...relevant].sort((a,b)=>a.tick-b.tick||b.end-a.end)) {
                         const start=Math.max(tick,g.tick), finish=Math.min(end,g.end);
                         let lane=lanes.find(l=>l.end<=start);
-                        if(!lane){lane={end:0,items:[]};lanes.push(lane);}
+                        if(!lane){lane={end:0,items:[],labels:[]};lanes.push(lane);}
                         lane.end=finish;
                         const label=g.tick<tick?'':g.notes.length>1?'('+g.notes.map(compactNote).join('')+')':compactNote(g.notes[0]);
                         const sustained=held(g);
-                        lane.items.push('<span class="chart-group chart-text-strike" '+attrs(g)+' style="left:'+percent(start)+'%;width:'+(percent(finish)-percent(start))+'%" title="'+esc(g.notes.map(p=>pitchLabel(p,key)).join(' '))+'">'+label+(sustained?'<span class="chart-continuation" aria-label="continues">→</span>':'')+'</span>');
+                        if (label) lane.labels.push({start,label});
+                        lane.items.push('<span class="chart-group chart-text-strike" '+attrs(g)+' style="left:'+percent(start)+'%;width:'+(percent(finish)-percent(start))+'%" title="'+esc(g.notes.map(p=>pitchLabel(p,key)).join(' '))+'">'+
+                            esc(label) +
+                            (sustained?'<span class="chart-continuation" aria-label="continues">→</span>':'')+'</span>');
+                    }
+                    // Keep proportional onset positions and make room for simultaneous note labels.
+                    for (const lane of lanes) for (const [i,{start,label}] of lane.labels.entries()) {
+                        const next = lane.labels[i+1]?.start ?? end;
+                        width = Math.max(width,(label.length*.75+.2)*(end-tick)/(next-start));
                     }
                     const labels=[...new Set([tick,...attacks.map(g=>g.tick)])].sort((a,b)=>a-b);
                     const subdivision=t=>{const part=(t%score.metre.beat)/score.metre.beat;return part===0?beatLabel(t,score.metre):part===.25?'e':part===.5?'&':part===.75?'a':part===1/3?'la':part===2/3?'li':String(Math.round(part*1000)/1000);};
                     body='<div class="chart-compact-figure" style="width:'+width+'em">'+lanes.map(l=>'<div class="chart-text-lane">'+l.items.join('')+'</div>').join('')+'<div class="chart-text-labels">'+labels.map(t=>'<span style="left:'+percent(t)+'%">'+esc(subdivision(t))+'</span>').join('')+'</div></div>'+hintLine;
                 } else {
-                    body=attacks.map(g=>'<span class="chart-group" '+attrs(g)+'>'+ (g.notes.length>1?'('+g.notes.map((p,i)=>compactNote(p)).join('')+')':compactNote(g.notes[0]))+'</span>').join(' ')||'<span title="'+(groups.length?'Previous note continues':'No new strike')+'">–</span>';
+                    body=attacks.map(g=>'<span class="chart-group" '+attrs(g)+'>'+ esc(g.notes.length>1?'('+g.notes.map(compactNote).join('')+')':compactNote(g.notes[0]))+'</span>').join(' ')||'<span title="'+(groups.length?'Previous note continues':'No new strike')+'">–</span>';
                 }
                 return '<td>'+(hand==='rh'&&tick===from&&tick!==measure.start?'<div class="chart-voicing">'+esc(voicing(event,key))+'</div>':'')+(!complex&&hints.size?hintLine:'')+'<div class="chart-rhythm'+(complex?' chart-rhythm-complex':'')+'">'+body+'</div></td>';
             }
