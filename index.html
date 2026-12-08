@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Piano Practice Studio</title>
-<meta name="piano-app-version" content="71">
+<meta name="piano-app-version" content="72">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./piano-192.png">
 <meta name="theme-color" content="#245c4c"><style>body{font:17px system-ui;background:#f5f3ee;color:#20332e;margin:0}main{max-width:960px;margin:auto;padding:24px}h1{font-size:32px;margin-bottom:4px}h2{font-size:23px}nav{display:flex;gap:8px;flex-wrap:wrap;margin:24px 0}button,input,textarea,select{font:inherit}button{background:#245c4c;color:white;border:0;border-radius:9px;padding:11px 16px;cursor:pointer}button.alt{background:#e3e9e3;color:#20332e}article{background:white;border:1px solid #d9dfd8;border-radius:14px;padding:20px;margin:12px 0}label{display:block;margin:12px 0 4px}input,textarea,select{box-sizing:border-box;width:100%;padding:10px;border:1px solid #aebdb4;border-radius:7px;background:white}textarea{min-height:85px}small,.muted{color:#52665d}pre{white-space:pre-wrap;font:inherit;line-height:1.6} .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.timer{font-size:48px;font-variant-numeric:tabular-nums}audio{max-width:100%}button:disabled{opacity:.45} .studio-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:8px 16px}.studio-check input{width:auto}fieldset{border:1px solid #d9dfd8;border-radius:10px;margin:14px 0;padding:12px}#studioEditor button,#studioPlayer button{margin-block:3px} .studio-bar-beats{display:grid;color:#52665d;text-align:center}.studio-beat-active{font-weight:700;background:#e3e9e3}.studio-bar-track{position:relative;height:2.3rem;margin-bottom:8px;background:#edf0e9;border-radius:6px;overflow:hidden}.studio-beat-marker{position:absolute;top:0;bottom:0;width:3px;background:#245c4c;pointer-events:none} @media print{nav,button{display:none}} 
@@ -14,6 +14,13 @@
 #studioGuidance td {vertical-align:top}
 .chart-reference-dialog {max-width:min(90vw,40rem);max-height:85vh;overflow:auto;padding:1.25rem;border-radius:12px}
 .chart-reference-dialog::backdrop {background:rgba(0,0,0,.45)}
+
+.persistence-footer {margin-top:24px;font-size:.9rem}
+.persistence-footer summary {cursor:pointer;min-height:32px}
+.persistence-track {display:flex;height:4px;margin-top:4px;background:#e3e9e3;border-radius:2px;overflow:hidden}
+.persistence-track span:first-child {background:#a65f00;width:min(var(--amber,0%),calc(100% - var(--red,0px)))}
+.persistence-track span:last-child {background:#a12424;width:var(--red,0px)}
+[data-persistence-error] {color:#a12424}
 </style><link rel="stylesheet" href="./chord-chart.css"><link rel="stylesheet" href="./navigation.css"><main><h1>Piano Practice Studio</h1><aside id="updateBanner" hidden>
 <p role="status">New version detected.</p>
 <button id="restartApp">Restart to complete the upgrade</button>
@@ -23,11 +30,23 @@
 <button id="installAction" hidden>Install app</button>
 <button id="installDismiss" class="alt">Dismiss</button>
 </div>
-</aside><nav id="nav"></nav><section id="view"></section></main><script src="./music.js"></script><script src="./chord-chart.js"></script><script src="./piano-instrument.js"></script><script src="./content-library.js"></script><script src="./lessons.js"></script><script>
+</aside><nav id="nav"></nav><section id="view"></section>
+<footer class="persistence-footer">
+    <details id="persistenceStatus" ontoggle="Persistence.refresh()">
+        <summary>Unsaved activities<span data-persistence-offer></span> <span data-persistence-error role="alert"></span>
+            <span class="persistence-track" aria-hidden="true"><span></span><span></span></span>
+        </summary>
+        <p data-persistence-message></p>
+        <button type="button" class="alt" onclick="Persistence.checkpoint()">Checkpoint now</button>
+        <button type="button" class="alt" onclick="Persistence.sync(true)" data-cloud-retry hidden>Check Dropbox</button>
+        <div data-persistence-recovery></div>
+    </details>
+</footer></main><script src="./music.js"></script><script src="./chord-chart.js"></script><script src="./piano-instrument.js"></script><script src="./content-library.js"></script><script src="./lessons.js"></script><script src="./dropbox-storage.js"></script><script src="./persistence.js"></script><script>
 const key = 'pianoStudio.local.v1:' + new URL('./',location.href).pathname;
 let data, tab = 'Home', active = null, idx = 0, inSession = false;
 let reviewingSession = false;
 let endedAt = 0;
+
 let capture = null;
 const $ = id => document.getElementById(id);
 const esc = value => String(value ?? '').replace(/[&<>"']/g,char =>
@@ -53,10 +72,50 @@ function cache(snapshot) {
     }
 }
 
-function commitData(snapshot) {
-    if (!cache(snapshot)) throw Error('Device storage is unavailable or full. Export a full backup before closing.');
-    data = snapshot;
+function commitData(snapshot, activityId) {
+    data = Persistence.commit(key, snapshot, activityId);
 }
+
+function selectLocalPlan(id) {
+    data = Persistence.commit(key,{...data,currentPlanId:id},undefined,{localOnly:true});
+}
+
+function recoveryActivities() {
+    const activities = Studio.recoveryDrafts();
+    if (active) activities[active.recoveryId] = {
+        kind:'practice', active, idx, reviewingSession, endedAt, sessionOrigin,
+        player:Studio.recoveryPlayer(), bars:active.activityBars || 0,
+        hasWork:sessionHasWork(active)
+    };
+    return activities;
+}
+
+function recoverActivities(entries) {
+    const practiceEntry = Object.values(entries).find(record => record.activity.kind === 'practice');
+    const drafts = Object.values(entries).map(record => record.activity).filter(activity => activity.kind !== 'practice');
+    if ((practiceEntry && active) || (drafts.length && Studio.hasRecoveryDraft())) {
+        alert('Finish or discard the open activity before recovering another one.');
+        return false;
+    }
+    const practice = practiceEntry?.activity;
+    if (practice) {
+        ({active,idx,reviewingSession,endedAt,sessionOrigin} = practice);
+        // Recovery time is outside the practice session.
+        const savedAt = practiceEntry.at || Date.now();
+        active.started += Math.max(0,Date.now()-savedAt);
+        if (reviewingSession) endedAt += Math.max(0,Date.now()-savedAt);
+        Studio.restorePlayer(practice.player);
+    }
+    if (drafts.length) {
+        const draft = drafts.at(-1);
+        tab = {lessons:'Lesson library',rhythms:'Rhythm library',techniques:'Technique library',plans:'Practice planner',allowances:'Practice planner'}[draft.kind];
+        inSession = false;
+        render();
+        Studio.restoreDrafts(drafts);
+    } else if (practice) resumeSession();
+    return true;
+}
+
 
 const primary = [
     ['Practice','Start or resume a practice session.','<path d="M3 3h18l-2 12H5L3 3ZM7 6h10M7 8h10M7 10h10M7 12h10M12 15v6m-4 0h8M11 10V6l3-1v4m-3 1c0 1-2 1-2 0s2-1 2 0m3-1c0 1-2 1-2 0s2-1 2 0"/>'],
@@ -110,6 +169,7 @@ function releaseLabel() {
 function render() {
     Studio.stopTransport();
     stopAudio();
+    Persistence.reconcile();
     const nav = $('nav');
     nav.classList.toggle('nav-home',tab === 'Home');
     nav.innerHTML = tab === "Home" ? `<div class="nav-primary">${primary.map(entry => navItem(entry[0] === "Practice" && active ? [entry[0], "Unfinished: " + active.title + " · Stage " + (idx+1), entry[2]] : entry)).join("")}</div><div class="nav-secondary">${secondary.map(navItem).join("")}</div>` : `<div class="row"><button class="alt" data-tab="Home">⌂ Home</button><button id="moduleBack" class="alt" onclick="Studio.back()" hidden>Back</button></div>`;
@@ -130,7 +190,7 @@ function render() {
             data.history.slice().reverse().map(historyEntry).join('') : '<p>No sessions yet.</p>');
     } else if (tab === 'Settings') {
         view.innerHTML = '<h2>Settings</h2><article id="pianoSettings"></article><article id="resetSettings"><h3>Reset application</h3><p>Permanently remove your library, plans, history, recordings, preferences and downloaded instrument samples. Export a backup first if you wish to retain your data.</p><div class="row" style="margin-top:12px"><button class="alt" onclick="exportData()">Export full backup</button><button class="alt" style="color:#a12424" onclick="resetApplication(this)">Reset application</button></div></article>';
-        view.insertAdjacentHTML('beforeend',releaseLabel());
+        view.insertAdjacentHTML('beforeend',cloudSettings()+releaseLabel());
         PianoInstrument.mount($('pianoSettings'));
     } else if (tab === 'Import into library') {
         view.innerHTML = `<div class="library-heading"><h2>Import into library</h2></div>
@@ -240,12 +300,13 @@ function resolveSessionForStart(nextTitle, launch) {
         try {
             if (choice === 'save') {
                 const session = {...active,id:uid(),elapsed:((reviewingSession ? endedAt : Date.now())-active.started)/1000};
-                commitData({...data,history:[...data.history,session]});
+                commitData({...data,history:[...data.history,session]},active.recoveryId);
             }
             active = null;
             reviewingSession = inSession = false;
             dialog.close();
             launch();
+            Persistence.reconcile();
         } catch (error) {
             if (dialog.open) dialog.querySelector('[role="status"]').textContent = error.message;
             else alert(error.message);
@@ -260,7 +321,7 @@ function begin(selectedPlan) {
     sessionOrigin = ['Lesson library','Practice planner','Technique library','Practice'].includes(tab) ? tab : 'Home';
     active = {
         ...JSON.parse(JSON.stringify(selectedPlan)),
-        date: today(), started: Date.now(), notes: [], ratings: [], sectionAudio: [],
+        date: today(), started: Date.now(), recoveryId:uid(), notes: [], ratings: [], sectionAudio: [],
         overallRating: '', overall: ''
     };
     reviewingSession = false;
@@ -367,7 +428,7 @@ function backToPractice() {
 function finish() {
     if (!reviewingSession || !active) return;
     const session = {...active,id:uid(),elapsed:(endedAt-active.started)/1000};
-    try { commitData({...data,history:[...data.history,session]}); }
+    try { commitData({...data,history:[...data.history,session]},active.recoveryId); }
     catch (error) { alert(error.message); return; }
     active = null;
     reviewingSession = inSession = false;
@@ -391,7 +452,7 @@ function download(name,content,type) {
 }
 
 async function resetApplication(button) {
-    if (active || Studio.editing()) {
+    if (active || Studio.hasRecoveryDraft()) {
         alert('Finish or discard your current work before resetting.');
         return;
     }
@@ -403,12 +464,51 @@ async function resetApplication(button) {
         await PianoInstrument.reset();
         localStorage.removeItem(key + ':install-dismissed');
         localStorage.removeItem('piano-studio:chart-display');
+        for (const name of Object.keys(localStorage)) {
+            if (name.startsWith(key+':recovery:')) localStorage.removeItem(name);
+        }
+        localStorage.removeItem(key+':cloud');
+        DropboxStorage.disconnect();
         localStorage.removeItem(key);
         location.reload();
     } catch (error) {
         alert('Reset could not complete: ' + error.message);
         button.disabled = false;
     }
+}
+
+function cloudSettings() {
+    const connected = DropboxStorage.account();
+    return '<article><h3>Permanent storage</h3><p>' +
+        (connected ? 'Dropbox is connected. Saved activities sync automatically.' : 'Connect Dropbox to save completed activities across devices.') +
+        '</p>' + (connected ? btn('Check Dropbox','Persistence.sync(true)',true)+
+            ' '+btn('Disconnect Dropbox','disconnectDropbox()',true) :
+            '<label for="dropboxKey">Dropbox app key</label><input id="dropboxKey" autocomplete="off">'+
+            btn('Connect Dropbox','connectDropbox()')) + '<p id="dropboxMessage" role="status"></p></article>';
+}
+
+async function connectDropbox() {
+    const clientId = $('dropboxKey').value.trim();
+    if (!clientId) { $('dropboxMessage').textContent = 'Enter a Dropbox app key.'; return; }
+    Persistence.checkpoint();
+    try { await DropboxStorage.connect(clientId); }
+    catch (error) { $('dropboxMessage').textContent = error.message; }
+}
+
+function disconnectDropbox() {
+    if (!confirm('Disconnect Dropbox on this device? Your existing Dropbox library will remain.')) return;
+    DropboxStorage.disconnect();
+    Persistence.refresh();
+    render();
+}
+
+function replaceFromDropbox(snapshot) {
+    if (active || Studio.hasRecoveryDraft()) throw Error('Finish or discard your open work before loading the Dropbox library.');
+    const incoming = ContentLibrary.prepare(snapshot);
+    if (!cache(incoming)) throw Error('Device storage is unavailable or full.');
+    data = incoming;
+    if (tab === 'Home' || tab === 'Settings' || tab === 'Practice') render();
+    return localStorage.getItem(key);
 }
 
 function exportData() {
@@ -427,7 +527,7 @@ async function restore(file) {
     try {
         const backup = JSON.parse(await file.text());
         if (!backup || typeof backup !== 'object') throw Error('Choose a full Piano Practice Studio JSON backup.');
-        if (active) throw Error('Finish or discard your current session before importing a backup.');
+        if (active || Studio.hasRecoveryDraft()) throw Error('Finish or discard open work before importing a backup.');
         const snapshot = ContentLibrary.prepare(backup);
         if (!confirm('Replace all practice data on this device with this backup?')) return;
         commitData(snapshot);
@@ -610,8 +710,13 @@ function initialise() {
         raw = localStorage.getItem(key);
         const previous = raw === null ? null : JSON.parse(raw);
         const next = ContentLibrary.prepare(previous);
-        if (next !== previous) commitData(next);
-        else data = next;
+        if (next !== previous) {
+            if (!cache(next)) throw Error('Device storage is unavailable or full.');
+            raw = localStorage.getItem(key);
+        }
+        data = next;
+        Persistence.loaded(raw,data.persistencePending || 0);
+        Persistence.setup(key,recoveryActivities,recoverActivities,replaceFromDropbox);
         render();
     } catch (error) {
         view.innerHTML = `<h2>Could not open the practice library</h2><p role="alert">${esc(error.message)}</p>
@@ -621,7 +726,13 @@ function initialise() {
     }
 }
 initialise();
+DropboxStorage.completeConnection().then(() => Persistence.sync()).catch(Persistence.cloudFailure);
+addEventListener('online', () => Persistence.sync());
+addEventListener('focus', () => Persistence.sync());
 setupInstallBanner();
+for (const type of ['input','change','click','keydown']) {
+    $('view').addEventListener(type, () => queueMicrotask(Persistence.reconcile), true);
+}
 if ('serviceWorker' in navigator) {
     const version = Number(document.querySelector('meta[name="piano-app-version"]').content);
     const worker = navigator.serviceWorker;
@@ -643,7 +754,7 @@ if ('serviceWorker' in navigator) {
         }
     });
     $('restartApp').onclick = () => {
-        if (active || Studio.editing()) {
+        if (active || Studio.hasRecoveryDraft()) {
             alert('Finish or save your current work before restarting.');
             return;
         }

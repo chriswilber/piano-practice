@@ -81,11 +81,11 @@ const Studio = (() => {
     const msg = error => { const target = $('studioMessage'); if (target) target.textContent = error?.message || error; };
     const readInts = value => String(value).split(/[ ,]+/).filter(Boolean).map(Number);
 
-    function write(next) {
+    function write(next, activityId) {
         next = {...next,version:M.version};
         M.validateState(next);
         const currentPlanId = M.get(next.plans,data.currentPlanId) ? data.currentPlanId : '';
-        commitData({...data,music:next,currentPlanId});
+        commitData({...data,music:next,currentPlanId},activityId);
     }
 
     function planSummary(plan) {
@@ -130,7 +130,7 @@ const Studio = (() => {
     }
 
     function choosePlan(id) {
-        if (data.currentPlanId !== id) commitData({...data,currentPlanId:id});
+        if (data.currentPlanId !== id) selectLocalPlan(id);
     }
 
     function viewItem(kind,item) {
@@ -1153,8 +1153,11 @@ const Studio = (() => {
             item = {...defaults,...item,variations:item.variations?.length ? item.variations : defaults.variations};
         }
         const variation = kind === 'lessons' ? item.variations?.findIndex(choice => choice.id === item.defaultVariation) : 0;
-        editor = {kind,item,variation:Math.max(0,variation || 0),part:0};
+        const existing = kind === 'allowances' ? current().allowances : M.get(current()[kind],item.id);
+        editor = {kind,item,variation:Math.max(0,variation || 0),part:0,
+            recoveryId:uid(),base:JSON.stringify(existing ?? null)};
         draw();
+        Persistence.observe();
     }
 
     function draw() {
@@ -1980,6 +1983,9 @@ const Studio = (() => {
             if (kind === 'lessons') requireCompleteTimedNotes();
             if (kind === 'lessons') M.need(![...$('studioFields').querySelectorAll('input[data-field]')].some(control=>control.validity.badInput),
                 'Correct the invalid lesson field before saving.');
+            const existing = kind === 'allowances' ? current().allowances : M.get(current()[kind],item.id);
+            M.need(editor.base === JSON.stringify(existing ?? null),
+                'The saved resource changed since this draft was opened. Copy your edits before discarding the draft.');
             const next = M.copy(current());
             next.techniques ??= [];
             if (kind === 'allowances') next.allowances = M.copy(item);
@@ -1993,7 +1999,7 @@ const Studio = (() => {
             }
             const ctx = kind === 'rhythms' && context();
             if (ctx?.returnTo) M.need(ctx.compatible(item),'Match the rhythm hand, metre and voicing of the selected lesson part.');
-            write(next);
+            write(next,editor.recoveryId);
             if (ctx?.applyOnSave) {
                 ctx.apply(item.id);
                 return returnResource(false);
@@ -2159,11 +2165,65 @@ const Studio = (() => {
         }
     }
 
+    const recoveryDraftQueue = [];
+    function recoveryDrafts() {
+        const drafts = [...recoveryDraftQueue,...contexts.map(ctx => ctx.parent),editor].filter(Boolean);
+        return Object.fromEntries(drafts.map(draft => {
+            const {kind,item,base,recoveryId,variation,part,area,chartBar,layoutDraft} = draft;
+            const pending = [];
+            for (const [v,arrangement] of (item.variations || []).entries()) {
+                for (const [p,section] of (arrangement.sections || []).entries()) {
+                    for (const [e,event] of (section.events || []).entries()) {
+                        const notes = draft.pendingTimedNotes?.get(event);
+                        if (notes?.size) pending.push([v,p,e,[...notes]]);
+                    }
+                }
+            }
+            const controls = draft === editor && editing()
+                ? [...$('studioFields').querySelectorAll('textarea,input:not([type=checkbox])')]
+                    .map((control,index) => [index,control.value]) : draft.recoveryControls || [];
+            return [recoveryId,{kind,item,base,recoveryId,variation,part,area,chartBar,layoutDraft,pending,controls}];
+        }));
+    }
+
+    function restoreDrafts(drafts) {
+        // Context selectors contain live callbacks. Reopen each recovered
+        // draft independently and let the user reselect the saved resource.
+        recoveryDraftQueue.push(...drafts);
+        openRecoveredDraft();
+    }
+
+    function openRecoveredDraft() {
+        const draft = recoveryDraftQueue.pop();
+        if (!draft) return;
+        const {pending,controls,...fields} = draft;
+        tab = {lessons:'Lesson library',rhythms:'Rhythm library',techniques:'Technique library',plans:'Practice planner',allowances:'Practice planner'}[draft.kind];
+        editor = {...fields,recoveryControls:controls,pendingTimedNotes:new WeakMap()};
+        for (const [v,p,e,notes] of pending) {
+            editor.pendingTimedNotes.set(editor.item.variations[v].sections[p].events[e],new Map(notes));
+        }
+        draw();
+        const inputs = $('studioFields').querySelectorAll('textarea,input:not([type=checkbox])');
+        for (const [index,value] of controls) if (inputs[index]) inputs[index].value = value;
+    }
+
+    function hasRecoveryDraft() { return Boolean(editor || contexts.length || recoveryDraftQueue.length); }
+
+    function recoveryPlayer() {
+        if (!player || player.session !== active || player.index !== idx) return;
+        const {click,subdivide,loop,activity,handMode,first,last,repetitions,timedClick,clickMetre,clickTempo,overrides,display} = player;
+        return {click,subdivide,loop,activity,handMode,first,last,repetitions,timedClick,clickMetre,clickTempo,overrides,display};
+    }
+
+    let recoveredPlayer;
+    function restorePlayer(snapshot) { recoveredPlayer = snapshot; }
+
     function editing() { return Boolean(editor && $('studioFields')); }
 
     function show(kind) {
         stopTransport();
         listView(kind);
+        if (recoveryDraftQueue.length) openRecoveredDraft();
     }
 
     function previewStage(item,stage,rhythms = current().rhythms,rhythmHand) {
@@ -2284,6 +2344,7 @@ const Studio = (() => {
 
         function paint() {
             const here = lengthAt(ac.currentTime);
+            if (played && here > position) account(here);
             if (here >= finish) {
                 pause(true);
                 update(finish,true,musicFrom);
@@ -2325,13 +2386,18 @@ const Studio = (() => {
             }
         }
 
+        function account(here) {
+            played?.(Math.max(0,here-Math.max(musicFrom,position))*tickSeconds,
+                musicFrom ? Math.max(here,musicFrom) : here,position);
+            position = here;
+        }
+
         function pause(letPianoRelease = false) {
             generation++;
             preparing = false;
             if (!started) return;
             const here = lengthAt(ac.currentTime);
-            played?.(Math.max(0,here-Math.max(musicFrom,position))*tickSeconds,musicFrom ? Math.max(here,musicFrom) : here);
-            position = here;
+            if (here > position) account(here);
             started = false;
             clearInterval(timer);
             cancelAnimationFrame(frame);
@@ -2515,7 +2581,8 @@ const Studio = (() => {
             const result = active.stageResults[idx] ||= {settings:M.copy(section.studio.stage),completed:0,retries:0,
                 confirmed:false,activeSeconds:0,elapsedSeconds:0};
             player = {session:active,index:idx,result,section,click:true,subdivide:false,loop:false,
-                activity:'play',handMode:'both',phase:'stopped',first:0,repetitions:0,timedClick:false,clickMetre:'4/4',clickTempo:section.studio.stage.tempo || 60,seen:Date.now()};
+                activity:'play',handMode:'both',phase:'stopped',first:0,repetitions:0,timedClick:false,clickMetre:'4/4',clickTempo:section.studio.stage.tempo || 60,seen:Date.now(),...recoveredPlayer};
+            recoveredPlayer = undefined;
         }
         player.seen ||= Date.now();
         return player;
@@ -2739,6 +2806,9 @@ const Studio = (() => {
                 }
                 offset = chart.measures[state.first].start;
                 if (reset) position = 0;
+                if (!reset && state.phase === 'paused') {
+                    slice = M.passage(score,offset,chart.measures[state.last].end);
+                }
                 applyDisplay();
                 paint(score,offset+(slice?.ticks ? Math.max(0,position)%slice.ticks : 0),false,offset);
             } else if (reset) position = 0;
@@ -2774,7 +2844,12 @@ const Studio = (() => {
             chartNode.onkeydown = e => { if (!e.target.closest('[data-technique-ref]') && ['Enter',' '].includes(e.key) && e.target.closest('[data-chart-bar]')) { e.preventDefault(); inspect(e.target.closest('[data-chart-bar]')); } };
         }
         if(guidanceNode) guidanceNode.onclick=e=>{const ref=e.target.closest('[data-technique-ref]');if(ref)openTechnique(ref.dataset.techniqueRef);};
-        display();
+        if (!previewState && state.result.position > 0) {
+            position = state.result.position;
+            state.phase = 'paused';
+            score = scoreFor();
+        }
+        display(state.phase !== 'paused');
         host.onchange = event => {
             const el = event.target, name = el.dataset.field;
             if (!name || el.disabled) return;
@@ -2839,6 +2914,9 @@ const Studio = (() => {
                 score = scoreFor();
                 slice = chart ? M.passage(score,chart.measures[state.first].start,chart.measures[state.last].end) : score;
                 slice.countTicks = score.countTicks;
+                const fullBars = chart ? chart.measures.slice(state.first,state.last+1)
+                    .filter(bar => bar.end-bar.start === score.metre.bar)
+                    .map(bar => bar.end-chart.measures[state.first].start) : [];
                 const full = !chart || (state.first === 0 && state.last === measures.length-1);
                 const demo = state.activity === 'demo';
                 const sound = demo ? state.rhythmHand || 'both' : state.handMode === 'lh-user' ? 'rh' : state.handMode === 'rh-user' ? 'lh' : 'metronome';
@@ -2855,13 +2933,19 @@ const Studio = (() => {
                     clickMetre:state.clickMetre,clickTempo:state.clickTempo,loop:state.loop,
                     initial:resume ? position : undefined,resumeHolds:true,
                     report:text=>{error.textContent=text;},
-                    played(seconds,p) {
+                    played(seconds,p,previous) {
                         position = p;
                         if (previewState) return;
                         state.result.elapsedSeconds += seconds;
                         if (demo) state.result.demoSeconds = (state.result.demoSeconds || 0)+seconds;
                         else state.result.activeSeconds += seconds;
                         position = p; state.result.position = p;
+                        const passes = fullBars.reduce((sum,end) => sum + Math.max(0,
+                            Math.floor((p-end)/slice.ticks)-Math.max(-1,Math.floor((previous-end)/slice.ticks))),0);
+                        if (passes) {
+                            active.activityBars = (active.activityBars || 0)+passes;
+                            Persistence.observe();
+                        }
                     },
                     update(p,done,musicFrom) {
                         position = p;
@@ -2896,5 +2980,5 @@ const Studio = (() => {
             ${esc(settings.lh ? M.get(stage.rhythms || [],settings.lh)?.name : 'Default LH')}</p>`}`;
     }
 
-    return {refreshRecordingControls:()=>player?.refreshControls?.(),show,practiceHome,leaveEditors,back,pause,stopTransport,playerMarkup,connectPlayer,historyMarkup,importMarkup,previewImport,editing};
+    return {refreshRecordingControls:()=>player?.refreshControls?.(),show,practiceHome,leaveEditors,back,pause,stopTransport,playerMarkup,connectPlayer,historyMarkup,importMarkup,previewImport,editing,recoveryDrafts,restoreDrafts,hasRecoveryDraft,recoveryPlayer,restorePlayer};
 })();
