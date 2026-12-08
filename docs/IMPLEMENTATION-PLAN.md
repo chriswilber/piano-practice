@@ -1,5 +1,9 @@
 # Piano Practice Studio implementation plan
 
+## Release 65 — one timed-note editor (8 December 2026)
+
+**Timed notes and fills** is the in-app editor for timed figures, including simultaneous pitches and exact off-grid onsets. The separate text box was removed. The lesson JSON format is unchanged. Chromium verified that an edited export can be imported as a replacement without changing practice history. All 13 engine and content tests passed.
+
 ## Release 64 — put rhythm choices with practice settings (8 December 2026)
 
 Lesson settings retains the LH and RH accompaniment defaults. The editable rhythm lists are under **Practice → Practice rhythm choices**. Existing lesson data, automatic inclusion of assigned rhythms and arrangement restrictions retain their behaviour. Chromium verified the new location and that editing the choices keeps the disclosure and scroll position in place. All 13 engine and content tests passed.

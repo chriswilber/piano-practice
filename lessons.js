@@ -571,31 +571,6 @@ const Studio = (() => {
         return (octave+1)*12 + M.parseNote(event.chord.root).chromatic;
     }
 
-    function figureNotation(event,item) {
-        if (event.rawFigures !== undefined) return event.rawFigures;
-        const unit = M.units[item.beatUnit];
-        return (event.figures || []).map(figure => {
-            return [figure.hand,figure.mode,figure.offset/unit,figure.ticks/unit,figurePitches(event,item,figure)].join(' ');
-        }).join('\n');
-    }
-
-    function parseFigures(text,event,item) {
-        return text.split('\n').map(line => line.trim()).filter(Boolean).map(line => {
-            const [hand,mode,start,length,...pitches] = line.split(/\s+/);
-            M.need(['RH','LH'].includes(hand) && ['add','replace'].includes(mode) && pitches.length,
-                'Use one timed figure per line, such as LH replace 3.5 0.5 F#3.');
-            const beatValue = text => {
-                M.need(/^\d+(?:\.\d+)?(?:e[+-]?\d+)?$/i.test(text || ''), 'Enter the offset and duration as numbers of tempo beats.');
-                return Number(text);
-            };
-            const offset = beatValue(start);
-            const base = figureBase(event,item,hand);
-            return {hand,mode,offset:offset ? M.durationTicks(offset,'beats',item) : 0,
-                ticks:M.durationTicks(beatValue(length),'beats',item),
-                notes:pitches.map(note => M.parseNote(note,true)-base)};
-        });
-    }
-
     function harmonyDraft(event,item) {
         return event.rawHarmonyChanges ||= (event.harmonyChanges || []).map(change => ({
             amount:change.offset/M.units[item.beatUnit],unit:'beats',
@@ -726,7 +701,6 @@ const Studio = (() => {
         host.querySelector('[data-timed-note-empty]').hidden = hasFigures || pending.has('new');
         host.querySelector('[data-timed-note-help]').hidden = !hasFigures && !pending.has('new');
         host.querySelector('[data-action^="fill-add:"]').disabled = pending.has('new');
-        host.closest('[data-event]').querySelector('[data-field="figures"]').disabled = pending.size > 0;
         const across = host.querySelector('[data-fill-across]');
         across.hidden = !hasFigures;
         const source = across.querySelector('[data-fill-field="source"]');
@@ -770,7 +744,7 @@ const Studio = (() => {
 
     function editDraftEvent(target,source) {
         Object.assign(target,source);
-        for (const field of ['rawChord','rawInversion','rawPitches','rawFigures','rawHarmonyChanges','rawDurationUnit','rawDurationAmount','techniqueOffset']) delete target[field];
+        for (const field of ['rawChord','rawInversion','rawPitches','rawHarmonyChanges','rawDurationUnit','rawDurationAmount','techniqueOffset']) delete target[field];
     }
 
     function figureForm(index) {
@@ -817,7 +791,6 @@ const Studio = (() => {
             figures[figureIndex] = {...previous,hand:values.hand,mode:values.mode,offset,ticks,notes};
             M.resolveFigures(draft,M.eventNotes(draft,item,item.key));
             event.figures = figures;
-            delete event.rawFigures;
             pending.delete(key);
             row.dataset.timedNote = figureIndex;
             row.setAttribute('aria-label','Timed note '+(figureIndex+1));
@@ -827,13 +800,11 @@ const Studio = (() => {
             row.querySelector('[data-note-field="onset"]').value = displayedOnset(timing.start+offset,timing.metre,timing.withBar);
             issue.textContent = '';
             issue.hidden = true;
-            host.closest('[data-event]').querySelector('[data-field="figures"]').value = figureNotation(draft,item);
             updateTimedNoteActions(host,draft,timing);
         } catch (error) {
             pending.set(key,{values,error:error.message});
             issue.textContent = error.message;
             issue.hidden = false;
-            host.closest('[data-event]').querySelector('[data-field="figures"]').disabled = true;
         }
         updateEstimate();
     }
@@ -849,13 +820,11 @@ const Studio = (() => {
             const removed = Number(key);
             draft.figures.splice(removed,1);
             event.figures = draft.figures;
-            delete event.rawFigures;
             const remaining = [...pending].filter(([i]) => i !== removed);
             pending.clear();
             for (const [i,value] of remaining) pending.set(i !== 'new' && i > removed ? i-1 : i,value);
         }
         refreshTimedNoteEditor(index);
-        figureForm(index).closest('[data-event]').querySelector('[data-field="figures"]').value = figureNotation(event,item);
         updateEstimate();
     }
 
@@ -1099,11 +1068,6 @@ const Studio = (() => {
                     ${button('Add harmonic change','harmony-add:'+i,true)}
                     </details>
                     ${fillControls(i)}
-                    <details><summary>Advanced timed figures</summary>
-                    ${area('figures','Hand · add or replace · offset · duration · notes',figureNotation(event,item))}
-                    <p class="muted">One figure per line. For example, <code>LH replace 3.5 0.5 F#3</code>.
-                    Offset and duration are tempo beats from the start of the chord. Use add to keep the pattern sounding,
-                    or replace to interrupt that hand only.</p></details>
                     <details><summary>Techniques and chord operations</summary>
                     ${(event.techniques || []).map((a,j)=>`<p>${esc(M.get(current().techniques || [],a.technique)?.name || a.technique)} · tick ${a.offset} ${button('Remove technique','remove-technique:'+i+':'+j,true)}</p>`).join('')}
                     ${input('techniqueOffset','Technique start (ticks from chord start)',event.techniqueOffset ?? 0,'number','min="0"')}
@@ -1263,7 +1227,7 @@ const Studio = (() => {
                 (kind === 'lessons' && ['key','keys'].includes(event.target.dataset.field))) draw();
             else {
                 updateEstimate();
-                if (['chord','figures','unit','amount','octave','bassOctave'].includes(event.target.dataset.field)) refreshTimedNotes();
+                if (['chord','unit','amount','octave','bassOctave'].includes(event.target.dataset.field)) refreshTimedNotes();
             }
         };
         host.oninput = event => {
@@ -1425,7 +1389,7 @@ const Studio = (() => {
                     unit:fieldReader(row,'harmonyUnit'),symbol:row.querySelector('[data-field="harmonySymbol"]').value
                 }));
             } else {
-                const raw = {figures:'rawFigures',chord:'rawChord',inversion:'rawInversion',pitches:'rawPitches',
+                const raw = {chord:'rawChord',inversion:'rawInversion',pitches:'rawPitches',
                     unit:'rawDurationUnit',amount:'rawDurationAmount'};
                 event[raw[field] || field] = field === 'bassOctave' && control.value === '' ? null : value;
             }
@@ -1443,28 +1407,6 @@ const Studio = (() => {
                 else parent.keys = [...new Set(parent.keys.map(key => M.parseNote(key).name))];
             } catch { /* Keep incomplete keys visible for correction. */ }
         }
-    }
-
-    function reconcileFigures(previous, figures) {
-        previous = previous.map(figure => ({...figure,id:figure.id || uid()}));
-        const remaining = new Set(previous);
-        const match = (figure,test,exact = false) => {
-            const candidates = [...remaining].filter(candidate => test(figure,candidate));
-            if (candidates.length !== 1 && !(exact && candidates.length)) return;
-            const [candidate] = candidates;
-            remaining.delete(candidate);
-            figure.id = candidate.id;
-        };
-        for (const figure of figures) match(figure,(a,b) =>
-            a.hand === b.hand && a.offset === b.offset && a.mode === b.mode &&
-            a.ticks === b.ticks && a.notes.join() === b.notes.join(),true);
-        for (const figure of figures.filter(figure => !figure.id)) match(figure,(a,b) =>
-            a.hand === b.hand && a.offset === b.offset);
-        const unmatched = figures.filter(figure => !figure.id);
-        if (unmatched.length === 1 && remaining.size === 1 && figures.length === previous.length) {
-            match(unmatched[0],(a,b) => a.hand === b.hand);
-        }
-        return figures.map(figure => ({...figure,id:figure.id || uid()}));
     }
 
     function editorChartModel(draft = editor.item) {
@@ -1699,12 +1641,7 @@ const Studio = (() => {
             });
         }
         M.harmonyChanges(event);
-        if (event.rawFigures !== undefined) {
-            const prior = event.figures || [];
-            event.figures = reconcileFigures(prior,parseFigures(event.rawFigures,event,item))
-                .map(figure => ({...prior.find(existing => existing.id === figure.id),...figure}));
-        }
-        for (const field of ['rawChord','rawInversion','rawPitches','rawFigures','rawHarmonyChanges','rawDurationUnit','rawDurationAmount','techniqueOffset']) delete event[field];
+        for (const field of ['rawChord','rawInversion','rawPitches','rawHarmonyChanges','rawDurationUnit','rawDurationAmount','techniqueOffset']) delete event[field];
         return event;
     }
 

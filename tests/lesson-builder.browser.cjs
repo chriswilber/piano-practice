@@ -160,6 +160,7 @@ async function run() {
         assert.equal(await page.locator('[data-chart-bar="1"]').evaluate(bar=>getComputedStyle(bar).backgroundColor),'rgb(227, 238, 229)');
         await action('builder-multi').click();
         await chord.getByText('Timed notes and fills',{exact:true}).click();
+        assert.equal(await chord.getByText('Advanced timed figures',{exact:true}).count(),0);
         await chord.getByText('Add pitches across selected bars…',{exact:true}).click();
         const targetBars = chord.locator('[data-fill-targets]');
         assert.equal(await targetBars.textContent(),'Target bars 2, 3');
@@ -275,6 +276,17 @@ async function run() {
         await page.locator('#studioImport').setInputFiles(path);
         await page.getByText('Already in your library',{exact:false}).first().waitFor();
         assert.deepEqual(await stored(),after);
+        const editedBundle = JSON.parse(fs.readFileSync(path,'utf8'));
+        const editedFigure = editedBundle.lessons[0].variations[0].sections[0].events[1].figures[0];
+        editedFigure.ticks -= 1;
+        await page.locator('#studioImport').setInputFiles({name:'edited-lesson.json',mimeType:'application/json',
+            buffer:Buffer.from(JSON.stringify(editedBundle))});
+        await page.getByText('Different version on this device',{exact:false}).first().waitFor();
+        await page.locator('#replaceStudioContent').check();
+        await page.locator('#commitStudioContent').click();
+        const reimported = await stored();
+        assert.deepEqual(reimported.music.lessons.find(lesson=>lesson.id===afterLesson.id),editedBundle.lessons[0]);
+        assert.deepEqual(reimported.history,after.history);
         await page.evaluate(() => go('Lesson library'));
         await open('Test timed-note placement');
         const firstPlacement = page.locator('[data-event="0"]');
