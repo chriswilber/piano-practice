@@ -161,7 +161,7 @@ async function run() {
         await action('builder-multi').click();
         await chord.getByText('Timed notes and fills',{exact:true}).click();
         assert.equal(await chord.getByText('Advanced timed figures',{exact:true}).count(),0);
-        await chord.getByText('Add pitches across selected bars…',{exact:true}).click();
+        await chord.getByText('Add notes across selected bars…',{exact:true}).click();
         const targetBars = chord.locator('[data-fill-targets]');
         assert.equal(await targetBars.textContent(),'Target bars 2, 3');
         const source = chord.locator('[data-fill-field=source] option').first();

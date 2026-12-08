@@ -718,12 +718,12 @@ const Studio = (() => {
             <p data-timed-note-empty>No timed notes yet</p>
             <div data-timed-note-rows></div>
             ${button('Add timed notes','fill-add:'+index,true)}
-            <details data-fill-across hidden><summary>Add pitches across selected bars…</summary>
+            <details data-fill-across hidden><summary>Add notes across selected bars…</summary>
                 <p><strong data-fill-targets aria-live="polite"></strong></p>
-                <p class="muted">Add pitches alongside a matching timed note in each target bar.</p>
+                <p class="muted">Add notes alongside a matching timed note in each target bar. For example, add F3 to an existing right-hand A3.</p>
                 <div class="studio-grid">
                     <label>Timed note to match<select data-fill-field="source"></select></label>
-                    <label>Pitches to add (e.g. F4)<input data-fill-field="extra"></label>
+                    <label>Notes to add (e.g. F3)<input data-fill-field="extra"></label>
                 </div>
                 ${button('Review affected bars','fill-review:'+index,true)}
                 <p data-fill-issue class="chart-review" role="status"></p>
