@@ -1126,7 +1126,7 @@ const Studio = (() => {
                     ${pedalControls(i,event)}
                     <details><summary>Playing instructions</summary>${area('instructions','Playing instructions',event.instructions)}</details>
                     <details ${(event.rawHarmonyChanges ?? event.harmonyChanges)?.length ? 'open' : ''}>
-                    <summary>Harmony changes within this chord</summary>
+                    <summary>Chord changes during this accompaniment</summary>
                     <p>Use this when the chord symbol changes partway through an accompaniment. The chart and block-chord playback follow these changes.
                     Authored playback continues with the opening chord and bass. To change the accompaniment or rhythm, add a separate chord entry, even if it has the same chord symbol.</p>
                     ${harmonyDraft(M.copy(event),item).map((change,j) => `<div data-harmony-change="${j}" class="studio-grid">

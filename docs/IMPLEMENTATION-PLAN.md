@@ -5,6 +5,10 @@
 [Agreed principles](design/persistence-and-recovery.md). After immediate lesson builder priority, audit recovery, design local checkpoints and common status, abstract persistence, then evaluate optional cloud provider. Implementation not yet authorised; coordinate draft lifecycle with builder.
 
 
+## Release 80 — clarify chord changes over accompaniment (8 December 2026)
+
+**Chord changes during this accompaniment** describes a change of harmony over a continuing authored accompaniment. The change updates the chart and block-chord playback. Authored playback still uses the opening chord and bass as its reference.
+
 ## Release 79 — order chord editing controls (8 December 2026)
 
 Lesson Builder presents accompaniment, pedal, instructions and harmony before techniques and timed notes. **Add notes across selected bars…** opens independently and explains when a matching timed note is needed. The harmony section explains how chart symbols and block playback differ from authored accompaniment.

@@ -173,7 +173,7 @@ async function run() {
         assert.equal(await page.locator('[data-chart-bar="1"]').evaluate(bar=>getComputedStyle(bar).backgroundColor),'rgb(227, 238, 229)');
         await action('builder-multi').click();
         assert.deepEqual(await chord.locator(':scope > details > summary').allTextContents(),[
-            'Accompaniment and voicing','Sustain pedal','Playing instructions','Harmony changes within this chord',
+            'Accompaniment and voicing','Sustain pedal','Playing instructions','Chord changes during this accompaniment',
             'Techniques and chord operations','Timed notes and fills','Add notes across selected bars…'
         ]);
         assert.equal(await chord.getByText('Advanced timed figures',{exact:true}).count(),0);
@@ -488,7 +488,7 @@ async function run() {
         await symbol.press('Enter');
         assert.equal(await symbol.inputValue(),'Cadd9');
         assert.equal(await symbol.getAttribute('aria-expanded'),'false');
-        await chord.getByText('Harmony changes within this chord',{exact:true}).click();
+        await chord.getByText('Chord changes during this accompaniment',{exact:true}).click();
         await action('harmony-add:7').click();
         await chord.locator('[data-field=harmonyAmount]').fill('2');
         const changePicker = chord.locator('[data-chord-picker=harmonySymbol]');
