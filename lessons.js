@@ -380,9 +380,13 @@ const Studio = (() => {
         const target = event || stage || (scope === 'default' ? item : scope === 'variation' ? variation : part);
         const allowedField = hand+'Allowed';
         const restricted = scope !== 'default' && variation?.[allowedField]?.length ? variation[allowedField] : null;
-        const inherited = (event && part[hand]) || (scope === 'default' ? '' : scope === 'variation' ?
-            item[hand] : M.defaultRhythm(item,variation,hand));
-        const fallback = inherited ? 'Inherit · '+(rhythm(inherited)?.name || inherited) : 'Use built-in rhythm';
+        const [source,id] = [
+            ['section',event && part[hand]],
+            ['arrangement',!['default','variation'].includes(scope) && variation?.[hand]],
+            ['lesson',scope !== 'default' && item[hand]]
+        ].find(([,value]) => value) || [];
+        const fallback = id ? (rhythm(id)?.name || id)+' ('+source+' default)' :
+            hand === 'lh' ? 'Held bass note (built-in)' : 'Block chord (built-in)';
         const fits = pattern => {
             if (pattern.hand !== hand.toUpperCase() || (pattern.metre !== item.metre && pattern.id !== 'lh-silence')) return false;
             if (!event || hand !== 'rh' || !pattern.sizes.length) return true;
@@ -883,7 +887,7 @@ const Studio = (() => {
                     ${input('octave','Chord-root octave',event.octave,'number','min="0" max="8"')}
                     ${input('amount','Duration',amount,'number','min=".001" step="any"')}
                     ${sel('unit','Duration unit',durations,unit)}
-                    ${rhythmFields(event,'Span override')}
+                    ${rhythmFields(event,'Chord')}
                     ${sel('phase','Rhythm phase',[['restart','Restart at span start'],['continue','Continue active pattern']],event.phase)}
                     </div>${check('carry','Let a sustained note cross into the next span',event.carry)}
                     </details><p data-chord-preview class="muted" aria-live="polite">

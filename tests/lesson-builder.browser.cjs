@@ -206,7 +206,15 @@ async function run() {
             return Math.abs(bass.bottom-octave.bottom);
         });
         assert(firstRowAlignment < 2);
-        assert.match(await override.locator('option').first().textContent(),/^Inherit · /);
+        const fallback = override.locator('option').first();
+        assert.match(await fallback.textContent(),/\(lesson default\)$/);
+        await page.getByText('Section settings and accompaniment',{exact:true}).click();
+        const sectionRhythm = page.locator('[data-lesson-rhythm="section:lh"]');
+        assert.match(await sectionRhythm.locator('option').first().textContent(),/\(lesson default\)$/);
+        await sectionRhythm.selectOption(existingRhythm);
+        assert.match(await fallback.textContent(),/\(section default\)$/);
+        await sectionRhythm.selectOption('');
+        assert.match(await fallback.textContent(),/\(lesson default\)$/);
         await override.selectOption(existingRhythm);
         assert.equal(await override.inputValue(),existingRhythm);
         await override.selectOption('');

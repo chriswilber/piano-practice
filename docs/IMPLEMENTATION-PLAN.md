@@ -4,6 +4,10 @@
 
 [Lesson builder design and acceptance](design/lesson-builder.md) is delivered in Release 46. Estimated 9 PTUs before implementation: 3 for chart navigation and lossless draft validation, 4 for contextual editing, presentation and multi-bar fills, and 2 for regression and release. The v4 resolver and scheduler are reused.
 
+### Release 51 — name rhythm defaults in the lesson builder (8 December 2026)
+
+The first rhythm option names the pattern and its source, such as **Octave on four offbeats (lesson default)**. It follows the effective section, arrangement or lesson setting. Individual rhythm choices remain available below it. Chromium verified the label changes between lesson and section defaults as settings change. All 13 existing engine and content tests passed.
+
 ### Release 50 — live chord summaries (8 December 2026)
 
 Accompaniment and voicing edits read the changed field directly, including fields nested in a disclosure. The chord summary is generated on creation and refreshed from valid draft settings. Invalid edits retain the last valid summary with a separate error. Chromium verified initial generation, bass and inversion edits, invalid duration recovery, and persistence of a custom voicing. All 13 existing engine and content tests passed.
