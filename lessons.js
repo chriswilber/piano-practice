@@ -1509,7 +1509,7 @@ const Studio = (() => {
         }));
         const mark = hint => hint.review ? `<p class="chart-review">${hint.orphan ?
             'The musical event for this hint has changed or disappeared.' :
-            'Review this wording for the current notes, rhythm or key.'}</p>` : '';
+            'The music or preview key changed since this wording was last checked.'}</p>` : '';
         const presentation = editor.area === 'presentation';
         const selected = [...(editor.selectedBars || [])].filter(index => index < chart.measures.length).sort((a,b)=>a-b);
         if (!keepControls || !host.querySelector('[data-hint-field="key"]')) host.innerHTML = `
@@ -1530,6 +1530,7 @@ const Studio = (() => {
                     ${mark(hint)}
                     <label>Wording<input data-hint-field="text" value="${esc(hint.text)}"></label>
                     <label><input type="checkbox" data-hint-field="show" ${hint.hidden ? '' : 'checked'}> Show on chart</label>
+                    ${hint.review && !hint.orphan ? button('Keep wording','keep-chart-hint:'+i,true) : ''}
                     ${button(hint.automatic ? 'Restore generated wording' : 'Remove hint','restore-chart-hint:' + i,true)}
                     ${hint.orphan && hint.text ? button('Rebind at this bar','rebind-chart-hint:'+i,true) : ''}</div>`).join('')}
                 <div class="studio-grid">
@@ -1604,6 +1605,10 @@ const Studio = (() => {
             const offset = Math.max(0,chart.measures[editor.chartBar].start-chart.score.events[index].start);
             hints.push({id:'custom:'+uid(),text:hint.text,hidden:hint.hidden,offset,
                 basis:ChordChart.customBasis(chart.score.events[index]),key:chart.key});
+        } else if (command === 'keep-chart-hint') {
+            M.need(previous?.text && hint.review && !hint.orphan,'Choose wording that needs review.');
+            previous.basis = hint.basis;
+            previous.key = chart.key;
         } else if (command === 'restore-chart-hint') {
             if (hint.automatic && previous?.hidden) {
                 delete previous.text;
@@ -1628,6 +1633,10 @@ const Studio = (() => {
         }
         if (!hints.length) delete event.chartHints;
         updateChartEditor(command === 'text' || command === 'show');
+        if (command === 'text' && !editor.chartHints[Number(row.dataset.hintIndex)]?.review) {
+            row.querySelector('.chart-review')?.remove();
+            row.querySelector('[data-action^="keep-chart-hint:"]')?.remove();
+        }
     }
 
     function draftDuration(event,item) {
@@ -1992,7 +2001,7 @@ const Studio = (() => {
             if (ctx?.kind === kind && ctx.compatible(item)) ctx.selected = item.id;
             return show(returnView);
         }
-        if (['add-chart-hint','restore-chart-hint','rebind-chart-hint'].includes(command)) {
+        if (['add-chart-hint','restore-chart-hint','rebind-chart-hint','keep-chart-hint'].includes(command)) {
             const row = command !== 'add-chart-hint' ?
                 $('editorChartBody').querySelectorAll('[data-hint-index]')[i] : null;
             return changeChartHint(command,row);

@@ -1,5 +1,11 @@
 # Piano Practice Studio implementation plan
 
+## Release 70 — confirm chart wording after a musical edit (8 December 2026)
+
+A custom chart hint is checked against the chord’s musical context and the preview key. An accompaniment edit can flag a hint even when its wording still fits. In **Presentation**, **Keep wording** clears the flag by recording the current context. Subsequent musical edits can flag the hint again. The author’s wording, its position and the music are preserved.
+
+Chromium verified that the flag clears, remains clear after save and reopen, and returns after a later accompaniment edit. All 13 engine and content tests passed.
+
 ## Release 69 — lesson preview tempo and rhythm assignment saving (8 December 2026)
 
 The chart preview now starts at the lesson’s target tempo when one is set, and uses the lesson default otherwise. **Preview tempo**, beside **Preview key**, shows the BPM and lets the author switch between target and default for the current editing session. The chart uses that choice for bars, passages, individual chords and timed-note reviews. It does not write to lesson settings or practice history.
