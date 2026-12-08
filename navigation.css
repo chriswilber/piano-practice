@@ -150,3 +150,18 @@ label > input:is([type=checkbox],[type=radio]) { width:auto; flex:none; margin:0
     color: #52665d;
 }
 #editorChartBody [data-builder-number] .chart-ending { padding-inline-start: 1.6rem; min-height: 1.15rem; }
+
+#variationForm .builder-chord-picker { margin: 0 0 8px; }
+.builder-chord-picker[open] {
+    border: 1px solid #d9dfd8;
+    border-radius: 9px;
+    padding: 0 10px 10px;
+}
+.builder-chord-options {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 6.5rem), 1fr));
+    gap: 4px 6px;
+    max-height: 12rem;
+    overflow: auto;
+    padding: 4px;
+}

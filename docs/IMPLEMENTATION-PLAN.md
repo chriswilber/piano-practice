@@ -4,6 +4,10 @@
 
 [Lesson builder design and acceptance](design/lesson-builder.md) is delivered in Release 46. Estimated 9 PTUs before implementation: 3 for chart navigation and lossless draft validation, 4 for contextual editing, presentation and multi-bar fills, and 2 for regression and release. The v4 resolver and scheduler are reused.
 
+### Release 47 — searchable chord symbols (8 December 2026)
+
+The lesson builder offers **Choose chord** for opening chords and harmony changes. The list uses the engine's chord qualities, filters as the author types and offers slash basses after a slash. Filtering leaves the musical draft intact until a symbol is selected. Direct entry remains available. The Chromium regression covers prefix and forgiving text search, keyboard selection, slash bass, chart updates and saved lesson data. All 13 existing engine and content checks passed.
+
 ### Release 46 — chart-first authoring (8 December 2026)
 
 - **Music.** The chart selects the bar to edit. Section and arrangement navigation, contextual chord and accompaniment controls, timed notes, instructions and technique applications remain in the same workspace. Multiple selection can target non-adjacent bars. **Review affected bars** shows the proposed notes, and **Hear proposed passage** auditions the result through the following bar before **Apply to these bars** changes the draft.

@@ -136,6 +136,26 @@ async function run() {
             if (index) await action('builder-bar:add').click();
             await page.locator('#partForm [data-event]:visible [data-field=chord]').fill(symbol);
         }
+        const openingPicker = chord.locator('[data-chord-picker=chord]');
+        await openingPicker.getByText('Choose chord',{exact:true}).click();
+        const filter = openingPicker.locator('[data-chord-filter]');
+        await filter.fill('C');
+        assert(await openingPicker.getByRole('button',{name:'Cadd9',exact:true}).isVisible());
+        assert(await openingPicker.getByRole('button',{name:'Cmaj7',exact:true}).isVisible());
+        assert.equal(await openingPicker.getByRole('button',{name:'F',exact:true}).count(),0);
+        await filter.fill('C Add-9');
+        assert.equal(await chord.locator('[data-field=chord]').inputValue(),'Cmaj7');
+        await filter.press('ArrowDown');
+        await page.keyboard.press('Enter');
+        assert.equal(await chord.locator('[data-field=chord]').inputValue(),'Cadd9');
+        await chord.getByText('Harmony changes within this chord',{exact:true}).click();
+        await action('harmony-add:7').click();
+        await chord.locator('[data-field=harmonyAmount]').fill('2');
+        const changePicker = chord.locator('[data-chord-picker=harmonySymbol]');
+        await changePicker.getByText('Choose chord',{exact:true}).click();
+        await changePicker.locator('[data-chord-filter]').fill('g/b');
+        await changePicker.getByRole('button',{name:'G/B',exact:true}).click();
+        assert.match(await page.locator('[data-chart-bar="7"]').textContent(),/G\/B/);
         assert.equal(await page.locator('#editorChartBody [data-chart-bar]').count(),8);
         await page.getByText('Default accompaniment',{exact:true}).click();
         await action('choose-rhythm:default:lh').click();
@@ -149,7 +169,10 @@ async function run() {
         assert(Date.now()-authoringStarted < 120000);
         const authored = (await stored()).music.lessons.find(lesson=>lesson.name==='Eight-bar chart');
         assert(authored.lh);
-        assert.equal(authored.variations[0].sections[0].events.length,8);
+        const authoredEvents = authored.variations[0].sections[0].events;
+        assert.equal(authoredEvents.length,8);
+        assert.equal(authoredEvents[7].chord.quality,'add9');
+        assert.deepEqual(authoredEvents[7].harmonyChanges[0],{offset:192,chord:{root:'G',quality:''},bass:'B'});
         assert.deepEqual(errors,[]);
         console.log('Browser lesson builder regression passed.');
     } finally {
