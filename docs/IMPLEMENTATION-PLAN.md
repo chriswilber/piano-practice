@@ -1,5 +1,9 @@
 # Piano Practice Studio implementation plan
 
+## Release 62 — show pitch addition targets before review (8 December 2026)
+
+**Add pitches across selected bars…** shows the target bar numbers alongside the pitch inputs as soon as the panel opens. The label and review share the same selection logic. Chromium verified that the label follows changes to the selected bars, including a selection with a missing match, before opening the review.
+
 ## Release 61 — lesson settings and section navigation (8 December 2026)
 
 Lesson LH and RH defaults sit in **Lesson settings** above the arrangement and chart. Arrangement defaults live in **Arrangement settings**, and section settings sit beside the section chooser. The chooser ends with **Create new section**, which appends a section to the arrangement and focuses its name. **Move section earlier** and **Move section later** sit below the chooser and retain the edited section after moving it. Chromium verified creation from a section in the middle of the workflow, appending, renaming, both reorder directions, chart position and saving. All 13 engine and content tests passed.

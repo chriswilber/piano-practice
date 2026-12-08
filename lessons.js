@@ -717,6 +717,10 @@ const Studio = (() => {
         source.innerHTML = options(figureChoices(authored,editor.item,timing),source.value);
     }
 
+    function fillTargetBars() {
+        return [...(editor.selectedBars?.size ? editor.selectedBars : [editor.chartBar || 0])].sort((a,b)=>a-b);
+    }
+
     function fillControls(index) {
         return `<details data-fill-editor><summary>Timed notes and fills</summary>
             <p data-timed-note-status class="chart-review" role="status"></p>
@@ -724,10 +728,12 @@ const Studio = (() => {
             <p data-timed-note-empty>No timed notes yet</p>
             <div data-timed-note-rows></div>
             ${button('Add timed notes','fill-add:'+index,true)}
-            <details data-fill-across hidden><summary>Add notes across selected bars…</summary>
+            <details data-fill-across hidden><summary>Add pitches across selected bars…</summary>
+                <p><strong data-fill-targets aria-live="polite"></strong></p>
+                <p class="muted">Add pitches alongside a matching timed note in each target bar.</p>
                 <div class="studio-grid">
-                    <label>Source timed note<select data-fill-field="source"></select></label>
-                    <label>Extra notes (e.g. F4)<input data-fill-field="extra"></label>
+                    <label>Timed note to match<select data-fill-field="source"></select></label>
+                    <label>Pitches to add (e.g. F4)<input data-fill-field="extra"></label>
                 </div>
                 ${button('Review affected bars','fill-review:'+index,true)}
                 <p data-fill-issue class="chart-review" role="status"></p>
@@ -852,7 +858,7 @@ const Studio = (() => {
         const position = onset % barLength;
         const pitches = fillField(host,'extra').split(/\s+/).filter(Boolean).map(note => M.parseNote(note,true));
         M.need(pitches.length,'Enter at least one extra note.');
-        const bars = [...(editor.selectedBars?.size ? editor.selectedBars : [editor.chartBar || 0])].sort((a,b)=>a-b);
+        const bars = fillTargetBars();
         const attacks = M.hits(chart.score);
         const additions = bars.map(bar => {
             const tick = bar*barLength + position;
@@ -1510,6 +1516,11 @@ const Studio = (() => {
         chart.variationIndex = editor.variation;
         editor.liveChart = chart;
         editor.chartBar = Math.min(editor.chartBar || 0,chart.measures.length-1);
+        const targets = fillTargetBars();
+        const targetText = 'Target '+(targets.length === 1 ? 'bar ' : 'bars ')+targets.map(i=>i+1).join(', ');
+        $('partForm')?.querySelectorAll('[data-fill-targets]').forEach(label => {
+            if (label.textContent !== targetText) label.textContent = targetText;
+        });
         const measure = chart.measures[editor.chartBar];
         const spans = [...new Set(measure.segments.map(segment => segment.harmony.spanIndex))];
         const choices = spans.map(index => {

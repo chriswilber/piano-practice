@@ -141,7 +141,9 @@ async function run() {
         assert.equal(await page.locator('[data-chart-bar="1"]').evaluate(bar=>getComputedStyle(bar).backgroundColor),'rgb(227, 238, 229)');
         await action('builder-multi').click();
         await chord.getByText('Timed notes and fills',{exact:true}).click();
-        await chord.getByText('Add notes across selected bars…',{exact:true}).click();
+        await chord.getByText('Add pitches across selected bars…',{exact:true}).click();
+        const targetBars = chord.locator('[data-fill-targets]');
+        assert.equal(await targetBars.textContent(),'Target bars 2, 3');
         const source = chord.locator('[data-fill-field=source] option').first();
         assert.match(await source.textContent(),/^RH · 4 · A/);
         await chord.locator('[data-fill-field=extra]').fill('A4');
@@ -155,11 +157,13 @@ async function run() {
             await action('builder-multi').click();
         };
         await selectBars([1,3,2]);
+        assert.equal(await targetBars.textContent(),'Target bars 2, 3, 4');
         await chord.locator('[data-fill-field=extra]').fill('F4');
         await action('fill-review:2').click();
         assert.match(await chord.locator('[data-fill-issue]').textContent(),/no matching fill onset in bar 4/i);
         assert.equal(await action('fill-apply:2').count(),0);
         await selectBars([1,2]);
+        assert.equal(await targetBars.textContent(),'Target bars 2, 3');
         await chord.locator('[data-fill-field=extra]').fill('F4');
         await action('fill-review:2').click();
         assert.match(await chord.locator('[data-fill-review]').textContent(),/Bars 2, 3/);
