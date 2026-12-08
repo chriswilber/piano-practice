@@ -1,5 +1,10 @@
 # Piano Practice Studio implementation plan
 
+## Next priority — chart-first lesson builder (8 December 2026)
+
+Implement [lesson builder design and acceptance](design/lesson-builder.md) before further engine enhancements. Inspect current editor, estimate PTUs, deliver lossless chart-first editing and validation fixes incrementally; user edits private Imagine lesson as physical acceptance. No new engine features. Implementation pending.
+
+
 ## Harmonic representation and held-note guidance — Release 45 (7 December 2026)
 
 Implement in two independently verified increments: (1) onset-based guidance rendering only, no musical hit changes; (2) v4 harmonic timeline and add9 across resolver, chart, editor, validator, import/export and content. Normative [musical model](design/musical-model.md), [candidate schema](design/harmonic-content-schema-v4.json), [guidance](design/musical-guidance-and-technique-navigation.md). Estimate PTUs before coding. Capture private Imagine fixture baseline hit tuples and regression fixtures before changing engine; compare exact onset/end/pitch/hand/accent, duration and count-in. Test C/F held bass, all add9 inversions, independent root/slash changes, transposition, chart-only, seek/loop, block mode, invalid changes, editor and import round trip, Sus2 fill and existing rhythm/carry. Rewrite starter/examples and affected lessons explicitly; preserve history/statistics/recordings and dependent plans, agree replacement workflow before destructive operations. Do not publish private lesson to public repository. Record automated/browser evidence and user physical acceptance separately. Release 45 implements this contract. See the release entry below and [v4 lesson conversion](LESSON-CONVERSION-V4.md).
