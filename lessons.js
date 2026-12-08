@@ -682,7 +682,7 @@ const Studio = (() => {
             ${field('onset','Onset','autocomplete="off"')}
             ${field('length','Length','inputmode="decimal"')}
             ${field('notes','Notes','autocomplete="off" autocapitalize="characters"')}
-            ${select('mode','Accompaniment',[['add','Keep playing underneath'],['replace','Replace this hand']])}
+            ${select('mode','Action',[['add','Add'],['replace','Replace']])}
             <button type="button" class="alt" data-action="fill-remove:${index}:${key}" aria-label="Remove ${identifier.toLowerCase()}">Remove</button>
             <p data-timed-note-error class="chart-review" role="status" ${error ? '' : 'hidden'}>${esc(error)}</p>
         </div>`;

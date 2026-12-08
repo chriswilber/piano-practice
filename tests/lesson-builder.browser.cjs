@@ -418,7 +418,7 @@ async function run() {
         await longOnset.press('Tab');
         await page.setViewportSize({width:390,height:844});
         assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-        assert(await longPlacement.getByRole('combobox',{name:'Accompaniment'}).isVisible());
+        assert(await longPlacement.getByRole('combobox',{name:'Action'}).isVisible());
         await action('save-exit').click();
         await page.locator('.library-list').waitFor();
         const placed = (await stored()).music.lessons.find(item=>item.id==='test-timed-placement');
