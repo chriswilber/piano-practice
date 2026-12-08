@@ -1,5 +1,11 @@
 # Piano Practice Studio implementation plan
 
+## Release 60 — edit timed notes in place (8 December 2026)
+
+Each timed figure has an editable row for hand, onset, length, notes and accompaniment. Onsets use chart beat and subdivision labels such as `4e` and `4&`. Chords spanning barlines use bar-prefixed onsets such as `3:1&`. Positions outside named subdivisions retain exact tick offsets such as `3+5t`. Valid edits update the draft, preserving figure IDs and metadata. Incomplete rows block save and audition until corrected or removed.
+
+**Add notes across selected bars…** identifies the source by hand, onset and notes. Review, Hear and Apply remain separate actions. Missing matches and notes already sounding at the onset reject the whole operation and identify the bar. Chromium verified editing and reopening, exact note attacks and durations, simultaneous notes with independent row lengths, audition previews, atomic rejection, keyboard controls, and tablet and phone layouts. All 13 existing engine and content tests passed.
+
 ## Release 57 — left-to-right accompaniment controls (8 December 2026)
 
 Lesson, arrangement, section, chord, stage and playback rhythm fields display left hand before right hand. Lesson and arrangement defaults occupy separate rows so optional arrangement choices cannot interrupt the lesson pair.

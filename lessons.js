@@ -544,12 +544,7 @@ const Studio = (() => {
         if (event.rawFigures !== undefined) return event.rawFigures;
         const unit = M.units[item.beatUnit];
         return (event.figures || []).map(figure => {
-            const base = figureBase(event,item,figure.hand);
-            const pitches = figure.notes.map(interval => {
-                const note = base + interval;
-                return M.pitchName(note,item.key) + (Math.floor(note/12)-1);
-            }).join(' ');
-            return [figure.hand,figure.mode,figure.offset/unit,figure.ticks/unit,pitches].join(' ');
+            return [figure.hand,figure.mode,figure.offset/unit,figure.ticks/unit,figurePitches(event,item,figure)].join(' ');
         }).join('\n');
     }
 
@@ -577,37 +572,153 @@ const Studio = (() => {
         }));
     }
 
-    function fillControls(event,item,index) {
-        let authored = event;
-        try { authored = cleanEvent(M.copy(event),item); } catch { /* The advanced fields retain the draft. */ }
+    const timedNoteOffsets = new Map([['',0],['e',1/4],['&',1/2],['a',3/4],['la',1/3],['li',2/3]]);
+
+    function displayedOnset(tick, metre, withBar = false) {
+        const bar = Math.floor(tick/metre.bar)+1;
+        const beat = Math.floor(tick%metre.bar/metre.beat)+1;
+        const offset = tick%metre.beat;
+        const subdivision = [...timedNoteOffsets].find(([,fraction]) => fraction*metre.beat === offset)?.[0];
+        return (withBar ? bar+':' : '') + beat + (subdivision ?? '+'+offset+'t');
+    }
+
+    function timedNoteOnset(text,{start,end,metre,withBar}) {
+        const match = /^(?:(\d+):\s*)?(\d+)\s*(e|&|a|la|li|\+\d+t)?$/i.exec(text);
+        M.need(match && (!withBar || match[1]),withBar ?
+            'Enter the chart bar, beat and subdivision, for example 2:1e.' :
+            'Enter the beat and subdivision, for example 4e or 4&.');
+        const bar = match[1] === undefined ? Math.floor(start/metre.bar)+1 : Number(match[1]);
+        const beat = Number(match[2]);
+        const subdivision = (match[3] || '').toLowerCase();
+        const ticks = subdivision.startsWith('+') ? Number(subdivision.slice(1,-1)) :
+            timedNoteOffsets.get(subdivision)*metre.beat;
+        M.need(bar >= 1 && beat >= 1 && beat <= metre.bar/metre.beat && ticks < metre.beat,
+            'Choose a beat and subdivision within the chart bar.');
+        const tick = (bar-1)*metre.bar + (beat-1)*metre.beat + ticks;
+        M.need(tick >= start && tick < end,'The onset must fall within this chord.');
+        return tick-start;
+    }
+
+    function timedNoteContext(index) {
+        const {item,variation,part} = editor;
+        const sections = item.variations[variation].sections;
+        const events = sections[part].events;
+        const event = events[index];
+        const preceding = sections.slice(0,part).flatMap(section => section.events).concat(events.slice(0,index));
+        const start = preceding.reduce((sum,chord) => sum+draftDuration(chord,item).ticks,0);
+        const end = start+draftDuration(event,item).ticks;
+        const metre = M.metres[item.metre];
+        return {event,start,end,metre,withBar:Math.floor(start/metre.bar) !== Math.floor((end-1)/metre.bar)};
+    }
+
+    function figurePitches(event,item,figure) {
+        const base = figureBase(event,item,figure.hand);
+        return figure.notes.map(interval => {
+            const note = base+interval;
+            return M.pitchName(note,item.key)+(Math.floor(note/12)-1);
+        }).join(' ');
+    }
+
+    function pendingTimedNotes(event) {
+        editor.pendingTimedNotes ||= new WeakMap();
+        let pending = editor.pendingTimedNotes.get(event);
+        if (!pending) {
+            pending = new Map();
+            editor.pendingTimedNotes.set(event,pending);
+        }
+        return pending;
+    }
+
+    function requireCompleteTimedNotes() {
+        if (!editor.pendingTimedNotes || editor.item.type === 'unstructured') return;
+        const unfinished = editor.item.variations.some(variation => variation.sections.some(section =>
+            section.events.some(event => editor.pendingTimedNotes.get(event)?.size)));
+        M.need(!unfinished,'Complete or remove the unfinished timed notes before continuing.');
+    }
+
+    function timedNoteRow(index,key,values,error = '') {
+        const identifier = key === 'new' ? 'New timed note' : 'Timed note '+(Number(key)+1);
+        const select = (field,title,choices) => `<label>${title}<select data-note-field="${field}">
+            ${options(choices,values[field])}</select></label>`;
+        const field = (name,title,attributes = '') => `<label>${title}<input data-note-field="${name}"
+            value="${esc(values[name])}" ${attributes}></label>`;
+        return `<div class="timed-note-row" data-timed-note="${key}" role="group" aria-label="${identifier}">
+            ${select('hand','Hand',[['LH','LH'],['RH','RH']])}
+            ${field('onset','Onset','autocomplete="off"')}
+            ${field('length','Length','inputmode="decimal"')}
+            ${field('notes','Notes','autocomplete="off" autocapitalize="characters"')}
+            ${select('mode','Accompaniment',[['add','Keep playing underneath'],['replace','Replace this hand']])}
+            <button type="button" class="alt" data-action="fill-remove:${index}:${key}" aria-label="Remove ${identifier.toLowerCase()}">Remove</button>
+            <p data-timed-note-error class="chart-review" role="status" ${error ? '' : 'hidden'}>${esc(error)}</p>
+        </div>`;
+    }
+
+    function figureChoices(event,item,{start,metre,withBar}) {
+        return (event.figures || []).map((figure,index) => [
+            index,figure.hand+' · '+displayedOnset(start+figure.offset,metre,withBar)+' · '+figurePitches(event,item,figure)
+        ]);
+    }
+
+    function refreshTimedNoteEditor(index) {
+        const host = figureForm(index);
+        if (!host) return;
+        const {item} = editor;
+        let timing, authored;
+        try {
+            timing = timedNoteContext(index);
+            authored = cleanEvent(M.copy(timing.event),item);
+        } catch (error) {
+            host.querySelector('[data-timed-note-status]').textContent = error.message;
+            host.querySelector('[data-action^="fill-add:"]').disabled = true;
+            return;
+        }
+        host.querySelector('[data-timed-note-status]').textContent = '';
         const figures = authored.figures || [];
-        const unit = M.units[item.beatUnit];
+        const pending = pendingTimedNotes(timing.event);
+        host.querySelector('[data-timed-note-help]').textContent = 'Beat and subdivision, e.g. 4e or 4&.' +
+            (timing.withBar ? ' Include the chart bar, e.g. 2:1e.' : '') +
+            ' A position off the subdivision grid uses an exact tick offset, e.g. 1+5t. Length is in tempo beats.';
+        host.querySelector('[data-timed-note-rows]').innerHTML = figures.map((figure,i) => {
+            const draft = pending.get(i);
+            return timedNoteRow(index,i,draft?.values ?? {
+                hand:figure.hand, mode:figure.mode,
+                onset:displayedOnset(timing.start+figure.offset,timing.metre,timing.withBar),
+                length:figure.ticks/M.units[item.beatUnit], notes:figurePitches(authored,item,figure)
+            },draft?.error);
+        }).join('') + (pending.has('new') ? timedNoteRow(index,'new',pending.get('new').values,pending.get('new').error) : '');
+        updateTimedNoteActions(host,authored,timing);
+    }
+
+    function updateTimedNoteActions(host,authored,timing) {
+        const pending = pendingTimedNotes(timing.event);
+        const hasFigures = Boolean(authored.figures?.length);
+        host.querySelector('[data-timed-note-empty]').hidden = hasFigures || pending.has('new');
+        host.querySelector('[data-timed-note-help]').hidden = !hasFigures && !pending.has('new');
+        host.querySelector('[data-action^="fill-add:"]').disabled = pending.has('new');
+        host.closest('[data-event]').querySelector('[data-field="figures"]').disabled = pending.size > 0;
+        const across = host.querySelector('[data-fill-across]');
+        across.hidden = !hasFigures;
+        const source = across.querySelector('[data-fill-field="source"]');
+        source.innerHTML = options(figureChoices(authored,editor.item,timing),source.value);
+    }
+
+    function fillControls(index) {
         return `<details data-fill-editor><summary>Timed notes and fills</summary>
-            ${figures.map((figure,i) => {
-                const base = figureBase(authored,item,figure.hand);
-                return `<p>${figure.hand} · beat ${beatText(1+figure.offset/unit)} · ${esc(figure.notes.map(interval => {
-                    const note = base+interval;
-                    return M.pitchName(note,item.key)+(Math.floor(note/12)-1);
-                }).join(' '))} ${button('Edit figure','fill-edit:'+index+':'+i,true)}
-                ${button('Remove figure','fill-remove:'+index+':'+i,true)}</p>`;
-            }).join('')}
-            <div class="studio-grid">
-                <label>Hand<select data-fill-field="hand"><option>RH</option><option>LH</option></select></label>
-                <label>Start beat from chord (1 = start)<input data-fill-field="beat" type="number" min="1" step="any" value="1"></label>
-                <label>Length in beats<input data-fill-field="length" type="number" min="0" step="any" value="0.25"></label>
-                <label>Notes (e.g. F4 A4)<input data-fill-field="notes"></label>
-                <label>Accompaniment<select data-fill-field="mode"><option value="add">Keep playing underneath</option><option value="replace">Replace this hand</option></select></label>
-            </div>${button('Add timed notes','fill-write:'+index,true)}
-            <button class="alt" data-action="fill-clear:${index}" hidden>Cancel figure edit</button>
-            ${figures.length ? `<h4>Add a note alongside an existing fill</h4>
-            <div class="studio-grid">
-                <label>Existing figure<select data-fill-field="source">${options(figures.map((figure,i) =>
-                    [i,figure.hand+' · beat '+beatText(1+figure.offset/unit)]),0)}</select></label>
-                <label>Extra notes (e.g. F4)<input data-fill-field="extra"></label>
-            </div>
-            ${button('Review affected bars','fill-review:'+index,true)}
-            <div data-fill-review aria-live="polite"></div>` : ''}
-            </details>`;
+            <p data-timed-note-status class="chart-review" role="status"></p>
+            <p data-timed-note-help class="muted" hidden></p>
+            <p data-timed-note-empty>No timed notes yet</p>
+            <div data-timed-note-rows></div>
+            ${button('Add timed notes','fill-add:'+index,true)}
+            <details data-fill-across hidden><summary>Add notes across selected bars…</summary>
+                <div class="studio-grid">
+                    <label>Source timed note<select data-fill-field="source"></select></label>
+                    <label>Extra notes (e.g. F4)<input data-fill-field="extra"></label>
+                </div>
+                ${button('Review affected bars','fill-review:'+index,true)}
+                <p data-fill-issue class="chart-review" role="status"></p>
+                <div data-fill-review aria-live="polite"></div>
+            </details>
+        </details>`;
     }
 
     function fillField(host,field) {
@@ -615,7 +726,9 @@ const Studio = (() => {
     }
 
     function refreshFillReview(control) {
-        control.closest('[data-fill-editor]').querySelector('[data-fill-review]')?.replaceChildren();
+        const host = control.closest('[data-fill-editor]');
+        host.querySelector('[data-fill-review]').replaceChildren();
+        host.querySelector('[data-fill-issue]').textContent = '';
     }
 
     function editDraftEvent(target,source) {
@@ -624,56 +737,93 @@ const Studio = (() => {
     }
 
     function figureForm(index) {
-        return $('partForm').querySelector('[data-event="'+index+'"] [data-fill-editor]');
+        return $('partForm')?.querySelector('[data-event="'+index+'"] [data-fill-editor]');
     }
 
-    function populateFigureForm(index,figureIndex) {
-        const host = figureForm(index);
-        const item = editor.item;
-        const event = item.variations[editor.variation].sections[editor.part].events[index];
-        const draft = cleanEvent(M.copy(event),item);
-        const figure = draft.figures?.[Number(figureIndex)];
-        const unit = M.units[item.beatUnit];
-        const values = figure ? {
-            hand:figure.hand,mode:figure.mode,beat:1+figure.offset/unit,length:figure.ticks/unit,
-            notes:figure.notes.map(interval => {
-                const pitch = interval+figureBase(draft,item,figure.hand);
-                return M.pitchName(pitch,item.key)+(Math.floor(pitch/12)-1);
-            }).join(' ')
-        } : {hand:'RH',mode:'add',beat:1,length:0.25,notes:''};
-        for (const [field,value] of Object.entries(values)) host.querySelector('[data-fill-field="'+field+'"]').value = value;
-        const save = host.querySelector('[data-action^="fill-write:"]');
-        save.dataset.action = 'fill-write:'+index+(figure ? ':'+figureIndex : '');
-        save.textContent = figure ? 'Save timed notes' : 'Add timed notes';
-        host.querySelector('[data-action^="fill-clear:"]').hidden = !figure;
-        host.querySelector('[data-fill-field="notes"]').focus();
+    function refreshTimedNotes() {
+        $('partForm')?.querySelectorAll('[data-fill-editor][open]').forEach(host =>
+            refreshTimedNoteEditor(Number(host.closest('[data-event]').dataset.event)));
     }
 
-    function writeFigure(index,remove,figureIndex) {
-        const item = editor.item;
-        const event = item.variations[editor.variation].sections[editor.part].events[index];
-        const draft = cleanEvent(M.copy(event),item);
-        draft.figures ||= [];
-        if (remove) {
-            if (!confirm('Remove these timed notes?')) return;
-            draft.figures.splice(Number(figureIndex),1);
-        } else {
-            const host = figureForm(index);
-            const beat = Number(fillField(host,'beat'));
-            M.need(beat >= 1,'Start at beat 1 or later.');
-            const line = ['hand','mode'].map(field => fillField(host,field)).concat(
-                beat-1,fillField(host,'length'),fillField(host,'notes')).join(' ');
-            const [figure] = parseFigures(line,draft,item);
-            if (figureIndex === undefined) draft.figures.push({...figure,id:uid()});
-            else draft.figures[Number(figureIndex)] = {...draft.figures[Number(figureIndex)],...figure};
+    function addTimedNote(index) {
+        const {event} = timedNoteContext(index);
+        cleanEvent(M.copy(event),editor.item);
+        pendingTimedNotes(event).set('new',{values:{hand:'RH',onset:'',length:'',notes:'',mode:'add'}});
+        refreshTimedNoteEditor(index);
+        figureForm(index).querySelector('[data-timed-note="new"] [data-note-field="onset"]').focus();
+        updateEstimate();
+    }
+
+    function changeTimedNote(control) {
+        const row = control.closest('[data-timed-note]');
+        const host = row.closest('[data-fill-editor]');
+        const index = Number(row.closest('[data-event]').dataset.event);
+        const key = row.dataset.timedNote === 'new' ? 'new' : Number(row.dataset.timedNote);
+        const event = editor.item.variations[editor.variation].sections[editor.part].events[index];
+        const pending = pendingTimedNotes(event);
+        const values = Object.fromEntries([...row.querySelectorAll('[data-note-field]')].map(field =>
+            [field.dataset.noteField,field.value.trim()]));
+        const issue = row.querySelector('[data-timed-note-error]');
+        try {
+            const item = editor.item;
+            const timing = timedNoteContext(index);
+            const draft = cleanEvent(M.copy(event),item);
+            const figures = draft.figures ||= [];
+            const offset = timedNoteOnset(values.onset,timing);
+            M.need(/^(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(values.length),'Enter a length in tempo beats.');
+            const ticks = M.durationTicks(Number(values.length),'beats',item);
+            const base = figureBase(draft,item,values.hand);
+            const notes = values.notes.split(/\s+/).filter(Boolean).map(note => M.parseNote(note,true)-base);
+            M.need(notes.length,'Enter at least one note, for example A3 F4.');
+            const figureIndex = key === 'new' ? figures.length : key;
+            const previous = key === 'new' ? {id:uid()} : figures[key];
+            figures[figureIndex] = {...previous,hand:values.hand,mode:values.mode,offset,ticks,notes};
+            M.resolveFigures(draft,M.eventNotes(draft,item,item.key));
+            event.figures = figures;
+            delete event.rawFigures;
+            pending.delete(key);
+            row.dataset.timedNote = figureIndex;
+            row.setAttribute('aria-label','Timed note '+(figureIndex+1));
+            const remove = row.querySelector('button');
+            remove.dataset.action = 'fill-remove:'+index+':'+figureIndex;
+            remove.setAttribute('aria-label','Remove timed note '+(figureIndex+1));
+            row.querySelector('[data-note-field="onset"]').value = displayedOnset(timing.start+offset,timing.metre,timing.withBar);
+            issue.textContent = '';
+            issue.hidden = true;
+            host.closest('[data-event]').querySelector('[data-field="figures"]').value = figureNotation(draft,item);
+            updateTimedNoteActions(host,draft,timing);
+        } catch (error) {
+            pending.set(key,{values,error:error.message});
+            issue.textContent = error.message;
+            issue.hidden = false;
+            host.closest('[data-event]').querySelector('[data-field="figures"]').disabled = true;
         }
-        M.resolveFigures(draft,M.eventNotes(draft,item,item.key));
-        editDraftEvent(event,draft);
-        draw();
-        figureForm(index).open = true;
+        updateEstimate();
+    }
+
+    function removeTimedNote(index,key) {
+        const {item} = editor;
+        const {event} = timedNoteContext(index);
+        const pending = pendingTimedNotes(event);
+        if (key === 'new') pending.delete(key);
+        else {
+            if (!confirm('Remove these timed notes?')) return;
+            const draft = cleanEvent(M.copy(event),item);
+            const removed = Number(key);
+            draft.figures.splice(removed,1);
+            event.figures = draft.figures;
+            delete event.rawFigures;
+            const remaining = [...pending].filter(([i]) => i !== removed);
+            pending.clear();
+            for (const [i,value] of remaining) pending.set(i !== 'new' && i > removed ? i-1 : i,value);
+        }
+        refreshTimedNoteEditor(index);
+        figureForm(index).closest('[data-event]').querySelector('[data-field="figures"]').value = figureNotation(event,item);
+        updateEstimate();
     }
 
     function reviewFill(index,command) {
+        requireCompleteTimedNotes();
         const {item,variation,part} = editor;
         const host = $('partForm').querySelector('[data-event="'+index+'"]');
         const draft = cleanLesson(item);
@@ -700,7 +850,7 @@ const Studio = (() => {
             const base = figureBase(event,draft,source.hand);
             const shift = chart.score.events[eventIndex].rhRoot-M.eventNotes(event,draft,draft.key).rhRoot;
             M.need(new Set(pitches).size === pitches.length && pitches.every(pitch => !attacks.some(hit =>
-                hit.hand === source.hand.toLowerCase() && hit.tick === tick && hit.notes.includes(pitch+shift))),
+                hit.hand === source.hand.toLowerCase() && hit.tick <= tick && tick < hit.end && hit.notes.includes(pitch+shift))),
                 'An extra note is repeated or already plays at this onset in bar '+(bar+1)+'.');
             const figure = {id:uid(),hand:source.hand,mode:'add',offset,ticks:source.ticks,notes:pitches.map(pitch=>pitch-base)};
             event.figures.push(figure);
@@ -713,7 +863,7 @@ const Studio = (() => {
         if (command === 'fill-review') {
             ChordChart.prepareGuidance(updated);
             host.querySelector('[data-fill-review]').innerHTML = `<p>Bars ${bars.map(bar=>bar+1).join(', ')} · beat
-                ${beatText(1+position/chart.score.metre.beat)} · ${source.hand} · ${esc(fillField(host,'extra'))}</p>
+                ${displayedOnset(position,chart.score.metre)} · ${source.hand} · ${esc(fillField(host,'extra'))}</p>
                 ${bars.map(bar => ChordChart.guidance(updated,bar)).join('')}
                 ${button('Hear proposed passage','fill-hear:'+index,true)}
                 ${button('Apply to these bars','fill-apply:'+index)}`;
@@ -722,6 +872,7 @@ const Studio = (() => {
         const live = item.variations[variation].sections.flatMap(section => section.events);
         for (const eventIndex of additions) editDraftEvent(live[eventIndex],events[eventIndex]);
         draw();
+        figureForm(index).open = true;
     }
 
     function changeBar(operation) {
@@ -827,6 +978,7 @@ const Studio = (() => {
         control.focus({preventScroll:true});
         readLessonControl(control);
         updateEstimate();
+        refreshTimedNotes();
     }
 
     function chordPickerKey(event) {
@@ -856,6 +1008,7 @@ const Studio = (() => {
                 closeChordChoices(picker);
                 readLessonControl(control);
                 updateEstimate();
+                refreshTimedNotes();
             }
         } else return false;
         event.preventDefault();
@@ -913,7 +1066,7 @@ const Studio = (() => {
                     </div>`).join('')}
                     ${button('Add harmonic change','harmony-add:'+i,true)}
                     </details>
-                    ${fillControls(event,item,i)}
+                    ${fillControls(i)}
                     <details><summary>Advanced timed figures</summary>
                     ${area('figures','Hand · add or replace · offset · duration · notes',figureNotation(event,item))}
                     <p class="muted">One figure per line. For example, <code>LH replace 3.5 0.5 F#3</code>.
@@ -1023,8 +1176,14 @@ const Studio = (() => {
             <div class="row">${button('Save','save')}${button('Cancel','cancel',true)}</div></section>`;
         syncBack();
         const host = $('studioEditor');
+        host.addEventListener('toggle', event => {
+            if (event.target.matches('[data-fill-editor][open]')) {
+                refreshTimedNoteEditor(Number(event.target.closest('[data-event]').dataset.event));
+            }
+        },true);
         updateChordPreviews();
         updateChartEditor();
+        refreshTimedNotes();
         host.onchange = event => {
             if (event.target.closest('#editorMusicalPreview')) return;
             if (event.target.matches('[data-hint-field]')) return editHintField(event.target);
@@ -1034,6 +1193,7 @@ const Studio = (() => {
                 return;
             }
             if (event.target.matches('[data-fill-field]')) return refreshFillReview(event.target);
+            if (event.target.matches('[data-note-field]')) return changeTimedNote(event.target);
 
             if (event.target.matches('[data-lesson-rhythm]')) return changeLessonRhythm(event.target);
             if (!event.target.dataset.field) return;
@@ -1059,7 +1219,10 @@ const Studio = (() => {
             }
             if (event.target.hasAttribute('data-redraw') ||
                 (kind === 'lessons' && ['key','keys'].includes(event.target.dataset.field))) draw();
-            else updateEstimate();
+            else {
+                updateEstimate();
+                if (['chord','figures','unit','amount','octave','bassOctave'].includes(event.target.dataset.field)) refreshTimedNotes();
+            }
         };
         host.oninput = event => {
             if (event.target.closest('#editorMusicalPreview')) return;
@@ -1111,7 +1274,6 @@ const Studio = (() => {
             if (preview?.firstElementChild) preview.textContent = 'Draft changed. Open a new preview to hear these edits.';
         }
         updateChordPreviews();
-        $('partForm')?.querySelectorAll('[data-fill-review]').forEach(review => review.replaceChildren());
         if ($('editorChart')) updateChartEditor(true);
         const display = $('studioEstimate');
         if (!display) return;
@@ -1303,6 +1465,7 @@ const Studio = (() => {
     function updateChartEditor(keepControls = false) {
         const host = $('editorChartBody');
         if (!host) return;
+        $('partForm')?.querySelectorAll('[data-fill-across]').forEach(refreshFillReview);
         const preview = $('editorMusicalPreview');
         if (preview?.querySelector('[data-action]')) {
             stopDemo();
@@ -1455,6 +1618,15 @@ const Studio = (() => {
         updateChartEditor(command === 'text' || command === 'show');
     }
 
+    function draftDuration(event,item) {
+        if (event.rawDurationAmount === undefined && event.rawDurationUnit === undefined) return {ticks:event.ticks};
+        const bar = M.metres[item.metre].bar;
+        const durationUnit = event.rawDurationUnit ?? event.durationUnit ?? (event.ticks % bar === 0 ? 'bars' : 'beats');
+        const unit = durationUnit === 'bars' ? bar : durationUnit === 'beats' ? M.units[item.beatUnit] : M.units[durationUnit] || 1;
+        const durationAmount = event.rawDurationAmount ?? event.durationAmount ?? event.ticks/unit;
+        return {durationUnit,durationAmount,ticks:M.durationTicks(durationAmount,durationUnit,item)};
+    }
+
     function cleanEvent(event,item) {
         if (event.rawChord !== undefined) Object.assign(event,M.parseChordSymbol(event.rawChord,event.bass));
         if (event.rawInversion !== undefined || event.rawPitches !== undefined) {
@@ -1468,13 +1640,7 @@ const Studio = (() => {
             M.need(inversion === 'custom' ? event.custom?.length : event.inversion < M.qualities[event.chord.quality].length,
                 'Choose an available inversion or enter custom pitches.');
         }
-        if (event.rawDurationAmount !== undefined || event.rawDurationUnit !== undefined) {
-            const unit = event.rawDurationUnit ?? event.durationUnit ?? (event.ticks % M.metres[item.metre].bar === 0 ? 'bars' : 'beats');
-            const ticks = unit === 'bars' ? M.metres[item.metre].bar : unit === 'beats' ? M.units[item.beatUnit] : M.units[unit] || 1;
-            event.durationAmount = event.rawDurationAmount ?? event.durationAmount ?? event.ticks/ticks;
-            event.durationUnit = unit;
-            event.ticks = M.durationTicks(event.durationAmount,unit,item);
-        }
+        if (event.rawDurationAmount !== undefined || event.rawDurationUnit !== undefined) Object.assign(event,draftDuration(event,item));
         if (event.rawHarmonyChanges) {
             event.harmonyChanges = event.rawHarmonyChanges.map(({amount,unit,symbol,original},index) => {
                 try { return {...original,offset:M.durationTicks(Number(amount),unit,item),...M.parseChordSymbol(symbol)}; }
@@ -1674,9 +1840,18 @@ const Studio = (() => {
             return updateChartEditor();
         }
         if (command === 'builder-bar') return changeBar(first);
-        if (['fill-review','fill-hear','fill-apply'].includes(command)) return reviewFill(i,command);
-        if (command === 'fill-edit' || command === 'fill-clear') return populateFigureForm(i,second);
-        if (command === 'fill-write' || command === 'fill-remove') return writeFigure(i,command === 'fill-remove',second);
+        if (['fill-review','fill-hear','fill-apply'].includes(command)) {
+            const host = figureForm(i);
+            host.querySelector('[data-fill-issue]').textContent = '';
+            try { return reviewFill(i,command); }
+            catch (error) {
+                host.querySelector('[data-fill-review]').replaceChildren();
+                host.querySelector('[data-fill-issue]').textContent = error.message;
+                return;
+            }
+        }
+        if (command === 'fill-add') return addTimedNote(i);
+        if (command === 'fill-remove') return removeTimedNote(i,second);
         if (command === 'permit-rhythm') {
             const hand = second;
             const owner = first === 'variation' ? item.variations[editor.variation] : item;
@@ -1715,6 +1890,7 @@ const Studio = (() => {
             },r => { r.hand = hand.toUpperCase(); r.metre = owner.metre; r.notation = Array(M.metres[owner.metre].bar / M.units[r.unit]).fill(hand === 'rh' ? '(LMH)' : 'B').join(' '); });
         }
         if (command.startsWith('audition-')) {
+            requireCompleteTimedNotes();
             const chart = editorChartModel();
             const bar = editor.chartBar || 0;
             const selected = [...(editor.selectedBars || [])];
@@ -1745,6 +1921,7 @@ const Studio = (() => {
             return selectResource('techniques','',compatible,t=>event.techniques.push({id:uid(),technique:t.id,hand:t.hand,offset:event.techniqueOffset || 0,ticks:t.ticks}));
         }
         if (command === 'save') {
+            if (kind === 'lessons') requireCompleteTimedNotes();
             if (kind === 'lessons') M.need(![...$('studioFields').querySelectorAll('input[data-field]')].some(control=>control.validity.badInput),
                 'Correct the invalid lesson field before saving.');
             const next = M.copy(current());
@@ -1801,6 +1978,7 @@ const Studio = (() => {
             if (command === 'stage-up' || command === 'stage-down') shift(owner.stages,j,command === 'stage-up' ? -1 : 1);
             if (command === 'stage-copy') owner.stages.splice(j+1,0,{...M.copy(owner.stages[j]),id:uid()});
             if (command === 'stage-remove') owner.stages.splice(j,1);
+            if (command === 'stage-preview' && kind === 'lessons') requireCompleteTimedNotes();
             if (command === 'stage-preview') return previewStage(kind === 'plans' ? target : cleanLesson(target),owner.stages[j]);
         }
         if (kind === 'lessons') {

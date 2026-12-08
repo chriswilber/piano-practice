@@ -191,3 +191,24 @@ label > input:is([type=checkbox],[type=radio]) { width:auto; flex:none; margin:0
 #variationForm [data-custom-notes] { flex: 2 0 min(100%, 20rem); }
 
 #editorChartBody .chart-symbol.is-active { background: #a9d4b8; }
+
+.timed-note-row {
+    display: grid;
+    grid-template-columns: minmax(3.75rem, .65fr) minmax(4rem, 1fr) minmax(4rem, .8fr)
+        minmax(5.5rem, 1.25fr) minmax(10rem, 2fr) auto;
+    align-items: end;
+    gap: .3rem .55rem;
+    padding-block: .4rem .65rem;
+    border-block-end: 1px solid #d9dfd8;
+}
+.timed-note-row > label { min-width: 0; margin: 0; }
+.timed-note-row :is(input, select) { display: block; min-height: 44px; margin-top: .25rem; }
+#studioEditor .timed-note-row > button { margin: 0; }
+.timed-note-row [data-timed-note-error] { grid-column: 1 / -1; margin: .25rem 0 0; }
+[data-timed-note-status]:empty, [data-fill-issue]:empty { display: none; }
+
+@media (max-width: 740px) {
+    .timed-note-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .timed-note-row > label:has([data-note-field="mode"]) { grid-column: 1 / -1; }
+    .timed-note-row > button { justify-self: start; }
+}
