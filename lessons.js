@@ -887,10 +887,9 @@ const Studio = (() => {
                     ${input('bassOctave','Bass octave (blank uses lesson default)',event.bassOctave ?? '','number','min="0" max="6" step="1"')}
                     <div class="right-hand-voicing">
                         ${sel('inversion','Right-hand voicing',[[0,'Root position'],[1,'First inversion'],[2,'Second inversion'],[3,'Third inversion'],['custom','Custom notes']],voicing)}
-                        <fieldset data-custom-notes ${voicing === 'custom' ? '' : 'hidden'}>
-                            <legend>Custom notes</legend>
-                            ${input('pitches','Notes with octaves',event.rawPitches ?? pitches,'text','placeholder="F#4 A4 C5"')}
-                        </fieldset>
+                        <input type="text" data-field="pitches" data-custom-notes aria-label="Custom notes with octaves"
+                            value="${esc(event.rawPitches ?? pitches ?? '')}" placeholder="F#4 A4 C5"
+                            ${voicing === 'custom' ? '' : 'hidden'}>
                     </div>
                     ${input('octave','Chord-root octave',event.octave,'number','min="0" max="8"')}
                     ${input('amount','Duration',amount,'number','min=".001" step="any"')}
