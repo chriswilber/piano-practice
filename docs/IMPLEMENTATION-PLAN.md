@@ -4,6 +4,10 @@
 
 [Lesson builder design and acceptance](design/lesson-builder.md) is delivered in Release 46. Estimated 9 PTUs before implementation: 3 for chart navigation and lossless draft validation, 4 for contextual editing, presentation and multi-bar fills, and 2 for regression and release. The v4 resolver and scheduler are reused.
 
+### Release 53 — start lesson passage previews immediately (8 December 2026)
+
+**Play passage** and **Hear proposed passage** start the preview transport on the initiating click. An explicit bar selection sets the playback bounds, including a one-bar selection. Chromium verified scheduled piano notes from both actions, the selected range, and the untouched practice history. All 13 existing engine and content tests passed.
+
 ### Release 52 — lesson chart selection highlight (8 December 2026)
 
 Selected bars use a full-cell green fill. The keyboard focus outline remains visible. Chromium verified the selected bar, multiple selection and keyboard focus styling.

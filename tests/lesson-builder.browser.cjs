@@ -21,6 +21,7 @@ async function run() {
             const part = variation.sections[0];
             template.id = 'test-fill';
             template.name = 'Test fill and held bass';
+            template.count = 0;
             variation.chart = {breaks:[3],endings:[{bar:4,number:1}]};
             const first = Music.copy(part.events[0]);
             first.harmonyChanges = [{offset:179,chord:{root:'C',quality:'maj7'}}];
@@ -121,14 +122,30 @@ async function run() {
         await chord.locator('[data-fill-field=extra]').fill('F4');
         await action('fill-review:2').click();
         assert.match(await chord.locator('[data-fill-review]').textContent(),/Bars 2, 3/);
+        await page.evaluate(() => {
+            const prepare = PianoInstrument.prepare;
+            window.previewPitches = [];
+            PianoInstrument.prepare = async (...args) => {
+                const instrument = await prepare(...args);
+                return {...instrument,note(...note) {
+                    window.previewPitches.push(note[0]);
+                    return instrument.note(...note);
+                }};
+            };
+        });
+        const transportPanel = page.locator('#editorMusicalPreview');
+        const stopPreview = transportPanel.locator('[data-action=stop]');
         await action('fill-hear:2').click();
-        await page.locator('#editorMusicalPreview [data-action=start]').click();
-        await page.locator('#editorMusicalPreview [data-action=stop]').click();
+        await page.waitForFunction(() => window.previewPitches.length > 0);
+        await stopPreview.click();
         await action('fill-apply:2').click();
         assert.deepEqual(await stored(),stateBefore);
+        await page.evaluate(() => { window.previewPitches.length = 0; });
         await action('audition-passage').click();
-        await page.locator('#editorMusicalPreview [data-action=start]').click();
-        await page.locator('#editorMusicalPreview [data-action=stop]').click();
+        await page.waitForFunction(() => window.previewPitches.length > 0);
+        assert.equal(await transportPanel.locator('[data-field=first]').inputValue(),'1');
+        assert.equal(await transportPanel.locator('[data-field=last]').inputValue(),'2');
+        await stopPreview.click();
         assert.deepEqual(await stored(),stateBefore,'audition must not write practice data');
         await action('builder-area:presentation').click();
         await page.locator('[data-field=assistanceDefault]').selectOption('chart');

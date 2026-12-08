@@ -1550,7 +1550,7 @@ const Studio = (() => {
         }
     }
 
-    function auditionDraft(draft,chart,{first,last,chord},start = false) {
+    function auditionDraft(draft,chart,{first,last,chord}) {
         const panel = $('editorMusicalPreview');
         stopDemo();
         const lesson = cleanLesson(draft);
@@ -1562,7 +1562,7 @@ const Studio = (() => {
         panel.innerHTML = playerMarkup(section,previewState);
         connectPlayer(previewState);
         panel.scrollIntoView({block:'nearest'});
-        if (start) panel.querySelector('[data-action="start"]').click();
+        panel.querySelector('[data-action="start"]').click();
     }
 
     function shift(items,index,offset) {
@@ -1639,8 +1639,8 @@ const Studio = (() => {
                 Object.assign(range,{chord,first:Math.floor(chord.start/chart.score.metre.bar),
                     last:Math.floor((chord.end-1)/chart.score.metre.bar)});
             } else if (command === 'audition-bar') range.last = bar;
-            else if (selected.length > 1) Object.assign(range,{first:Math.min(...selected),last:Math.max(...selected)});
-            return auditionDraft(item,chart,range,command !== 'audition-passage');
+            else if (selected.length) Object.assign(range,{first:Math.min(...selected),last:Math.max(...selected)});
+            return auditionDraft(item,chart,range);
         }
         if (command === 'apply-technique' || command === 'remove-technique') {
             const event = item.variations[editor.variation].sections[editor.part].events[i];
