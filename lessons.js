@@ -768,21 +768,22 @@ const Studio = (() => {
     }
 
     const chordRoots = [...'CDEFGAB'].flatMap(note => [note,note+'#',note+'b']);
-    const chordSymbols = chordRoots.flatMap(root => Object.keys(M.qualities).map(quality => root+quality));
+    const chordSymbols = chordRoots.flatMap(root => ['',...Object.keys(M.qualities).filter(Boolean)].map(quality => root+quality));
     const chordSearchKey = value => value.toLowerCase().replaceAll('♯','#').replaceAll('♭','b').replace(/[\s-]/g,'');
 
-    function chordPicker(field,title,value) {
-        return `${input(field,title,value,'text','autocomplete="off" autocapitalize="off" spellcheck="false"')}
-            <details class="builder-chord-picker" data-chord-picker="${field}">
-                <summary>Choose chord</summary>
-                <label>Filter chord symbols<input type="search" data-chord-filter
-                    placeholder="e.g. C, Cadd9 or G/B" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-                <div class="builder-chord-options" data-chord-options></div>
-            </details>`;
+    function chordPicker(field,title,value,id) {
+        return `<div class="builder-chord-picker" data-chord-picker="${field}">
+            ${input(field,title,value,'text',`role="combobox" aria-autocomplete="list" aria-expanded="false"
+                aria-controls="${id}" autocomplete="off" autocapitalize="off" spellcheck="false"`)}
+            <div class="builder-chord-popup" hidden>
+                <div id="${id}" class="builder-chord-options" role="listbox" aria-label="${esc(title)} suggestions"></div>
+                <p data-chord-empty role="status" hidden>No matching chord symbols.</p>
+            </div></div>`;
     }
 
-    function showChordChoices(picker) {
-        const query = chordSearchKey(picker.querySelector('[data-chord-filter]').value);
+    function showChordChoices(control) {
+        const picker = control.closest('[data-chord-picker]');
+        const query = chordSearchKey(control.value);
         const slash = query.indexOf('/');
         const base = slash === -1 ? query : query.slice(0,slash);
         const matching = chordSymbols.filter(symbol => chordSearchKey(symbol).startsWith(base));
@@ -790,18 +791,66 @@ const Studio = (() => {
             .filter(symbol => base && chordSearchKey(symbol) === base)
             .flatMap(symbol => chordRoots.filter(root => chordSearchKey(root).startsWith(query.slice(slash+1)))
                 .map(root => symbol+'/'+root));
-        picker.querySelector('[data-chord-options]').innerHTML = choices.length ? choices.map(symbol =>
-            `<button type="button" class="alt" data-chord-choice="${esc(symbol)}">${esc(symbol)}</button>`).join('') :
-            '<p role="status">No matching chord symbols.</p>';
+        const list = picker.querySelector('[role="listbox"]');
+        list.innerHTML = choices.map((symbol,i) =>
+            `<button id="${list.id}-${i}" type="button" class="alt" role="option" aria-selected="false"
+                tabindex="-1" data-chord-choice="${esc(symbol)}">${esc(symbol)}</button>`).join('');
+        list.scrollTop = 0;
+        picker.querySelector('[data-chord-empty]').hidden = Boolean(choices.length);
+        picker.querySelector('.builder-chord-popup').hidden = false;
+        control.setAttribute('aria-expanded','true');
+        control.removeAttribute('aria-activedescendant');
+    }
+
+    function closeChordChoices(picker) {
+        if (!picker) return;
+        picker.querySelector('.builder-chord-popup').hidden = true;
+        const control = picker.querySelector('input');
+        control.setAttribute('aria-expanded','false');
+        control.removeAttribute('aria-activedescendant');
     }
 
     function chooseChord(option) {
         const picker = option.closest('[data-chord-picker]');
-        const control = picker.parentElement.querySelector('[data-field="'+picker.dataset.chordPicker+'"]');
+        const control = picker.querySelector('input');
         control.value = option.dataset.chordChoice;
-        picker.open = false;
-        picker.querySelector('summary').focus();
-        control.dispatchEvent(new Event('input',{bubbles:true}));
+        closeChordChoices(picker);
+        control.focus({preventScroll:true});
+        readLessonControl(control);
+        updateEstimate();
+    }
+
+    function chordPickerKey(event) {
+        const control = event.target;
+        const picker = control.closest('[data-chord-picker]');
+        if (!picker || !control.matches('input') || event.isComposing) return false;
+        const open = control.getAttribute('aria-expanded') === 'true';
+        if (event.key === 'Escape' && open) {
+            closeChordChoices(picker);
+        } else if (['ArrowDown','ArrowUp'].includes(event.key)) {
+            if (!open) showChordChoices(control);
+            const choices = [...picker.querySelectorAll('[data-chord-choice]')];
+            const active = choices.findIndex(choice => choice.id === control.getAttribute('aria-activedescendant'));
+            const index = active === -1 ? (event.key === 'ArrowDown' ? 0 : choices.length-1) :
+                Math.max(0,Math.min(choices.length-1,active+(event.key === 'ArrowDown' ? 1 : -1)));
+            const option = choices[index];
+            if (option) {
+                choices[active]?.setAttribute('aria-selected','false');
+                option.setAttribute('aria-selected','true');
+                control.setAttribute('aria-activedescendant',option.id);
+                option.scrollIntoView({block:'nearest'});
+            }
+        } else if (event.key === 'Enter' && open) {
+            const option = document.getElementById(control.getAttribute('aria-activedescendant'));
+            if (option) chooseChord(option);
+            else {
+                closeChordChoices(picker);
+                readLessonControl(control);
+                updateEstimate();
+            }
+        } else return false;
+        event.preventDefault();
+        return true;
     }
 
     function partForm(item, variation, part) {
@@ -822,7 +871,7 @@ const Studio = (() => {
                 const base = (event.octave+1)*12 + M.parseNote(event.chord.root).chromatic;
                 const pitches = event.custom?.map(distance => M.pitchName(base+distance,item.key) + (Math.floor((base+distance)/12)-1)).join(' ');
                 return `<fieldset data-event="${i}" hidden><legend data-event-label>Chord</legend><div class="studio-grid">
-                    ${chordPicker('chord','Chord symbol',event.rawChord ?? (event.chord.root + event.chord.quality))}
+                    ${chordPicker('chord','Chord symbol',event.rawChord ?? (event.chord.root + event.chord.quality),'chord-options-'+i)}
                     </div><details><summary>Accompaniment and voicing</summary><div class="studio-grid voicing-grid">
                     ${input('bass','Bass note (blank uses chord root)',event.bass)}
                     ${input('bassOctave','Bass octave (blank uses lesson default)',event.bassOctave ?? '','number','min="0" max="6" step="1"')}
@@ -843,7 +892,7 @@ const Studio = (() => {
                     ${harmonyDraft(M.copy(event),item).map((change,j) => `<div data-harmony-change="${j}" class="studio-grid">
                         ${input('harmonyAmount','Beats after chord starts',change.amount,'number','min="0" step="any"')}
                         ${sel('harmonyUnit','Offset unit',changeUnits,change.unit)}
-                        ${chordPicker('harmonySymbol','Chord with optional slash bass',change.symbol)}
+                        ${chordPicker('harmonySymbol','Chord with optional slash bass',change.symbol,'harmony-options-'+i+'-'+j)}
                         ${button('Remove harmonic change','harmony-remove:'+i+':'+j,true)}
                     </div>`).join('')}
                     ${button('Add harmonic change','harmony-add:'+i,true)}
@@ -999,8 +1048,11 @@ const Studio = (() => {
         host.oninput = event => {
             if (event.target.closest('#editorMusicalPreview')) return;
             if (event.target.matches('[data-fill-field]')) return refreshFillReview(event.target);
-            const picker = event.target.closest('[data-chord-picker]');
-            if (picker && event.target.matches('[data-chord-filter]')) return showChordChoices(picker);
+            if (event.target.matches('[data-chord-picker] input')) {
+                showChordChoices(event.target);
+                // Incomplete text can still filter suggestions. Validate it when the field is left.
+                try { M.parseChordSymbol(event.target.value); } catch { return; }
+            }
             if (!event.target.matches('input[data-field]:not([type=checkbox]),textarea[data-field]')) return;
             if (kind === 'lessons') readLessonControl(event.target);
             else readEditor();
@@ -1008,21 +1060,6 @@ const Studio = (() => {
         };
         host.onclick = event => {
             if (event.target.closest('#editorMusicalPreview')) return;
-            const summary = event.target.closest('[data-chord-picker] > summary');
-            if (summary) {
-                event.preventDefault();
-                const picker = summary.parentElement;
-                const opening = !picker.open;
-                host.querySelectorAll('[data-chord-picker][open]').forEach(open => { open.open = false; });
-                if (opening) {
-                    picker.open = true;
-                    const filter = picker.querySelector('[data-chord-filter]');
-                    filter.value = '';
-                    showChordChoices(picker);
-                    if (event.pointerType !== 'touch') filter.focus({preventScroll:true});
-                }
-                return;
-            }
             const choice = event.target.closest('[data-chord-choice]');
             if (choice) return chooseChord(choice);
             const action = event.target.closest('button[data-action]')?.dataset.action;
@@ -1031,21 +1068,20 @@ const Studio = (() => {
             if (!action) return;
             try { editAction(action); } catch (error) { msg(error); }
         };
-        host.onkeydown = event => {
+        host.onpointerdown = event => {
             const picker = event.target.closest('[data-chord-picker]');
-            if (picker?.open) {
-                if (event.key === 'Escape') {
-                    event.preventDefault();
-                    picker.open = false;
-                    picker.querySelector('summary').focus();
-                    return;
-                }
-                if (event.target.matches('[data-chord-filter]') && ['ArrowDown','Enter'].includes(event.key)) {
-                    event.preventDefault();
-                    picker.querySelector('[data-chord-choice]')?.focus();
-                    return;
-                }
+            for (const control of host.querySelectorAll('[data-chord-picker] [aria-expanded="true"]')) {
+                const open = control.closest('[data-chord-picker]');
+                if (open !== picker) closeChordChoices(open);
             }
+            if (event.pointerType === 'mouse' && event.target.closest('[data-chord-choice]')) event.preventDefault();
+        };
+        host.onfocusout = event => {
+            const picker = event.target.closest('[data-chord-picker]');
+            if (picker && event.relatedTarget && !picker.contains(event.relatedTarget)) closeChordChoices(picker);
+        };
+        host.onkeydown = event => {
+            if (chordPickerKey(event)) return;
             if (!['Enter',' '].includes(event.key) || !event.target.matches('#editorChartBody [data-chart-bar]')) return;
             event.preventDefault();
             selectEditorBar(event.target);
@@ -1166,12 +1202,13 @@ const Studio = (() => {
                 event.rawHarmonyChanges = [...node.querySelectorAll('[data-harmony-change]')].map(row => ({
                     original:event.rawHarmonyChanges?.[Number(row.dataset.harmonyChange)]?.original ?? event.harmonyChanges?.[Number(row.dataset.harmonyChange)],
                     amount:row.querySelector('[data-field="harmonyAmount"]').value,
-                    unit:fieldReader(row,'harmonyUnit'),symbol:fieldReader(row,'harmonySymbol')
+                    unit:fieldReader(row,'harmonyUnit'),symbol:row.querySelector('[data-field="harmonySymbol"]').value
                 }));
             } else {
                 const raw = {figures:'rawFigures',chord:'rawChord',inversion:'rawInversion',pitches:'rawPitches',
                     unit:'rawDurationUnit',amount:'rawDurationAmount'};
-                event[raw[field] || field] = field === 'bassOctave' && control.value === '' ? null : read(node);
+                event[raw[field] || field] = field === 'chord' ? control.value :
+                    field === 'bassOctave' && control.value === '' ? null : read(node);
             }
             return;
         }
@@ -1232,7 +1269,7 @@ const Studio = (() => {
     }
 
     function selectEditorBar(bar) {
-        $('partForm')?.querySelectorAll('[data-chord-picker][open]').forEach(picker => { picker.open = false; });
+        $('partForm')?.querySelectorAll('[data-chord-picker]').forEach(closeChordChoices);
         const index = Number(bar.dataset.chartBar);
         if (!editor.chartValid) return;
         editor.chartBar = index;
