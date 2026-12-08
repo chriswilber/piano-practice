@@ -5,6 +5,12 @@
 [Agreed principles](design/persistence-and-recovery.md). After immediate lesson builder priority, audit recovery, design local checkpoints and common status, abstract persistence, then evaluate optional cloud provider. Implementation not yet authorised; coordinate draft lifecycle with builder.
 
 
+## Release 79 — order chord editing controls (8 December 2026)
+
+Lesson Builder presents accompaniment, pedal, instructions and harmony before techniques and timed notes. **Add notes across selected bars…** opens independently and explains when a matching timed note is needed. The harmony section explains how chart symbols and block playback differ from authored accompaniment.
+
+Chromium verified the section order, review without opening the timed notes editor, and availability when a matching note is added. The multi-bar preview and application regression and all 17 engine and content checks passed.
+
 ## Release 78 — musical authoring help in Lesson Builder (8 December 2026)
 
 **Which tool should I use?** opens a brief guide in the Music area. It explains when to use a chord, a rhythm, a reusable technique or timed notes and fills. Chromium checked that the guide closes back to the same editor and leaves saved lesson and practice data intact.

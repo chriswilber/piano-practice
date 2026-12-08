@@ -172,9 +172,13 @@ async function run() {
         await page.locator('[data-chart-bar="2"]').click();
         assert.equal(await page.locator('[data-chart-bar="1"]').evaluate(bar=>getComputedStyle(bar).backgroundColor),'rgb(227, 238, 229)');
         await action('builder-multi').click();
-        await chord.getByText('Timed notes and fills',{exact:true}).click();
+        assert.deepEqual(await chord.locator(':scope > details > summary').allTextContents(),[
+            'Accompaniment and voicing','Sustain pedal','Playing instructions','Harmony changes within this chord',
+            'Techniques and chord operations','Timed notes and fills','Add notes across selected bars…'
+        ]);
         assert.equal(await chord.getByText('Advanced timed figures',{exact:true}).count(),0);
         await chord.getByText('Add notes across selected bars…',{exact:true}).click();
+        assert.equal(await chord.locator('[data-fill-editor][open]').count(),0);
         const targetBars = chord.locator('[data-fill-targets]');
         assert.equal(await targetBars.textContent(),'Target bars 2, 3');
         const source = chord.locator('[data-fill-field=source] option').first();
@@ -380,6 +384,10 @@ async function run() {
                 await event.getByText('Timed notes and fills',{exact:true}).click();
             }
         };
+        const acrossEmpty = firstPlacement.locator('[data-fill-across]');
+        await acrossEmpty.locator('summary').click();
+        await acrossEmpty.getByText('Add a timed note to this chord to use as the match.').waitFor();
+        assert(await acrossEmpty.getByRole('button',{name:'Review affected bars'}).isDisabled());
         await showNotes(firstPlacement);
         assert(await firstPlacement.getByText('No timed notes yet',{exact:true}).isVisible());
         await action('fill-add:0').click();
@@ -392,6 +400,8 @@ async function run() {
         await newRow.getByRole('textbox',{name:'Notes'}).fill('A3');
         await newRow.getByRole('textbox',{name:'Notes'}).press('Tab');
 
+        assert(await acrossEmpty.getByRole('button',{name:'Review affected bars'}).isEnabled());
+        await acrossEmpty.locator('summary').click();
         const firstNote = firstPlacement.getByRole('group',{name:'Timed note 1',exact:true});
         await firstNote.getByRole('textbox',{name:'Notes'}).fill('A3 F4');
         await firstNote.getByRole('textbox',{name:'Notes'}).press('Tab');

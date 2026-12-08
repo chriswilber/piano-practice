@@ -743,10 +743,25 @@ const Studio = (() => {
         host.querySelector('[data-timed-note-empty]').hidden = hasFigures || pending.has('new');
         host.querySelector('[data-timed-note-help]').hidden = !hasFigures && !pending.has('new');
         host.querySelector('[data-action^="fill-add:"]').disabled = pending.has('new');
-        const across = host.querySelector('[data-fill-across]');
-        across.hidden = !hasFigures;
-        const source = across.querySelector('[data-fill-field="source"]');
-        source.innerHTML = options(figureChoices(authored,editor.item,timing),source.value);
+    }
+
+    function updateFillSources(panel) {
+        const item = editor.item;
+        const index = Number(panel.closest('[data-event]').dataset.event);
+        const source = panel.querySelector('[data-fill-field="source"]');
+        const review = panel.querySelector('[data-action^="fill-review:"]');
+        const unavailable = panel.querySelector('[data-fill-unavailable]');
+        let choices = [];
+        try {
+            const timing = timedNoteContext(index);
+            choices = figureChoices(cleanEvent(M.copy(timing.event),item),item,timing);
+            unavailable.textContent = 'Add a timed note to this chord to use as the match.';
+        } catch (error) {
+            unavailable.textContent = error.message;
+        }
+        source.innerHTML = options(choices,source.value);
+        source.disabled = review.disabled = !choices.length;
+        unavailable.hidden = Boolean(choices.length);
     }
 
     function fillTargetBars() {
@@ -760,18 +775,22 @@ const Studio = (() => {
             <p data-timed-note-empty>No timed notes yet</p>
             <div data-timed-note-rows></div>
             ${button('Add timed notes','fill-add:'+index,true)}
-            <details data-fill-across hidden><summary>Add notes across selected bars…</summary>
+        </details>`;
+    }
+
+    function addNotesAcrossBars(index) {
+        return `<details data-fill-across><summary>Add notes across selected bars…</summary>
                 <p><strong data-fill-targets aria-live="polite"></strong></p>
                 <p class="muted">Add notes alongside a matching timed note in each target bar. For example, add F3 to an existing right-hand A3.</p>
                 <div class="studio-grid">
-                    <label>Timed note to match<select data-fill-field="source"></select></label>
+                    <label>Timed note to match<select data-fill-field="source" disabled></select></label>
                     <label>Notes to add (e.g. F3)<input data-fill-field="extra"></label>
                 </div>
-                ${button('Review affected bars','fill-review:'+index,true)}
+                <p data-fill-unavailable class="muted" hidden></p>
+                <button type="button" class="alt" data-action="fill-review:${index}" disabled>Review affected bars</button>
                 <p data-fill-issue class="chart-review" role="status"></p>
                 <div data-fill-review aria-live="polite"></div>
-            </details>
-        </details>`;
+            </details>`;
     }
 
     function fillField(host,field) {
@@ -779,7 +798,7 @@ const Studio = (() => {
     }
 
     function refreshFillReview(control) {
-        const host = control.closest('[data-fill-editor]');
+        const host = control.closest('[data-fill-across]');
         host.querySelector('[data-fill-review]').replaceChildren();
         host.querySelector('[data-fill-issue]').textContent = '';
     }
@@ -791,6 +810,10 @@ const Studio = (() => {
 
     function figureForm(index) {
         return $('partForm')?.querySelector('[data-event="'+index+'"] [data-fill-editor]');
+    }
+
+    function fillAcrossForm(index) {
+        return $('partForm').querySelector('[data-event="'+index+'"] [data-fill-across]');
     }
 
     function refreshTimedNotes() {
@@ -873,13 +896,15 @@ const Studio = (() => {
     function reviewFill(index,command) {
         requireCompleteTimedNotes();
         const {item,variation,part} = editor;
-        const host = $('partForm').querySelector('[data-event="'+index+'"]');
+        const host = fillAcrossForm(index);
         const draft = cleanLesson(item);
         const chart = editorChartModel();
         const sections = draft.variations[variation].sections;
         const events = sections.flatMap(section => section.events);
         const sourceIndex = sections.slice(0,part).reduce((sum,section) => sum+section.events.length,0)+index;
-        const source = events[sourceIndex].figures[Number(fillField(host,'source'))];
+        const selected = fillField(host,'source');
+        const source = selected && events[sourceIndex].figures?.[Number(selected)];
+        M.need(source,'Choose a timed note to match.');
         const onset = chart.score.events[sourceIndex].start + source.offset;
         const barLength = chart.score.metre.bar;
         const position = onset % barLength;
@@ -919,8 +944,10 @@ const Studio = (() => {
         }
         const live = item.variations[variation].sections.flatMap(section => section.events);
         for (const eventIndex of additions) editDraftEvent(live[eventIndex],events[eventIndex]);
+        const notesOpen = figureForm(index).open;
         draw();
-        figureForm(index).open = true;
+        figureForm(index).open = notesOpen;
+        fillAcrossForm(index).open = true;
     }
 
     function changeBar(operation) {
@@ -1096,11 +1123,12 @@ const Studio = (() => {
                     </details><p data-chord-preview class="muted" aria-live="polite">
                         <span data-chord-stale hidden>Last valid · </span><span data-chord-summary></span>
                     </p><p data-chord-error class="chart-review" role="status" hidden></p>
+                    ${pedalControls(i,event)}
                     <details><summary>Playing instructions</summary>${area('instructions','Playing instructions',event.instructions)}</details>
                     <details ${(event.rawHarmonyChanges ?? event.harmonyChanges)?.length ? 'open' : ''}>
                     <summary>Harmony changes within this chord</summary>
-                    <p>These changes update the chart. In authored playback the opening chord and bass remain the reference for the notes.
-                    Add a separate chord when the played notes or rhythm need to change.</p>
+                    <p>Use this when the chord symbol changes partway through an accompaniment. The chart and block-chord playback follow these changes.
+                    Authored playback continues with the opening chord and bass. To change the accompaniment or rhythm, add a separate chord entry, even if it has the same chord symbol.</p>
                     ${harmonyDraft(M.copy(event),item).map((change,j) => `<div data-harmony-change="${j}" class="studio-grid">
                         ${input('harmonyAmount','Beats after chord starts',change.amount,'number','min="0" step="any"')}
                         ${sel('harmonyUnit','Offset unit',changeUnits,change.unit)}
@@ -1109,8 +1137,6 @@ const Studio = (() => {
                     </div>`).join('')}
                     ${button('Add harmonic change','harmony-add:'+i,true)}
                     </details>
-                    ${pedalControls(i,event)}
-                    ${fillControls(i)}
                     <details><summary>Techniques and chord operations</summary>
                     ${(event.techniques || []).map((a,j)=>`<p>${esc(M.get(current().techniques || [],a.technique)?.name || a.technique)} · tick ${a.offset} ${button('Remove technique','remove-technique:'+i+':'+j,true)}</p>`).join('')}
                     ${input('techniqueOffset','Technique start (ticks from chord start)',event.techniqueOffset ?? 0,'number','min="0"')}
@@ -1118,7 +1144,10 @@ const Studio = (() => {
                     ${button('Play this chord','audition-chord:' + i,true)}
                     ${button('Move up','event-up:' + i,true)} ${button('Move down','event-down:' + i,true)}
                     ${button('Duplicate span','event-copy:' + i,true)} ${button('Remove span','event-remove:' + i,true)}
-                    </details></fieldset>`;
+                    </details>
+                    ${fillControls(i)}
+                    ${addNotesAcrossBars(i)}
+                    </fieldset>`;
             }).join('')}
             ${button('Add chord at end of section','add-event',true)}
             </div>`;
@@ -1219,6 +1248,7 @@ const Studio = (() => {
             if (event.target.id === 'practiceRhythmChoices' && event.target.isConnected) {
                 editor.practiceRhythmsOpen = event.target.open;
             }
+            if (event.target.matches('[data-fill-across][open]')) updateFillSources(event.target);
             if (event.target.matches('[data-fill-editor][open]')) {
                 refreshTimedNoteEditor(Number(event.target.closest('[data-event]').dataset.event));
             }
@@ -1510,7 +1540,10 @@ const Studio = (() => {
     function updateChartEditor(keepControls = false) {
         const host = $('editorChartBody');
         if (!host) return;
-        $('partForm')?.querySelectorAll('[data-fill-across]').forEach(refreshFillReview);
+        $('partForm')?.querySelectorAll('[data-fill-across]').forEach(panel => {
+            refreshFillReview(panel);
+            if (panel.open) updateFillSources(panel);
+        });
         const preview = $('editorMusicalPreview');
         if (preview?.querySelector('[data-action]')) {
             stopDemo();
@@ -1950,7 +1983,7 @@ const Studio = (() => {
         }
         if (command === 'builder-bar') return changeBar(first);
         if (['fill-review','fill-hear','fill-apply'].includes(command)) {
-            const host = figureForm(i);
+            const host = fillAcrossForm(i);
             host.querySelector('[data-fill-issue]').textContent = '';
             try { return reviewFill(i,command); }
             catch (error) {
