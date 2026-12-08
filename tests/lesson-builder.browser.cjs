@@ -1,0 +1,160 @@
+// Run against a local server with Playwright and Chromium installed.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const {chromium} = require('playwright');
+
+async function run() {
+    const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH,headless:true,args:['--no-sandbox']});
+    try {
+        const page = await browser.newPage({viewport:{width:768,height:1024},hasTouch:true,serviceWorkers:'block',acceptDownloads:true});
+        page.setDefaultTimeout(4000);
+        const errors = [];
+        page.on('pageerror',error => errors.push(error.message));
+        page.on('dialog',dialog => dialog.accept());
+        const url = process.env.BUILDER_TEST_URL || 'http://localhost:8766';
+        await page.goto(url);
+        await page.evaluate(async () => {
+            await (await document.fonts.ready);
+            const bundle = await fetch('./content/studio-v1.json').then(response=>response.json());
+            const template = Music.copy(bundle.lessons.find(lesson=>lesson.id === 'lesson-harmonic-timeline'));
+            const variation = template.variations[0];
+            const part = variation.sections[0];
+            template.id = 'test-fill';
+            template.name = 'Test fill and held bass';
+            variation.chart = {breaks:[3],endings:[{bar:4,number:1}]};
+            const first = Music.copy(part.events[0]);
+            first.harmonyChanges = [{offset:179,chord:{root:'C',quality:'maj7'}}];
+            const fill = {...Music.copy(part.events[0]),chord:{root:'F',quality:''},ticks:384,
+                bass:'',bassOctave:2,custom:null,inversion:0,rh:'',lh:'',harmonyChanges:[],
+                figures:[{id:'moving',hand:'RH',mode:'replace',offset:288,ticks:24,notes:[4]},
+                    {id:'next',hand:'RH',mode:'replace',offset:312,ticks:24,notes:[5]}],
+                chartHints:[{id:'custom:line',offset:288,text:'Chromatic line'}]};
+            const exception = {...Music.copy(fill),figures:[{id:'ending',hand:'RH',mode:'add',offset:312,ticks:48,notes:[7]}]};
+            part.events = [first,fill,Music.copy(fill),exception];
+            bundle.lessons.push(template);
+            const music = ContentLibrary.merge(data.music,ContentLibrary.inspect(bundle,data.music),false);
+            const history = [{id:'past-practice',sections:[{duration:10}],sectionAudio:['data:audio/wav;base64,UklGRg=='],
+                stageResults:[{completed:2}],notes:['Preserve this note.']}];
+            commitData({...data,music,history});
+        });
+        const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem(key)));
+        const stateBefore = await stored();
+        const open = async name => {
+            await page.getByRole('button',{name:'More actions for '+name,exact:true}).click();
+            await page.locator('.overflow-menu:visible').getByRole('menuitem',{name:'Edit',exact:true}).click();
+            await page.locator('#editorChartBody [data-chart-bar]').first().waitFor();
+        };
+        const action = name => page.locator('button[data-action="'+name+'"]:visible');
+        await page.evaluate(() => go('Lesson library'));
+        for (const item of stateBefore.music.lessons) {
+            if (item.archived || item.type === 'unstructured') continue;
+            await open(item.name);
+            await action('save').click();
+            await page.locator('.library-list').waitFor();
+        }
+        assert.deepEqual(await stored(),stateBefore,'opening and saving stored lessons must preserve the full snapshot');
+
+        await open('Test fill and held bass');
+        await action('builder-area:presentation').click();
+        await page.getByText('Advanced chart markings',{exact:true}).click();
+        const layout = page.locator('#chartLayout');
+        await layout.locator('[data-field=endings]').fill('4:');
+        assert.match(await page.locator('#builderChartError').textContent(),/ending number/);
+        assert.equal(await page.locator('#editorChartBody [data-chart-bar]').count(),4);
+        await action('save').click();
+        assert.deepEqual(await stored(),stateBefore);
+        await layout.locator('[data-field=endings]').fill('4:1');
+        await action('builder-area:music').click();
+        await page.locator('[data-chart-bar="1"]').click();
+        const chord = page.locator('#partForm [data-event]:visible');
+        await chord.locator('[data-field=chord]').fill('%');
+        assert.match(await page.locator('#builderChartError').textContent(),/Unsupported chord/);
+        assert.equal(await page.locator('#editorChartBody [data-chart-bar]').count(),4);
+        await chord.locator('[data-field=chord]').fill('F');
+        await action('cancel').click();
+        assert.deepEqual(await stored(),stateBefore);
+
+        await open('Test fill and held bass');
+        await page.locator('[data-chart-bar="1"]').click();
+        await action('builder-multi').click();
+        await page.locator('[data-chart-bar="2"]').click();
+        await action('builder-multi').click();
+        await chord.getByText('Timed notes and fills',{exact:true}).click();
+        await chord.locator('[data-fill-field=extra]').fill('F4');
+        await action('fill-review:2').click();
+        assert.match(await chord.locator('[data-fill-review]').textContent(),/Bars 2, 3/);
+        await action('fill-hear:2').click();
+        await page.locator('#editorMusicalPreview [data-action=start]').click();
+        await page.locator('#editorMusicalPreview [data-action=stop]').click();
+        await action('fill-apply:2').click();
+        assert.deepEqual(await stored(),stateBefore);
+        await action('audition-passage').click();
+        await page.locator('#editorMusicalPreview [data-action=start]').click();
+        await page.locator('#editorMusicalPreview [data-action=stop]').click();
+        assert.deepEqual(await stored(),stateBefore,'audition must not write practice data');
+        await action('builder-area:presentation').click();
+        await page.locator('[data-field=assistanceDefault]').selectOption('chart');
+        await action('save').click();
+        await page.locator('.library-list').waitFor();
+
+        const after = await stored();
+        assert.deepEqual(after.history,stateBefore.history);
+        assert.deepEqual(after.music.plans,stateBefore.music.plans);
+        const beforeLesson = stateBefore.music.lessons.find(lesson=>lesson.id==='test-fill');
+        const afterLesson = after.music.lessons.find(lesson=>lesson.id==='test-fill');
+        const resolved = await page.evaluate(([before,after]) => [before,after].map(lesson => {
+            const score = Music.resolve({...Music.stageDefaults(lesson),name:lesson.name},
+                {...lesson,techniqueDefinitions:data.music.techniques},data.music.rhythms);
+            return {hits:Music.hits(score).map(hit=>[hit.hand,hit.tick,hit.end,hit.notes,hit.accent]),harmonies:score.harmonies};
+        }),[beforeLesson,afterLesson]);
+        assert.deepEqual(resolved[0].harmonies,resolved[1].harmonies);
+        const added = resolved[1].hits.filter(hit=>!resolved[0].hits.some(previous=>JSON.stringify(hit)===JSON.stringify(previous)));
+        assert.deepEqual(added,[['rh',672,696,[65],false],['rh',1056,1080,[65],false]]);
+        assert.deepEqual(resolved[1].hits.filter(hit=>!added.includes(hit)),resolved[0].hits);
+        const restored = structuredClone(afterLesson);
+        delete restored.assistanceDefault;
+        const events = restored.variations[0].sections[0].events;
+        events[1].figures.pop();
+        events[2].figures.pop();
+        assert.deepEqual(restored,beforeLesson,'all other published and hidden content must survive');
+        const menu = page.getByRole('button',{name:'More actions for Test fill and held bass',exact:true});
+        await menu.click();
+        const exported = page.waitForEvent('download');
+        await page.locator('.overflow-menu:visible').getByRole('menuitem',{name:'Export JSON'}).click();
+        const path = await (await exported).path();
+        assert.deepEqual(JSON.parse(fs.readFileSync(path,'utf8')).lessons[0],afterLesson);
+        await page.evaluate(() => go('Import into library'));
+        await page.locator('#studioImport').setInputFiles(path);
+        await page.getByText('Already in your library',{exact:false}).first().waitFor();
+        assert.deepEqual(await stored(),after);
+        await page.evaluate(() => go('Lesson library'));
+        const authoringStarted = Date.now();
+        await action('new').click();
+        await page.locator('[data-field=name]:visible').fill('Eight-bar chart');
+        const progression = ['C','Am','F','G','Cadd9','Am','F','Cmaj7'];
+        for (const [index,symbol] of progression.entries()) {
+            if (index) await action('builder-bar:add').click();
+            await page.locator('#partForm [data-event]:visible [data-field=chord]').fill(symbol);
+        }
+        assert.equal(await page.locator('#editorChartBody [data-chart-bar]').count(),8);
+        await page.getByText('Default accompaniment',{exact:true}).click();
+        await action('choose-rhythm:default:lh').click();
+        await page.locator('.library-list input[data-resource]').first().check();
+        await action('use').click();
+        await page.setViewportSize({width:390,height:844});
+        assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        assert(await page.locator('#editorChartBody [data-chart-bar]').first().evaluate(el=>el.getBoundingClientRect().height >= 44));
+        await action('save').click();
+        await page.locator('.library-list').waitFor();
+        assert(Date.now()-authoringStarted < 120000);
+        const authored = (await stored()).music.lessons.find(lesson=>lesson.name==='Eight-bar chart');
+        assert(authored.lh);
+        assert.equal(authored.variations[0].sections[0].events.length,8);
+        assert.deepEqual(errors,[]);
+        console.log('Browser lesson builder regression passed.');
+    } finally {
+        await browser.close();
+    }
+}
+
+run().catch(error => { console.error(error); process.exitCode = 1; });

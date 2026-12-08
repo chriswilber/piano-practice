@@ -2,8 +2,15 @@
 
 ## Next priority — chart-first lesson builder (8 December 2026)
 
-Implement [lesson builder design and acceptance](design/lesson-builder.md) before further engine enhancements. Inspect current editor, estimate PTUs, deliver lossless chart-first editing and validation fixes incrementally; user edits private Imagine lesson as physical acceptance. No new engine features. Implementation pending.
+[Lesson builder design and acceptance](design/lesson-builder.md) is delivered in Release 46. Estimated 9 PTUs before implementation: 3 for chart navigation and lossless draft validation, 4 for contextual editing, presentation and multi-bar fills, and 2 for regression and release. The v4 resolver and scheduler are reused.
 
+### Release 46 — chart-first authoring (8 December 2026)
+
+- **Music.** The chart selects the bar to edit. Section and arrangement navigation, contextual chord and accompaniment controls, timed notes, instructions and technique applications remain in the same workspace. Multiple selection can target non-adjacent bars. **Review affected bars** shows the proposed notes, and **Hear proposed passage** auditions the result through the following bar before **Apply to these bars** changes the draft.
+- **Presentation and Practice.** Presentation retains the selection and exposes per-bar hints, orphan review, line breaks and initial practice display. Repeat and ending markings remain under advanced chart markings. Practice contains stage settings and estimates. Display choices do not alter the score.
+- **Drafts and structure.** Invalid input displays an error and retains the last valid chart. Existing save remains an atomic validation and storage operation. Bar operations work on complete bars bounded by authored chords within a section. Advanced chord operations are available for passages that cross those boundaries. Fixed stage ranges are guarded from bar-level changes that would shift their targets. Section and arrangement rhythm restrictions retain their existing semantics.
+- **Automated verification.** `node --test tests/*.test.cjs tests/technique-regression.cjs` passed all 13 checks. `tests/lesson-builder.browser.cjs` passed in headless Chromium, using a 768 × 1024 touch viewport and a 390 px layout check. The browser workflow created an eight-bar chart with accompaniment, compared full saved snapshots on opening and saving the structured and song starter lessons, rejected invalid chord and ending input with the chart intact, verified cancel, and ran unsaved demo start/stop and export/import inspection. A synthetic fill fixture added exactly two attacks with the intended pitches, start and end times. All other hits, harmonies, held bass, the final bar, hints, plans, practice history and the stored recording snapshot matched the baseline.
+- **Delivery gates.** App shell and offline cache are version 46. GitHub Pages publication is tracked separately from the repository change. Physical iPad acceptance is open. Edit the private Imagine lesson in place, select only the intended F-fill bars, audition through the following bar, save and verify the final-bar exception. No private lesson content was used as a repository fixture.
 
 ## Harmonic representation and held-note guidance — Release 45 (7 December 2026)
 

@@ -123,3 +123,30 @@ label > input:is([type=checkbox],[type=radio]) { width:auto; flex:none; margin:0
     .studio-grid > label:has(> input[type=checkbox]) { margin-top:4px; }
 }
 .practice-actions > label + button { margin-top:12px; }
+
+/* Lesson builder */
+#studioEditor .builder-tabs { margin-block: 0 12px; }
+#studioEditor .builder-tabs button,
+#studioEditor #variationForm button,
+#editorChartBody [data-chart-bar] { min-height: 44px; }
+#studioEditor [hidden] { display: none !important; }
+#variationForm { padding: clamp(10px, 2vw, 20px); }
+#variationForm details,
+#studioFields > details { margin-block: 12px; }
+#variationForm summary,
+#studioFields > details > summary { display: list-item; align-content: center; min-height: 44px; cursor: pointer; }
+#editorChartBody .chart-lines { margin-block: 12px; }
+#editorChartBody [aria-pressed="true"] { background: #e3eee5; }
+#editorChartBody [aria-current="true"] { outline: 2px solid #245c4c; outline-offset: -2px; }
+#builderChartError:not(:empty) { color: #8b3226; }
+#builderGuidance > div,
+[data-fill-review] { overflow-x: auto; }
+#editorChartBody [data-builder-number] { position: relative; }
+#editorChartBody [data-builder-number]::before {
+    content: attr(data-builder-number);
+    position: absolute;
+    inset: 1px auto auto 4px;
+    font-size: .7rem;
+    color: #52665d;
+}
+#editorChartBody [data-builder-number] .chart-ending { padding-inline-start: 1.6rem; min-height: 1.15rem; }
