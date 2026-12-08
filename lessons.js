@@ -879,13 +879,19 @@ const Studio = (() => {
                 const amount = event.rawDurationAmount ?? event.durationAmount ?? event.ticks / (unit === 'bars' ? bar : unit === 'beats' ? M.units[item.beatUnit] : M.units[unit] || 1);
                 const base = (event.octave+1)*12 + M.parseNote(event.chord.root).chromatic;
                 const pitches = event.custom?.map(distance => M.pitchName(base+distance,item.key) + (Math.floor((base+distance)/12)-1)).join(' ');
+                const voicing = event.rawInversion ?? (event.custom ? 'custom' : event.inversion);
                 return `<fieldset data-event="${i}" hidden><legend data-event-label>Chord</legend><div class="studio-grid">
                     ${chordPicker('chord','Chord symbol',event.rawChord ?? (event.chord.root + event.chord.quality),'chord-options-'+i)}
                     </div><details><summary>Accompaniment and voicing</summary><div class="studio-grid voicing-grid">
                     ${input('bass','Bass note (blank uses chord root)',event.bass)}
                     ${input('bassOctave','Bass octave (blank uses lesson default)',event.bassOctave ?? '','number','min="0" max="6" step="1"')}
-                    ${sel('inversion','Right-hand voicing',[[0,'Root position'],[1,'First inversion'],[2,'Second inversion'],[3,'Third inversion'],['custom','Custom notes']],event.rawInversion ?? (event.custom ? 'custom' : event.inversion))}
-                    ${input('pitches','Custom notes (e.g. F#4 A4 C5)',event.rawPitches ?? pitches)}
+                    <div class="right-hand-voicing">
+                        ${sel('inversion','Right-hand voicing',[[0,'Root position'],[1,'First inversion'],[2,'Second inversion'],[3,'Third inversion'],['custom','Custom notes']],voicing)}
+                        <fieldset data-custom-notes ${voicing === 'custom' ? '' : 'hidden'}>
+                            <legend>Custom notes</legend>
+                            ${input('pitches','Notes with octaves',event.rawPitches ?? pitches,'text','placeholder="F#4 A4 C5"')}
+                        </fieldset>
+                    </div>
                     ${input('octave','Chord-root octave',event.octave,'number','min="0" max="8"')}
                     ${input('amount','Duration',amount,'number','min=".001" step="any"')}
                     ${sel('unit','Duration unit',durations,unit)}
@@ -1507,6 +1513,7 @@ const Studio = (() => {
         const lastValid = editor.chordSummaries ||= new WeakMap();
         for (const row of host.querySelectorAll('[data-event]')) {
             const draft = events[Number(row.dataset.event)];
+            row.querySelector('[data-custom-notes]').hidden = row.querySelector('[data-field="inversion"]').value !== 'custom';
             const preview = row.querySelector('[data-chord-preview]');
             const summary = row.querySelector('[data-chord-summary]');
             const stale = row.querySelector('[data-chord-stale]');
