@@ -10,6 +10,78 @@ const PianoInstrument = (() => {
     let fallbackPreference = 'synth';
     const voices = new Set();
 
+    const volumeKey = 'piano-studio:volume';
+    const defaultVolumes = {piano:1, metronome:.65};
+    const volumes = {...defaultVolumes};
+    try {
+        const saved = JSON.parse(localStorage.getItem(volumeKey));
+        for (const source of Object.keys(volumes)) {
+            const value = saved?.[source];
+            if (Number.isFinite(value) && value >= 0 && value <= 1) volumes[source] = value;
+        }
+    } catch {}
+
+    const calibration = {synth:.40, grand:1.70};
+    let mixer;
+
+    function outputs(context) {
+        if (mixer?.context === context) return mixer;
+        const piano = context.createGain();
+        const metronome = context.createGain();
+        piano.gain.value = volumes.piano;
+        metronome.gain.value = volumes.metronome;
+
+        // Leave headroom for an accented click (.14) even at full piano volume.
+        const limiter = context.createWaveShaper();
+        limiter.curve = Float32Array.from({length:2049}, (_, index) => {
+            const value = index / 1024 - 1;
+            const magnitude = Math.abs(value);
+            return magnitude <= .7 ? value :
+                Math.sign(value) * (.7 + .14 * (1 - Math.exp(-(magnitude - .7) / .14)));
+        });
+        limiter.connect(piano);
+        piano.connect(context.destination);
+        metronome.connect(context.destination);
+
+        const instrumentInput = level => {
+            const input = context.createGain();
+            input.gain.value = level;
+            input.connect(limiter);
+            return input;
+        };
+        mixer = {context, piano, metronome,
+            synth:instrumentInput(calibration.synth), grand:instrumentInput(calibration.grand)};
+        return mixer;
+    }
+
+    function volumeControls(includePiano = true) {
+        const control = (source, label) => `<label>${label}
+            <input type="range" data-audio-volume="${source}" min="0" max="1" step=".05" value="${volumes[source]}">
+        </label>`;
+        return (includePiano ? control('piano', 'Piano volume') : '') +
+            control('metronome', 'Metronome volume');
+    }
+
+    function connectVolumes(host) {
+        for (const control of host.querySelectorAll('[data-audio-volume]')) {
+            control.oninput = () => {
+                const source = control.dataset.audioVolume;
+                volumes[source] = control.valueAsNumber;
+                const parameter = mixer?.[source].gain;
+                if (parameter) parameter.setTargetAtTime(volumes[source], mixer.context.currentTime, .008);
+                for (const peer of document.querySelectorAll(`[data-audio-volume="${source}"]`)) {
+                    if (peer !== control) peer.value = volumes[source];
+                }
+                try { localStorage.setItem(volumeKey, JSON.stringify(volumes)); }
+                catch {}
+            };
+        }
+    }
+
+    function click(context, frequency, start, level) {
+        strike(outputs(context).metronome, frequency, start, start + .045, level, .009);
+    }
+
     function preference() {
         try { return localStorage.getItem(preferenceKey) || fallbackPreference; }
         catch { return fallbackPreference; }
@@ -136,15 +208,18 @@ const PianoInstrument = (() => {
         return {C:0,D:2,E:4,F:5,G:7,A:9,B:11}[letter] + Number(Boolean(sharp)) + 12 * (Number(octave) + 1);
     }
 
-    const synth = {
-        note(note, start, end, velocity) {
-            const hz = 440 * 2 ** ((midi(note) - 69) / 12);
-            strike(hz, start, end, velocity, 1.8);
-            strike(hz * 2.002, start, end, velocity * .42, .55);
-            strike(hz * 3.009, start, end, velocity * .19, .20);
-            strike(hz * 4.026, start, end, velocity * .09, .08);
-        }
-    };
+    function synthesizer(context) {
+        const output = outputs(context).synth;
+        return {
+            note(note, start, end, velocity) {
+                const hz = 440 * 2 ** ((midi(note) - 69) / 12);
+                strike(output, hz, start, end, velocity, 1.8);
+                strike(output, hz * 2.002, start, end, velocity * .42, .55);
+                strike(output, hz * 3.009, start, end, velocity * .19, .20);
+                strike(output, hz * 4.026, start, end, velocity * .09, .08);
+            }
+        };
+    }
 
     function cancel(voice, time) {
         if (voice.end <= time) return;
@@ -160,18 +235,9 @@ const PianoInstrument = (() => {
         voice.cancelAt = time;
     }
 
-    let output;
     function sampler(context, samples) {
-        if (output?.context !== context) {
-            output = context.createWaveShaper();
-            // Preserve normal levels and limit stacked voices without look-ahead delay.
-            output.curve = Float32Array.from({length:2049}, (_, index) => {
-                const value = index / 1024 - 1;
-                const excess = Math.max(0, Math.abs(value) - .7);
-                return value - Math.sign(value) * 1.5 * excess ** 2;
-            });
-            output.connect(context.destination);
-        }
+        const output = outputs(context).grand;
+        const synth = synthesizer(context);
         return {
             note(note, start, keyUp, velocity) {
                 const pitch = midi(note);
@@ -225,12 +291,12 @@ const PianoInstrument = (() => {
     }
 
     async function prepare(context, report) {
-        if (preference() !== 'grand') return synth;
+        if (preference() !== 'grand') return synthesizer(context);
         report('Preparing acoustic piano…');
         try {
             const pack = await manifest();
             const {token} = await readStatus(pack);
-            if (!token) throw Error('Install the acoustic piano in Data & review.');
+            if (!token) throw Error('Install the acoustic piano in Settings.');
             if (prepared?.token !== token || prepared.context !== context) {
                 if (preparing?.token !== token || preparing.context !== context) {
                     const request = {token, context};
@@ -251,9 +317,9 @@ const PianoInstrument = (() => {
             return sampler(context, prepared.samples);
         } catch (error) {
             prepared = undefined;
-            report('Acoustic piano unavailable. Using synthesized piano. ' +
-                (error.name === 'EncodingError' ? 'Reinstall it in Data & review.' : error.message));
-            return synth;
+            report('Acoustic piano unavailable. Using synthesised piano. ' +
+                (error.name === 'EncodingError' ? 'Reinstall it in Settings.' : error.message));
+            return synthesizer(context);
         }
     }
 
@@ -266,13 +332,18 @@ const PianoInstrument = (() => {
     async function mount(host) {
         if (!host) return;
         host.innerHTML = `<h3>Piano sound</h3>
-            <label for="pianoChoice">Demo instrument</label>
+            <label for="pianoChoice">Playback instrument</label>
             <select id="pianoChoice">
-                <option value="synth">Synthesized piano</option>
+                <option value="synth">Synthesised piano</option>
                 <option value="grand">Acoustic grand</option>
             </select>
+            <p id="pianoDescription"></p>
+            <div class="studio-grid">${volumeControls()}</div>
             <div class="row" style="margin-top:12px">
                 <button id="pianoPreview">Preview selected piano</button>
+            </div>
+            <h4>Acoustic sample pack</h4>
+            <div class="row">
                 <button id="pianoDownload" hidden></button>
                 <button id="pianoCancel" class="alt" hidden>Cancel download</button>
                 <button id="pianoRemove" class="alt" hidden>Remove downloads</button>
@@ -290,12 +361,23 @@ const PianoInstrument = (() => {
         const remove = host.querySelector('#pianoRemove');
         const availability = host.querySelector('#pianoAvailability');
         const previewMessage = host.querySelector('#pianoPreviewMessage');
+        connectVolumes(host);
+        const description = host.querySelector('#pianoDescription');
+        let size;
+        function describeInstrument() {
+            description.textContent = choice.value === 'grand'
+                ? 'Based on recordings of a real acoustic grand piano. Requires an optional ' +
+                    (size ? size + ' sample download' : 'sample download') + ' for offline playback.'
+                : 'Electronically generated piano sound. No additional download required.';
+        }
         choice.value = preference();
+        describeInstrument();
         setMessage(message);
         choice.onchange = () => {
             stopAudio();
             previewMessage.textContent = '';
             fallbackPreference = choice.value;
+            describeInstrument();
             if (choice.value === 'synth') {
                 prepared = undefined;
                 preparing = undefined;
@@ -327,7 +409,8 @@ const PianoInstrument = (() => {
         };
         try {
             const pack = await manifest();
-            const size = (pack.downloadBytes / 1e6).toFixed(2) + ' MB';
+            size = (pack.downloadBytes / 1e6).toFixed(2) + ' MB';
+            describeInstrument();
             async function refresh() {
                 const {count, token} = await readStatus(pack);
                 if (!host.isConnected) return;
@@ -377,7 +460,7 @@ const PianoInstrument = (() => {
                         controller.signal.throwIfAborted();
                         if (reinstall) await clearDownloads();
                         await install(pack, ac, controller.signal);
-                        setMessage('Acoustic piano installed. Select Acoustic grand to use it in demos.');
+                        setMessage('Acoustic piano installed. Select Acoustic grand to use it for piano playback.');
                     }, controller);
                 } catch (error) {
                     setMessage(error.message);
@@ -408,7 +491,15 @@ const PianoInstrument = (() => {
         stop();
         await clearDownloads();
         localStorage.removeItem(preferenceKey);
+        localStorage.removeItem(volumeKey);
+        Object.assign(volumes, defaultVolumes);
+        fallbackPreference = 'synth';
+        if (mixer) {
+            for (const source of Object.keys(volumes)) {
+                mixer[source].gain.setTargetAtTime(volumes[source], mixer.context.currentTime, .008);
+            }
+        }
     }
 
-    return {prepare, stop, mount, reset};
+    return {prepare, stop, mount, reset, click, volumeControls, connectVolumes};
 })();

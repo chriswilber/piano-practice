@@ -47,7 +47,7 @@ The player provides count-in, metronome, demo, per-hand playback, progress and c
 
 Full JSON backups move or restore the device's data, including saved recordings where present. Restore explicitly replaces the destination's data. Content JSON is a separate exchange format for lessons, rhythms and plans with their dependencies. It previews changes, keeps existing IDs by default and requires explicit replacement for differing records. Review text is for sharing feedback and excludes audio. The [content schema](../content-schema.json) and [example](../example-content.json) are the authoring references.
 
-Demos use the optional sampled acoustic piano with local caching and oscillator synthesis as a fallback. Both use the same Web Audio transport. Note onset, key hold, acoustic release and pedal state are separate controls. Sample assets are application resources and stay outside practice backups. The [implementation plan](IMPLEMENTATION-PLAN.md) defines the scope and acceptance for this proposal.
+All generated piano playback uses the selected synthesised or sampled instrument through the shared Web Audio transport. The optional acoustic pack is stored in IndexedDB for offline use, with synthesis as a fallback. Per-instrument calibration feeds a common piano peak limiter and piano volume control. Metronome and count-in clicks have a separate volume control. The same local preferences are available in Settings and Playback settings, and changes are smoothed on the running audio graph. The transport still owns timing and note duration. Microphone capture remains independent of the output mixer. See [instrument audio and calibration](design/instrument-audio.md) for the signal path and verification.
 
 ## Working across chats
 

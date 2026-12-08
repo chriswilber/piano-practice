@@ -1,5 +1,11 @@
 # Piano Practice Studio implementation plan
 
+## Release 55 — instrument audio and volume (8 December 2026)
+
+Estimated 6 PTUs before editing. Two each for signal routing and calibration, preferences and sample status, and verification and release. Both instruments share a calibrated piano path. Piano and click volumes persist locally and can be adjusted during playback. Settings shows the selected instrument description and acoustic sample status separately. Application and service worker cache version 55 ship together.
+
+The existing Node regressions and Chromium lesson-builder, audio, offline and fake-microphone checks passed. Physical iPad listening and acceptance remain with the user. The [audio design and verification record](design/instrument-audio.md) includes measurements and the outstanding listening checks.
+
 ## Next priority — chart-first lesson builder (8 December 2026)
 
 [Lesson builder design and acceptance](design/lesson-builder.md) is delivered in Release 46. Estimated 9 PTUs before implementation: 3 for chart navigation and lossless draft validation, 4 for contextual editing, presentation and multi-bar fills, and 2 for regression and release. The v4 resolver and scheduler are reused.

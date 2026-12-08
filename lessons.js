@@ -1564,7 +1564,7 @@ const Studio = (() => {
             variation:lesson.variations[editor.variation].id,key:chart.key,rh:'',lh:'',tempo:chart.tempo};
         const section = {studio:{lesson:withTechniques(lesson),stage,rhythms:current().rhythms}};
         const previewState = {section,result:{settings:M.copy(stage),completed:0,activeSeconds:0,elapsedSeconds:0},
-            sharedChart:true,activity:'demo',volume:.65,click:true,subdivide:false,loop:false,first,last,locked:chord};
+            sharedChart:true,activity:'demo',click:true,subdivide:false,loop:false,first,last,locked:chord};
         panel.innerHTML = playerMarkup(section,previewState);
         connectPlayer(previewState);
         panel.querySelector('[data-action="start"]').click();
@@ -1860,7 +1860,7 @@ const Studio = (() => {
         const host = $('studioPreview');
         host.innerHTML = `<h3>Preview · ${esc(stage.name)}</h3><div></div>`;
         const section = {studio:{lesson:item,stage,rhythms}};
-        const previewState = {section,result:{settings:M.copy(stage),completed:0,activeSeconds:0,elapsedSeconds:0},activity:'demo',volume:.65,click:true,subdivide:false,loop:false};
+        const previewState = {section,result:{settings:M.copy(stage),completed:0,activeSeconds:0,elapsedSeconds:0},activity:'demo',click:true,subdivide:false,loop:false};
         host.lastElementChild.innerHTML = playerMarkup(section,previewState);
         connectPlayer(previewState);
     }
@@ -1881,7 +1881,7 @@ const Studio = (() => {
         previewStage(lesson,stage,[item]);
     }
 
-    function createTransport({score,stage,sound,volume,click,subdivide,loop,initial,restartAtBar,resumeHolds,clickMetre,clickTempo,update,played,report}) {
+    function createTransport({score,stage,sound,click,subdivide,loop,initial,restartAtBar,resumeHolds,clickMetre,clickTempo,update,played,report}) {
         const music = score.playbackHits ?? (score.ticks ? M.hits(score) : []);
         const tickSeconds = score.secondsPerTick || 1;
         const count = score.countTicks;
@@ -1926,10 +1926,9 @@ const Studio = (() => {
                     const step = repeatClickGrid && clickIndex >= 0 ? clickIndex%cycleSteps : clickIndex;
                     const accent = step % stepsPerBar === 0;
                     const main = step % stepsPerBeat === 0;
-                    if (volume && (nextClick < musicFrom || click)) {
+                    if (nextClick < musicFrom || click) {
                         const at = origin + nextClick*tickSeconds;
-                        if (at >= ac.currentTime-.01) strike(accent ? 1550 : main ? 1000 : 650,at,at+.045,
-                            volume*(main ? .14 : .054),.009);
+                        if (at >= ac.currentTime-.01) PianoInstrument.click(ac,accent ? 1550 : main ? 1000 : 650,at,main ? .14 : .054);
                     }
                 }
             }
@@ -2196,7 +2195,7 @@ const Studio = (() => {
             active.stageResults ||= [];
             const result = active.stageResults[idx] ||= {settings:M.copy(section.studio.stage),completed:0,retries:0,
                 confirmed:false,activeSeconds:0,elapsedSeconds:0};
-            player = {session:active,index:idx,result,section,volume:.65,click:true,subdivide:false,loop:false,
+            player = {session:active,index:idx,result,section,click:true,subdivide:false,loop:false,
                 activity:'play',handMode:'both',phase:'stopped',first:0,repetitions:0,timedClick:false,clickMetre:'4/4',clickTempo:section.studio.stage.tempo || 60,seen:Date.now()};
         }
         player.seen ||= Date.now();
@@ -2279,13 +2278,13 @@ const Studio = (() => {
                     musicalChoice('variation','Voicing variation') + musicalChoice('rh','Right-hand rhythm') +
                     musicalChoice('lh','Left-hand rhythm')}
                 ${sel('mode','Rhythm mode',[['authored','Authored arrangement'],['block','Block chords at each harmonic change']],stage.mode)}
-                ${input('volume','Metronome volume',state.volume,'range','min="0" max="1" step=".05"')}
+                ${PianoInstrument.volumeControls()}
                 ${check('subdivide','Click subdivisions',state.subdivide)}
                 </div></details>` : `<details><summary>Metronome settings</summary><div class="studio-grid">
                 ${check('timedClick','Play metronome during practice',state.timedClick)}
                 ${sel('clickMetre','Metre',metrePairs,state.clickMetre)}
                 ${input('clickTempo','Tempo (BPM)',state.clickTempo,'number','min="30" max="240"')}
-                ${input('volume','Metronome volume',state.volume,'range','min="0" max="1" step=".05"')}
+                ${PianoInstrument.volumeControls(false)}
                 ${check('subdivide','Click subdivisions',state.subdivide)}
                 </div></details>`}
             ${previewState ? '' : `<div class="studio-grid">${input('completed','Cycles I completed',state.result.completed,'number','min="0" step="1"')}
@@ -2312,6 +2311,7 @@ const Studio = (() => {
     function connectPlayer(previewState) {
         const host = $('studioPlayer');
         if (!host) return;
+        PianoInstrument.connectVolumes(host);
         const state = previewState || player;
         const {lesson:item,rhythms,stage:prescribed} = state.section.studio;
         const stage = state.result.settings;
@@ -2481,7 +2481,7 @@ const Studio = (() => {
                 }
                 if (['tempo','clickTempo'].includes(name)) M.need(M.number(value,30,240),'Choose a tempo between 30 and 240 BPM.');
                 if (name === 'repetitions') M.need(Number.isInteger(value) && value >= 0,'Enter a non-negative repetition count.');
-                if (['activity','handMode','repetitions','loop','volume','click','subdivide','timedClick','clickMetre','clickTempo'].includes(name)) state[name] = value;
+                if (['activity','handMode','repetitions','loop','click','subdivide','timedClick','clickMetre','clickTempo'].includes(name)) state[name] = value;
                 else {
                     if (['variation','rh','lh'].includes(name)) {
                         state.overrides ||= {};
@@ -2535,7 +2535,7 @@ const Studio = (() => {
                     if (!used.some(x=>JSON.stringify(x)===JSON.stringify(stage))) used.push(M.copy(stage));
                 }
                 state.phase = 'running'; controls();
-                transport = createTransport({score:slice,stage:prescription,sound,volume:state.volume,
+                transport = createTransport({score:slice,stage:prescription,sound,
                     click:score.ticks ? state.click : state.timedClick,subdivide:state.subdivide,
                     clickMetre:state.clickMetre,clickTempo:state.clickTempo,loop:state.loop,
                     initial:resume ? position : undefined,resumeHolds:true,

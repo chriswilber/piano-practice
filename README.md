@@ -145,14 +145,21 @@ offers a transposed voicing stage, a passing bass note, and a four-bar D chord.
 - [Implementation plan](docs/IMPLEMENTATION-PLAN.md) tracks current status, priorities and acceptance criteria.
 - [Decisions](docs/DECISIONS.md) records significant choices and their rationale.
 
-### Demo piano sound
+### Piano sound and volume
 
-Open **Settings → Piano sound** to download the optional acoustic grand
-(2.41 MB), select it for demos, or preview either instrument. After installation
-the samples play offline in the same browser or installed app. Browser storage
-can be cleared or evicted. If that happens, demos use synthesis and tell you
-that the acoustic pack is unavailable. You can resume a partial download,
-reinstall the pack, or remove it here. Practice backups exclude the instrument.
+Choose an instrument under **Settings → Piano sound** and preview it there.
+The synthesised piano requires no additional download. Acoustic grand uses
+recordings of a real piano and needs the optional sample pack for offline
+playback. Settings shows its download size and installation status. You can
+resume, cancel, reinstall or remove the pack, and switching to the synthesised
+piano keeps any samples already installed. If the acoustic samples are
+unavailable, playback uses synthesis and displays a message.
+
+**Piano volume** and **Metronome volume** are also available under **Playback
+settings**. Set either slider to its minimum to mute that sound. Metronome
+volume includes the count-in. These preferences stay on the device and apply
+across practice, demonstration and previews. Practice backups exclude the
+instrument samples and volume preferences.
 
 [Sample attribution and licence](audio/salamander-v1/ATTRIBUTION.md)
 

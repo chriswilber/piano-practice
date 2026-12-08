@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const {chromium} = require('playwright');
 
 async function run() {
-    const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH,headless:true,args:['--no-sandbox']});
+    const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH,headless:true,args:['--no-sandbox','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']});
     try {
         const page = await browser.newPage({viewport:{width:768,height:1024},hasTouch:true,serviceWorkers:'block',acceptDownloads:true});
         page.setDefaultTimeout(4000);
@@ -146,6 +146,18 @@ async function run() {
         await action('audition-passage').click();
         await page.waitForFunction(() => window.previewPitches.length > 0);
         await playingChord.waitFor();
+        const playbackSettings = transportPanel.locator('#studioPlaybackSettings');
+        await playbackSettings.locator('summary').click();
+        const pianoVolume = playbackSettings.getByRole('slider',{name:'Piano volume'});
+        const metronomeVolume = playbackSettings.getByRole('slider',{name:'Metronome volume'});
+        assert.ok(await pianoVolume.isEnabled());
+        assert.ok(await metronomeVolume.isEnabled());
+        await pianoVolume.press('Home');
+        await metronomeVolume.press('End');
+        assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('piano-studio:volume'))),
+            {piano:0,metronome:1});
+        assert.ok(await stopPreview.isEnabled(),'volume adjustments must leave playback running');
+
         assert.equal(await page.locator('#studioChart').count(),0,'editor playback must use the builder chart');
         assert.equal(await chartBars.count(),4);
         assert.equal(await page.locator('#editorChartBody [aria-current="true"]').getAttribute('data-chart-bar'),'2');
@@ -286,6 +298,43 @@ async function run() {
         assert.deepEqual(authoredEvents[7].custom,[4,7,12,14]);
         assert.equal(authoredEvents[7].chord.quality,'add9');
         assert.deepEqual(authoredEvents[7].harmonyChanges[0],{offset:192,chord:{root:'G',quality:''},bass:'B'});
+        await page.evaluate(() => go('Rhythm library'));
+        await page.locator('.library-list article').filter({hasText:'Created from the lesson'})
+            .getByRole('button',{name:'Edit',exact:true}).click();
+        await page.getByRole('button',{name:'Preview rhythm',exact:true}).click();
+        const rhythmPreview = page.locator('#studioPreview #studioPlayer');
+        await rhythmPreview.locator('#studioPlaybackSettings summary').click();
+        assert.equal(await rhythmPreview.getByRole('slider',{name:'Piano volume'}).inputValue(),'0');
+        assert.equal(await rhythmPreview.getByRole('slider',{name:'Metronome volume'}).inputValue(),'1');
+        await page.evaluate(() => { window.previewPitches.length = 0; });
+        await rhythmPreview.locator('[data-action=start]').click();
+        await page.waitForFunction(() => window.previewPitches.length > 0);
+        await page.evaluate(() => go('Lesson library'));
+        const lessonRow = page.locator('.library-list article').filter({hasText:'Eight-bar chart'});
+        await lessonRow.getByRole('button',{name:'Practise',exact:true}).click();
+        const practice = page.locator('#studioPlayer');
+        const settings = practice.locator('#studioPlaybackSettings');
+        await settings.locator('summary').click();
+        assert.equal(await settings.getByRole('slider',{name:'Piano volume'}).inputValue(),'0');
+        await settings.locator('[data-field=count]').selectOption('1');
+        await settings.locator('[data-field=click]').uncheck();
+        await page.evaluate(() => {
+            window.practiceClicks = 0;
+            const click = PianoInstrument.click;
+            PianoInstrument.click = (...args) => { window.practiceClicks++; return click(...args); };
+        });
+        await practice.locator('[data-action=record]').click();
+        await page.waitForFunction(() => capture?.recorder?.state === 'recording' && window.practiceClicks > 0);
+        await settings.getByRole('slider',{name:'Piano volume'}).press('End');
+        await settings.getByRole('slider',{name:'Metronome volume'}).press('Home');
+        assert.equal(await page.evaluate(() => capture.recorder.state),'recording');
+        await practice.locator('[data-action=pause]').click();
+        await page.waitForFunction(() => capture?.recorder?.state === 'paused');
+        await practice.locator('[data-action=pause]').click();
+        await page.waitForFunction(() => capture?.recorder?.state === 'recording');
+        await practice.locator('[data-action=stop]').click();
+        await page.locator('#sectionPlayback audio').waitFor();
+        assert.match(await page.locator('#sectionPlayback audio').getAttribute('src'),/^data:audio/);
         assert.deepEqual(errors,[]);
         console.log('Browser lesson builder regression passed.');
     } finally {
