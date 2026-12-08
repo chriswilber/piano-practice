@@ -4,6 +4,10 @@
 
 [Lesson builder design and acceptance](design/lesson-builder.md) is delivered in Release 46. Estimated 9 PTUs before implementation: 3 for chart navigation and lossless draft validation, 4 for contextual editing, presentation and multi-bar fills, and 2 for regression and release. The v4 resolver and scheduler are reused.
 
+### Release 50 — live chord summaries (8 December 2026)
+
+Accompaniment and voicing edits read the changed field directly, including fields nested in a disclosure. The chord summary is generated on creation and refreshed from valid draft settings. Invalid edits retain the last valid summary with a separate error. Chromium verified initial generation, bass and inversion edits, invalid duration recovery, and persistence of a custom voicing. All 13 existing engine and content tests passed.
+
 ### Release 49 — chord suggestions in the symbol field (8 December 2026)
 
 The symbol field filters suggestions directly for opening chords and harmony changes. The list overlays the form without moving other controls. It supports touch, arrow keys, Enter and Escape. Direct entry is available, and incomplete searches are validated on leaving the field. Chromium coverage checks the field position, keyboard selection, touch selection and saved slash chords. All 13 existing engine and content tests passed.

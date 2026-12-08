@@ -341,7 +341,10 @@ const Studio = (() => {
 
     function fieldReader(host, key, fallback='') {
         const field = host.querySelector(':scope > [data-field="' + key + '"], :scope > label > [data-field="' + key + '"], :scope > .studio-grid > label > [data-field="' + key + '"]');
-        if (!field) return fallback;
+        return field ? controlValue(field) : fallback;
+    }
+
+    function controlValue(field) {
         if (field.type === 'checkbox') return field.checked;
         if (field.multiple) return [...field.selectedOptions].map(option => option.value);
         if (field.type === 'number') return field.value === '' ? 0 : Number(field.value);
@@ -883,7 +886,9 @@ const Studio = (() => {
                     ${rhythmFields(event,'Span override')}
                     ${sel('phase','Rhythm phase',[['restart','Restart at span start'],['continue','Continue active pattern']],event.phase)}
                     </div>${check('carry','Let a sustained note cross into the next span',event.carry)}
-                    </details><p data-chord-preview class="muted" aria-live="polite"></p>
+                    </details><p data-chord-preview class="muted" aria-live="polite">
+                        <span data-chord-stale hidden>Last valid · </span><span data-chord-summary></span>
+                    </p><p data-chord-error class="chart-review" role="status" hidden></p>
                     <details><summary>Playing instructions</summary>${area('instructions','Playing instructions',event.instructions)}</details>
                     <details ${(event.rawHarmonyChanges ?? event.harmonyChanges)?.length ? 'open' : ''}>
                     <summary>Harmony changes within this chord</summary>
@@ -1164,17 +1169,17 @@ const Studio = (() => {
         const field = control.dataset.field;
         const variation = item.variations[editor.variation];
         const part = variation?.sections[editor.part];
-        const read = host => fieldReader(host,field);
+        const value = controlValue(control);
         const layout = control.closest('#chartLayout');
         if (layout) {
-            const value = read(layout).trim();
-            const values = value.split(/[ ,]+/).filter(Boolean);
+            const text = value.trim();
+            const values = text.split(/[ ,]+/).filter(Boolean);
             const chart = {...variation.chart,[field]:field === 'endings' ? values.map(entry => {
                 const [bar,number] = /^\d+:\d+$/.test(entry) ? entry.split(':').map(Number) : [];
                 return {bar,number};
             }) : values.map(Number)};
             variation.chart = chart;
-            editor.layoutDraft = {...editor.layoutDraft,[field]:value};
+            editor.layoutDraft = {...editor.layoutDraft,[field]:text};
             return;
         }
         if (field === 'assistanceDefault') {
@@ -1185,7 +1190,7 @@ const Studio = (() => {
         const stageNode = control.closest('[data-stage]');
         if (stageNode) {
             const stage = item.stages[Number(stageNode.dataset.stage)];
-            stage[field] = field === 'count' ? Number(read(stageNode)) : read(stageNode);
+            stage[field] = field === 'count' ? Number(value) : value;
             if (field === 'variation') {
                 const selected = M.effectiveVariation(item,stage);
                 stage.section = '';
@@ -1207,14 +1212,11 @@ const Studio = (() => {
             } else {
                 const raw = {figures:'rawFigures',chord:'rawChord',inversion:'rawInversion',pitches:'rawPitches',
                     unit:'rawDurationUnit',amount:'rawDurationAmount'};
-                event[raw[field] || field] = field === 'chord' ? control.value :
-                    field === 'bassOctave' && control.value === '' ? null : read(node);
+                event[raw[field] || field] = field === 'bassOctave' && control.value === '' ? null : value;
             }
             return;
         }
         const parent = control.closest('#partForm') ? part : control.closest('#variationForm') ? variation : item;
-        const value = control.type === 'checkbox' ? control.checked : control.multiple ?
-            [...control.selectedOptions].map(option => option.value) : control.type === 'number' ? Number(control.value) : control.value;
         parent[field] = field === 'keys' ? value.split(/[ ,]+/).filter(Boolean) : field === 'count' ? Number(value) : value;
         if (field === 'key' || field === 'keys') {
             try {
@@ -1489,22 +1491,37 @@ const Studio = (() => {
         const events = item.variations[editor.variation].sections[editor.part].events;
         const metre = M.metres[item.metre];
         let start = 0;
+        const lastValid = editor.chordSummaries ||= new WeakMap();
         for (const row of host.querySelectorAll('[data-event]')) {
+            const draft = events[Number(row.dataset.event)];
             const preview = row.querySelector('[data-chord-preview]');
+            const summary = row.querySelector('[data-chord-summary]');
+            const stale = row.querySelector('[data-chord-stale]');
+            const issue = row.querySelector('[data-chord-error]');
             try {
-                const event = cleanEvent(M.copy(events[Number(row.dataset.event)]),item);
+                const event = cleanEvent(M.copy(draft),item);
                 const notes = M.eventNotes(event,item,M.parseNote(item.key).name);
                 M.resolveFigures(event,notes);
                 M.techniqueFigures(event,notes,current().techniques || []);
                 const where = start === null ? '' : ' · Bar ' + (Math.floor(start / metre.bar)+1) +
                     ', beat ' + beatText(1 + (start % metre.bar)/metre.beat);
-                preview.innerHTML = `<b>${esc(notes.name)}</b> · Bass ${esc(notes.bassName)} ·
+                summary.innerHTML = `<b>${esc(notes.name)}</b> · Bass ${esc(notes.bassName)} ·
                     RH ${notesText(notes.rh,notes.rootPc,item.key)} ·
                     ${esc(beatText(event.ticks/M.units[item.beatUnit]))} tempo beats${where}${event.figures?.length ?
                     ' · ' + event.figures.length + ' timed figure(s)' : ''}`;
+                lastValid.set(draft,summary.innerHTML);
+                preview.hidden = false;
+                stale.hidden = true;
+                issue.hidden = true;
+                issue.textContent = '';
                 if (start !== null) start += event.ticks;
             } catch (error) {
-                preview.textContent = error.message;
+                const previous = lastValid.get(draft);
+                summary.innerHTML = previous || '';
+                preview.hidden = !previous;
+                stale.hidden = false;
+                issue.textContent = error.message;
+                issue.hidden = false;
                 start = null;
             }
         }

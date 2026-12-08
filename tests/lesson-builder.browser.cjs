@@ -55,6 +55,33 @@ async function run() {
         assert.deepEqual(await stored(),stateBefore,'opening and saving stored lessons must preserve the full snapshot');
 
         await open('Test fill and held bass');
+        const openingChord = page.locator('#partForm [data-event]:visible');
+        const preview = openingChord.locator('[data-chord-preview]');
+        const fields = openingChord.locator('.voicing-grid');
+        const issue = openingChord.locator('[data-chord-error]');
+        const previewSummary = () => preview.locator('[data-chord-summary]').textContent();
+        await openingChord.getByText('Accompaniment and voicing',{exact:true}).click();
+        const initialSummary = await previewSummary();
+        assert.match(initialSummary,/Cadd9.*Bar 1, beat 1/s);
+        await fields.locator('[data-field=inversion]').selectOption('1');
+        const revisedSummary = await previewSummary();
+        assert.notEqual(revisedSummary,initialSummary);
+        await fields.locator('[data-field=bass]').fill('E');
+        assert.match(await previewSummary(),/Bass E/);
+        await fields.locator('[data-field=bass]').fill('');
+        assert.equal(await previewSummary(),revisedSummary);
+        assert(await issue.isHidden());
+        await fields.locator('[data-field=amount]').fill('1');
+        await fields.locator('[data-field=unit]').selectOption('beats');
+        assert.equal(await previewSummary(),revisedSummary);
+        assert(await preview.locator('[data-chord-stale]').isVisible());
+        assert.match(await issue.textContent(),/harmonyChanges/i);
+        await fields.locator('[data-field=unit]').selectOption('bars');
+        assert(await preview.locator('[data-chord-stale]').isHidden());
+        assert(await issue.isHidden());
+        await action('cancel').click();
+        assert.deepEqual(await stored(),stateBefore);
+        await open('Test fill and held bass');
         await action('builder-area:presentation').click();
         await page.getByText('Advanced chart markings',{exact:true}).click();
         const layout = page.locator('#chartLayout');
@@ -131,6 +158,7 @@ async function run() {
         await page.evaluate(() => go('Lesson library'));
         const authoringStarted = Date.now();
         await action('new').click();
+        assert.match(await chord.locator('[data-chord-summary]').textContent(),/C.*RH C4 E4 G4.*Bar 1, beat 1/s);
         await page.locator('[data-field=name]:visible').fill('Eight-bar chart');
         const progression = ['C','Am','F','G','Cadd9','Am','F','Cmaj7'];
         for (const [index,symbol] of progression.entries()) {
@@ -195,6 +223,9 @@ async function run() {
         assert.equal(await override.locator('option:checked').textContent(),'Created from the lesson');
         assert.equal(await page.locator('[data-field="name"]:visible').first().inputValue(),'Eight-bar chart');
         const rhythmId = await override.inputValue();
+        await chord.locator('[data-field=inversion]').selectOption('custom');
+        await chord.locator('[data-field=pitches]').fill('E4 G4 C5 D5');
+        assert.match(await chord.locator('[data-chord-summary]').textContent(),/RH E4 G4 C5 D5/);
         await page.setViewportSize({width:390,height:844});
         assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
         assert(await page.locator('#editorChartBody [data-chart-bar]').first().evaluate(el=>el.getBoundingClientRect().height >= 44));
@@ -206,6 +237,7 @@ async function run() {
         const authoredEvents = authored.variations[0].sections[0].events;
         assert.equal(authoredEvents.length,8);
         assert.equal(authoredEvents[7].lh,rhythmId);
+        assert.deepEqual(authoredEvents[7].custom,[4,7,12,14]);
         assert.equal(authoredEvents[7].chord.quality,'add9');
         assert.deepEqual(authoredEvents[7].harmonyChanges[0],{offset:192,chord:{root:'G',quality:''},bass:'B'});
         assert.deepEqual(errors,[]);
