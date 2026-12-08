@@ -122,6 +122,9 @@ label > input:is([type=checkbox],[type=radio]) { width:auto; flex:none; margin:0
     .studio-grid { grid-template-columns:minmax(0,1fr); row-gap:6px; }
     .studio-grid > label:has(> input[type=checkbox]) { margin-top:4px; }
 }
+@media(min-width:561px) {
+    [data-pedal-row] > button { align-self:end; margin-bottom:4px; }
+}
 .practice-actions > label + button { margin-top:12px; }
 
 /* Lesson builder */
