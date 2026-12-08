@@ -1,5 +1,10 @@
 # Significant design decisions
 
+## Lesson builder priority (8 December 2026)
+
+Agreed chart-first authoring, complete musical definition independent of display, progressive complexity and lossless editing. Private Imagine edit is primary physical usability test. Defer dynamics engine. [Interaction and acceptance specification](design/lesson-builder.md).
+
+
 ## Harmony, voicing and performance (7 December 2026)
 
 Agree native add9 and independent structured harmonic changes within performance spans. Initial chord is the default performance reference; subsequent harmonic changes do not restart or revoice performance. Chart symbols are fundamental information, not hints. Keep existing rhythm and technique mechanisms; no independent voicing timeline in this increment. Correct held-note guidance independently, labelling each actual attack once. Adopt clean v4 lesson contract, explicit content rewrite rather than new legacy adapters; protect history/statistics/recordings and never silently delete local content. [Normative contract and acceptance](design/musical-model.md), [candidate schema](design/harmonic-content-schema-v4.json), [guidance](design/musical-guidance-and-technique-navigation.md). No implementation authorised by this record.
