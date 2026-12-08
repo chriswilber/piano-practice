@@ -1,5 +1,10 @@
 # Piano Practice Studio design
 
+## Chart-first lesson builder (8 December 2026)
+
+[Lesson builder design](design/lesson-builder.md) prioritises chart-first contextual editing, lossless musical detail, independent presentation and practice prescription. Existing engine retained.
+
+
 ## Harmonic representation refinement (7 December 2026)
 
 [Musical model v4](design/musical-model.md) separates harmonic timeline, voicing reference and resolved performance. Performance spans can contain structured interior harmonic changes without altering rhythm or sustained notes. Chart and current/next harmony consume harmonic segments; guidance/audio consume actual hits. Native add9; held-note onset rendering correction independent of playback. Candidate schema is design only; implementation and acceptance pending.
