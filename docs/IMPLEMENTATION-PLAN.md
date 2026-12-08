@@ -1,5 +1,9 @@
 # Piano Practice Studio implementation plan
 
+## Release 71 — show the lesson target tempo in Practice (8 December 2026)
+
+**Playback settings** shows the lesson target under the editable tempo in both Play and Demo when the lesson defines one. Practice continues at the current session tempo. Chromium verified that changing the session tempo leaves the displayed target intact and that a preview with no target omits the label. All 13 engine and content tests passed.
+
 ## Release 70 — confirm chart wording after a musical edit (8 December 2026)
 
 A custom chart hint is checked against the chord’s musical context and the preview key. An accompaniment edit can flag a hint even when its wording still fits. In **Presentation**, **Keep wording** clears the flag by recording the current context. Subsequent musical edits can flag the hint again. The author’s wording, its position and the music are preserved.

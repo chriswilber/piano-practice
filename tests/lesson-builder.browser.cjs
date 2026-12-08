@@ -544,6 +544,8 @@ async function run() {
         assert.equal(authoredEvents[7].chord.quality,'add9');
         assert.deepEqual(authoredEvents[7].harmonyChanges[0],{offset:192,chord:{root:'G',quality:''},bass:'B'});
         await open('Eight-bar chart');
+        await page.locator('#lessonSettings summary').click();
+        await page.getByRole('spinbutton',{name:'Target tempo (optional)',exact:true}).fill('90');
         const sectionChooser = page.getByRole('combobox',{name:'Section',exact:true});
         const sectionName = page.getByRole('textbox',{name:'Section name',exact:true});
         const sectionNames = () => sectionChooser.locator('option').allTextContents();
@@ -577,6 +579,7 @@ async function run() {
         await page.getByRole('button',{name:'Preview rhythm',exact:true}).click();
         const rhythmPreview = page.locator('#studioPreview #studioPlayer');
         await rhythmPreview.locator('#studioPlaybackSettings summary').click();
+        assert.equal(await rhythmPreview.locator('#studioTargetTempo').count(),0);
         assert.equal(await rhythmPreview.getByRole('slider',{name:'Piano volume'}).inputValue(),'0');
         assert.equal(await rhythmPreview.getByRole('slider',{name:'Metronome volume'}).inputValue(),'1');
         await page.waitForFunction(() => window.previewPitches.length > 0);
@@ -586,6 +589,14 @@ async function run() {
         const practice = page.locator('#studioPlayer');
         const settings = practice.locator('#studioPlaybackSettings');
         await settings.locator('summary').click();
+        const practiceTempo = settings.getByRole('spinbutton',{name:'Tempo (BPM)',exact:true});
+        assert.equal(await practiceTempo.inputValue(),String(updatedLesson.tempo));
+        assert.equal(await practiceTempo.getAttribute('aria-describedby'),'studioTargetTempo');
+        assert.equal(await settings.locator('#studioTargetTempo').textContent(),'Lesson target · 90 BPM');
+        await practiceTempo.fill('68');
+        await practiceTempo.press('Tab');
+        assert.equal(await practiceTempo.inputValue(),'68');
+        assert.equal(await settings.locator('#studioTargetTempo').textContent(),'Lesson target · 90 BPM');
         assert.equal(await settings.getByRole('slider',{name:'Piano volume'}).inputValue(),'0');
         await settings.locator('[data-field=count]').selectOption('1');
         await settings.locator('[data-field=click]').uncheck();

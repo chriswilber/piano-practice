@@ -2570,6 +2570,9 @@ const Studio = (() => {
             if (planValue !== value && planValue !== lessonValue && available(planValue)) entries.push(['@inherit','Restore practice plan variation · '+label(planValue)]);
             return sel(name,title,entries,state.overrides?.[name] ?? '@inherit').replace('</label>','<small class="muted playback-source">'+source+'</small></label>');
         }
+        const targetTempo = M.number(item.targetTempo,30,240) ? item.targetTempo : null;
+        const tempoInput = input('tempo','Tempo (BPM)',stage.tempo,'number',
+            'min="30" max="240"' + (targetTempo ? ' aria-describedby="studioTargetTempo"' : ''));
         const transportControls = `<div class="row">${button('Play','start')}${previewState ? '' : button('● Play & record','record')}
             ${button('Pause','pause',true)}${button('Stop','stop',true)}</div>`;
         return `<article id="studioPlayer"><h3>${esc(item.name)} · ${esc(prescribed.name)}</h3>
@@ -2590,7 +2593,7 @@ const Studio = (() => {
                 ${sel('count','Count-in',[[0,'Off'],[1,'One bar'],[2,'Two bars']],stage.count)}${check('click','Metronome',state.click)}
                 ${sel('chartMode','Display',[['guided','Chart, play-along and guidance'],['playalong','Chart and play-along'],['chart','Chord chart only']],display.mode)}
                 ${check('chartHints','Show chord chart hints',display.hints)}
-                ${input('tempo','Tempo (BPM)',stage.tempo,'number','min="30" max="240"')}
+                ${targetTempo ? `<div>${tempoInput}<small class="muted" id="studioTargetTempo">Lesson target · ${esc(targetTempo)} BPM</small></div>` : tempoInput}
                 ${sel('key','Key',item.keys.map(key => [key,key]),stage.key) +
                     musicalChoice('variation','Voicing variation') + musicalChoice('lh','Left-hand rhythm') +
                     musicalChoice('rh','Right-hand rhythm')}
