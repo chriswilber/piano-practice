@@ -4,6 +4,10 @@
 
 [Lesson builder design and acceptance](design/lesson-builder.md) is delivered in Release 46. Estimated 9 PTUs before implementation: 3 for chart navigation and lossless draft validation, 4 for contextual editing, presentation and multi-bar fills, and 2 for regression and release. The v4 resolver and scheduler are reused.
 
+### Release 52 — lesson chart selection highlight (8 December 2026)
+
+Selected bars use a full-cell green fill. The keyboard focus outline remains visible. Chromium verified the selected bar, multiple selection and keyboard focus styling.
+
 ### Release 51 — name rhythm defaults in the lesson builder (8 December 2026)
 
 The first rhythm option names the pattern and its source, such as **Octave on four offbeats (lesson default)**. It follows the effective section, arrangement or lesson setting. Individual rhythm choices remain available below it. Chromium verified the label changes between lesson and section defaults as settings change. All 13 existing engine and content tests passed.

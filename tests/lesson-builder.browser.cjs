@@ -104,8 +104,18 @@ async function run() {
 
         await open('Test fill and held bass');
         await page.locator('[data-chart-bar="1"]').click();
+        const currentBar = page.locator('#editorChartBody [aria-current="true"]');
+        const highlight = await currentBar.evaluate(bar => ({
+            bar:getComputedStyle(bar).backgroundColor,
+            symbols:getComputedStyle(bar.querySelector('.chart-symbols')).backgroundColor,
+            outline:getComputedStyle(bar).outlineStyle
+        }));
+        assert.deepEqual(highlight,{bar:'rgb(210, 230, 217)',symbols:'rgba(0, 0, 0, 0)',outline:'none'});
+        await page.keyboard.press('Tab');
+        assert.equal(await page.locator('[data-chart-bar="2"]').evaluate(bar=>getComputedStyle(bar).outlineStyle),'solid');
         await action('builder-multi').click();
         await page.locator('[data-chart-bar="2"]').click();
+        assert.equal(await page.locator('[data-chart-bar="1"]').evaluate(bar=>getComputedStyle(bar).backgroundColor),'rgb(227, 238, 229)');
         await action('builder-multi').click();
         await chord.getByText('Timed notes and fills',{exact:true}).click();
         await chord.locator('[data-fill-field=extra]').fill('F4');
