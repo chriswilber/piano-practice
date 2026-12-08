@@ -178,3 +178,5 @@ label > input:is([type=checkbox],[type=radio]) { width:auto; flex:none; margin:0
 .builder-chord-options [aria-selected="true"] { outline: 2px solid #245c4c; outline-offset: -2px; }
 
 #variationForm .voicing-grid { align-items: end; }
+
+#editorChartBody .chart-symbol.is-active { background: #a9d4b8; }

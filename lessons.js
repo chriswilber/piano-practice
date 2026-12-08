@@ -1296,6 +1296,11 @@ const Studio = (() => {
     function updateChartEditor(keepControls = false) {
         const host = $('editorChartBody');
         if (!host) return;
+        const preview = $('editorMusicalPreview');
+        if (preview?.querySelector('#studioPlayer')) {
+            stopDemo();
+            preview.replaceChildren();
+        }
         const errorNode = $('builderChartError');
         let chart;
         try {
@@ -1553,15 +1558,15 @@ const Studio = (() => {
     function auditionDraft(draft,chart,{first,last,chord}) {
         const panel = $('editorMusicalPreview');
         stopDemo();
+        $('editorChartBody').querySelectorAll('.chart-symbol.is-active').forEach(symbol => symbol.classList.remove('is-active'));
         const lesson = cleanLesson(draft);
         const stage = {...M.stageDefaults(lesson),name:lesson.name || 'Lesson draft',
             variation:lesson.variations[editor.variation].id,key:chart.key,rh:'',lh:'',tempo:chart.tempo};
         const section = {studio:{lesson:withTechniques(lesson),stage,rhythms:current().rhythms}};
         const previewState = {section,result:{settings:M.copy(stage),completed:0,activeSeconds:0,elapsedSeconds:0},
-            activity:'demo',volume:.65,click:true,subdivide:false,loop:false,first,last,locked:chord};
+            sharedChart:true,activity:'demo',volume:.65,click:true,subdivide:false,loop:false,first,last,locked:chord};
         panel.innerHTML = playerMarkup(section,previewState);
         connectPlayer(previewState);
-        panel.scrollIntoView({block:'nearest'});
         panel.querySelector('[data-action="start"]').click();
     }
 
@@ -2247,29 +2252,32 @@ const Studio = (() => {
             if (planValue !== value && planValue !== lessonValue && available(planValue)) entries.push(['@inherit','Restore practice plan variation · '+label(planValue)]);
             return sel(name,title,entries,state.overrides?.[name] ?? '@inherit').replace('</label>','<small class="muted playback-source">'+source+'</small></label>');
         }
-        return `<article id="studioPlayer"><h3>${esc(item.name)} · ${esc(prescribed.name)}</h3>
+        const sharedChart = state.sharedChart;
+        const transportControls = `<div class="row">${button('Play','start')}${previewState ? '' : button('● Play & record','record')}
+            ${button('Pause','pause',true)}${button('Stop','stop',true)}</div>`;
+        return `<article id="studioPlayer">${sharedChart ? '<h3>Passage preview</h3>' : `<h3>${esc(item.name)} · ${esc(prescribed.name)}</h3>`}
             ${!previewState && active?.studioPlan?.instructions ? `<p>${esc(active.studioPlan.instructions)}</p>` : ''}
             ${item.reference ? `<p><a href="${esc(item.reference)}" target="_blank" rel="noopener noreferrer">Open lesson reference</a></p>` : ''}
             <p id="studioPosition" role="status"></p>
-            ${item.type !== 'unstructured' ? `<div id="studioChart" class="chart-lines" aria-label="Practice chord chart"></div>
+            ${sharedChart ? transportControls : ''}
+            ${item.type !== 'unstructured' ? `${sharedChart ? '' : '<div id="studioChart" class="chart-lines" aria-label="Practice chord chart"></div>'}
                 <div id="studioBar"></div><div id="studioGuidance" class="chart-guidance"></div>
                 ${variation?.objective || variation?.considerations ? `<details><summary>Variation notes</summary>
                     ${[variation.objective,variation.considerations].filter(Boolean).map(note => `<p>${formatVoicings(note)}</p>`).join('')}
                 </details>` : ''}` : ''}
-            ${item.type !== 'unstructured' ? sel('activity','Activity',[['play','Play'],['demo','Demo']],state.activity) : ''}<div class="row">${button('Play','start')}${previewState ? '' : button('● Play & record','record')}${button('Pause','pause',true)}${button('Stop','stop',true)}
-                </div>
+            ${!sharedChart && item.type !== 'unstructured' ? sel('activity','Activity',[['play','Play'],['demo','Demo']],state.activity) : ''}
+            ${sharedChart ? '' : transportControls}
             ${item.type !== 'unstructured' ? `<details id="studioPlaybackSettings"><summary>Playback settings</summary><div class="studio-grid">
                 ${sel('first','Start bar',[],0)}${sel('last','End bar',[],0)}
                 ${input('repetitions','Repetitions (0 = stage default)',state.repetitions,'number','min="0" step="1"')}${check('loop','Repeat passage continuously',state.loop)}
                 ${sel('handMode','Hands to practise',[['lh','LH only'],['rh','RH only'],['lh-user','LH user, RH machine'],['rh-user','RH user, LH machine'],['both','LH & RH']],state.handMode)}
                 ${sel('count','Count-in',[[0,'Off'],[1,'One bar'],[2,'Two bars']],stage.count)}${check('click','Metronome',state.click)}
                 ${sel('chartMode','Display',[['guided','Chart, play-along and guidance'],['playalong','Chart and play-along'],['chart','Chord chart only']],display.mode)}
-                ${check('chartHints','Show chord chart hints',display.hints)}
+                ${sharedChart ? '' : check('chartHints','Show chord chart hints',display.hints)}
                 ${input('tempo','Tempo (BPM)',stage.tempo,'number','min="30" max="240"')}
-                ${sel('key','Key',item.keys.map(key => [key,key]),stage.key)}
-                ${musicalChoice('variation','Voicing variation')}
-                ${musicalChoice('rh','Right-hand rhythm')}
-                ${musicalChoice('lh','Left-hand rhythm')}
+                ${sharedChart ? '' : sel('key','Key',item.keys.map(key => [key,key]),stage.key) +
+                    musicalChoice('variation','Voicing variation') + musicalChoice('rh','Right-hand rhythm') +
+                    musicalChoice('lh','Left-hand rhythm')}
                 ${sel('mode','Rhythm mode',[['authored','Authored arrangement'],['block','Block chords at each harmonic change']],stage.mode)}
                 ${input('volume','Metronome volume',state.volume,'range','min="0" max="1" step=".05"')}
                 ${check('subdivide','Click subdivisions',state.subdivide)}
@@ -2310,7 +2318,9 @@ const Studio = (() => {
         const error = $('studioPlayerMessage');
         const scoreFor = () => M.resolve(stage,item,rhythms);
         const prefs = state.display ||= lessonDisplay(item);
-        const chartNode = $('studioChart'), guidanceNode = $('studioGuidance'), status = $('studioPosition');
+        const {sharedChart} = state;
+        const chartNode = sharedChart ? $('editorChartBody').querySelector('.chart-lines') : $('studioChart');
+        const guidanceNode = $('studioGuidance'), status = $('studioPosition');
         let chart, measures, guidanceBar, activeBar, activeChord;
         let score, slice, offset = 0, position = 0;
         state.activity ||= previewState ? 'demo' : 'play';
@@ -2334,15 +2344,16 @@ const Studio = (() => {
             const chordIndex = chart.measures[barIndex].segments.find(segment => tick < segment.to).index;
             const measure = measures[barIndex];
             const chord = measure.querySelector('[data-chart-chord="' + chordIndex + '"]');
-            if (activeBar !== measure) {
+            if (!sharedChart && activeBar !== measure) {
                 activeBar?.removeAttribute('aria-current');
                 measure.setAttribute('aria-current','true');
                 activeBar = measure;
             }
-            if (chord !== activeChord) {
+            const playingChord = sharedChart && (done || state.phase === 'stopped') ? null : chord;
+            if (playingChord !== activeChord) {
                 activeChord?.classList.remove('is-active');
-                chord.classList.add('is-active');
-                activeChord = chord;
+                playingChord?.classList.add('is-active');
+                activeChord = playingChord;
             }
             const indicator = countIn ? position-musicFrom : tick;
             const number = Math.floor(((indicator % bar + bar) % bar) / beat)+1;
@@ -2367,7 +2378,7 @@ const Studio = (() => {
 
         function applyDisplay() {
             if (!chartNode) return;
-            chartNode.classList.toggle('hide-hints',!prefs.hints);
+            if (!sharedChart) chartNode.classList.toggle('hide-hints',!prefs.hints);
             guidanceNode.hidden = prefs.mode !== 'guided';
             $('studioBar').hidden = status.hidden = prefs.mode === 'chart';
         }
@@ -2401,7 +2412,8 @@ const Studio = (() => {
             if (chartNode) {
                 chart = ChordChart.make(score,M.effectiveVariation(item,stage),stage.key);
                 chart.recall = Boolean(item.randomRecall);
-                chartNode.innerHTML = ChordChart.markup(chart,true);
+                if (!sharedChart) chartNode.innerHTML = ChordChart.markup(chart,true);
+                else activeChord?.classList.remove('is-active');
                 measures = [...chartNode.querySelectorAll('[data-chart-bar]')];
                 activeBar = activeChord = guidanceBar = undefined;
                 state.first = Math.min(state.first,measures.length-1);
@@ -2441,7 +2453,7 @@ const Studio = (() => {
             dialog.onclose=()=>dialog.remove();
             document.body.append(dialog);dialog.showModal();
         }
-        if (chartNode) {
+        if (chartNode && !sharedChart) {
             chartNode.onclick = e => {const ref=e.target.closest('[data-technique-ref]');if(ref){e.stopPropagation();openTechnique(ref.dataset.techniqueRef);return;}inspect(e.target.closest('[data-chart-bar]'));};
             chartNode.onkeydown = e => { if (!e.target.closest('[data-technique-ref]') && ['Enter',' '].includes(e.key) && e.target.closest('[data-chart-bar]')) { e.preventDefault(); inspect(e.target.closest('[data-chart-bar]')); } };
         }
@@ -2546,7 +2558,11 @@ const Studio = (() => {
                     }
                 });
                 await transport.start();
-            } catch (problem) { if (!previewState && capture) stopSectionRecording(); state.phase = 'stopped'; controls(); error.textContent = problem.message; }
+            } catch (problem) {
+                if (!previewState && capture) stopSectionRecording();
+                if (sharedChart) activeChord?.classList.remove('is-active');
+                state.phase = 'stopped'; controls(); error.textContent = problem.message;
+            }
         };
     }
 
