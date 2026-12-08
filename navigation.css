@@ -134,7 +134,8 @@ label > input:is([type=checkbox],[type=radio]) { width:auto; flex:none; margin:0
 #variationForm details,
 #studioFields > details { margin-block: 12px; }
 #variationForm summary,
-#studioFields > details > summary { display: list-item; align-content: center; min-height: 44px; cursor: pointer; }
+#studioFields > details > summary,
+#practiceRhythmChoices > summary { display: list-item; align-content: center; min-height: 44px; cursor: pointer; }
 #editorChartBody .chart-lines { margin-block: 12px; }
 #editorChartBody .chart-measure[aria-pressed="true"] { background: #e3eee5; }
 #editorChartBody:not(:has(.chart-measure[aria-pressed="true"])) .chart-measure[aria-current="true"],

@@ -482,7 +482,6 @@ const Studio = (() => {
             ${sel('count','Count-in bars',[[0,0],[1,1],[2,2]],item.count)}
             ${input('octave','Default right-hand octave',item.octave,'number','min="0" max="8"')}
             ${input('bassOctave','Left-hand root octave',item.bassOctave,'number','min="0" max="6"')}
-            ${hands.map(hand => multi(hand + 'Allowed','Permitted ' + hand.toUpperCase() + ' rhythms',optionsFor(item,hand),item[hand + 'Allowed']) + button('Add permitted rhythm →','permit-rhythm:lesson:'+hand,true)).join('')}
             </div>
             </details><div ${tab === 'music' ? '' : 'hidden'}><details><summary>Arrangements</summary>
             <div class="row">${item.variations.map((choice,i) => button(choice.name,'variation:' + i,i !== editor.variation)).join('')}
@@ -492,6 +491,14 @@ const Studio = (() => {
             ${item.type === 'unstructured' ? '</details>' : ''}
             ${item.type !== 'unstructured' && variation && tab !== 'practice' ? variationForm(item,variation,part) : ''}
             <div id="builderPractice" ${tab === 'practice' ? '' : 'hidden'}>
+            ${item.type !== 'unstructured' ? `<details id="practiceRhythmChoices" ${editor.practiceRhythmsOpen ? 'open' : ''}>
+                <summary>Practice rhythm choices</summary>
+                <p class="muted">Choose the rhythms offered during practice. Rhythms assigned in the music are included automatically.</p>
+                <div class="studio-grid">${hands.map(hand => `<div>
+                    ${multi(hand+'Allowed',hand === 'lh' ? 'Left-hand rhythms' : 'Right-hand rhythms',optionsFor(item,hand),item[hand+'Allowed'])}
+                    ${button(hand === 'lh' ? 'Add left-hand rhythm…' : 'Add right-hand rhythm…','permit-rhythm:lesson:'+hand,true)}
+                </div>`).join('')}</div>
+            </details>` : ''}
             <h3>Default practice stages</h3><p id="studioEstimate">${esc(estimate)}</p>
             ${stageList(item,item.stages)}
             ${button('Add practice stage','add-stage')}
@@ -1199,6 +1206,9 @@ const Studio = (() => {
         syncBack();
         const host = $('studioEditor');
         host.addEventListener('toggle', event => {
+            if (event.target.id === 'practiceRhythmChoices' && event.target.isConnected) {
+                editor.practiceRhythmsOpen = event.target.open;
+            }
             if (event.target.matches('[data-fill-editor][open]')) {
                 refreshTimedNoteEditor(Number(event.target.closest('[data-event]').dataset.event));
             }

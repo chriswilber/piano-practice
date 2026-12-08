@@ -1,5 +1,9 @@
 # Piano Practice Studio implementation plan
 
+## Release 64 — put rhythm choices with practice settings (8 December 2026)
+
+Lesson settings retains the LH and RH accompaniment defaults. The editable rhythm lists are under **Practice → Practice rhythm choices**. Existing lesson data, automatic inclusion of assigned rhythms and arrangement restrictions retain their behaviour. Chromium verified the new location and that editing the choices keeps the disclosure and scroll position in place. All 13 engine and content tests passed.
+
 ## Release 63 — keep rhythm permission edits in place (8 December 2026)
 
 Changes to the lesson and arrangement rhythm lists refresh the related choices without rebuilding the builder. Chromium verified that changing a permitted rhythm keeps Lesson settings open, retains the edited control, and leaves the scroll position in place. All 13 engine and content tests passed.
