@@ -1,5 +1,10 @@
 # Piano Practice Studio design
 
+## Persistence and recovery (8 December 2026)
+
+[Persistence architecture](design/persistence-and-recovery.md): explicit Save commits permanently, periodic local checkpoints recover unfinished work, common status exposes both outstanding-work measures. Browser-only architecture retained; cloud provider deferred.
+
+
 ## Chart-first lesson builder (8 December 2026)
 
 [Lesson builder design](design/lesson-builder.md) prioritises chart-first contextual editing, lossless musical detail, independent presentation and practice prescription. Existing engine retained.
