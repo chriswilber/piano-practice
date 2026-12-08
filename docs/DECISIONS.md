@@ -1,5 +1,10 @@
 # Significant design decisions
 
+## Sustain pedal architecture (8 December 2026)
+
+Agreed: model sustain pedal independently of pitch, authored key duration, rhythm and dynamics. Two fundamental timed actions, pedal down and pedal up, at any musical position, independent of hands; state persists until changed. Authoring interface must support inserting/editing actions and practice guidance must be able to communicate them. Player distinguishes key release from sound release: pedal down sustains released notes subject to natural decay; pedal up damps released notes while held keys continue sounding. Legato pedal change is new chord attack followed by pedal up and down while new keys remain held. No implicit pedal change at every chord boundary. Do not alter authored key durations to simulate pedal. Feature squad owns schema, timing/order, playback implementation, guidance, seeking/looping/transport behaviour, tests and release; optional combined change-pedal authoring shortcut is a proposal, not a requirement. No implementation authorised here.
+
+
 ## Persistence principles (8 December 2026)
 
 Every Save commits to permanent storage; periodic local checkpoints protect unfinished work; common status distinguishes work since checkpoint and permanent save. [Persistence and recovery](design/persistence-and-recovery.md). Provider and implementation details remain open.
