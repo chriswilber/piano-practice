@@ -1,5 +1,10 @@
 # Piano Practice Studio implementation plan
 
+## Upcoming — persistence and recovery (8 December 2026)
+
+[Agreed principles](design/persistence-and-recovery.md). After immediate lesson builder priority, audit recovery, design local checkpoints and common status, abstract persistence, then evaluate optional cloud provider. Implementation not yet authorised; coordinate draft lifecycle with builder.
+
+
 ## Release 71 — show the lesson target tempo in Practice (8 December 2026)
 
 **Playback settings** shows the lesson target under the editable tempo in both Play and Demo when the lesson defines one. Practice continues at the current session tempo. Chromium verified that changing the session tempo leaves the displayed target intact and that a preview with no target omits the label. All 13 engine and content tests passed.
