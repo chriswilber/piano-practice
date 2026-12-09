@@ -5,6 +5,12 @@
 [Agreed principles](design/persistence-and-recovery.md). After immediate lesson builder priority, audit recovery, design local checkpoints and common status, abstract persistence, then evaluate optional cloud provider. Implementation not yet authorised; coordinate draft lifecycle with builder.
 
 
+## Release 95 — voicing rolls and chord-degree rhythms
+
+In either hand, `N` plays the next voiced pitch from low to high and wraps at the end. Rests, holds and other attacks leave the roll position alone. A chord that continues the same rhythm keeps the roll position. A restart begins at the lowest pitch. Use `N:low` to reset within a pattern or `N:d3` to start at the lowest voiced third. Degree steps such as `d7` and `(d1+d5+d7+d9)` select pitches relative to the chord root, including in inversions. An explicitly requested degree must exist in the chord and voicing.
+
+The optional starter material includes flexible rolls for both hands and an add9 degree pattern. Its D and D7 ending uses a roll that resets each bar, matching the original three-note sequence. Saved positional and bass patterns retain their definitions.
+
 ## Release 94 — make left-hand offbeats available in a fresh lesson (9 December 2026)
 
 The left-hand chord rhythm chooser in 4/4 offers **Highest note on each offbeat**. Selecting it saves a reusable rhythm in the library. With a one-note voicing, the pattern plays that note at each offbeat within the chord.

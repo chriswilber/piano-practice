@@ -93,18 +93,55 @@
       "archived": false
     },
     {
-      "id": "rh-rise-roll",
+      "id": "rh-voicing-roll-bar",
       "name": "Ascending rolling arpeggio",
       "hand": "RH",
       "metre": "4/4",
       "unit": "quaver",
-      "notation": "L M H L M H L M",
+      "notation": "N:low N N N N N N N",
       "bars": 1,
       "description": "",
       "accents": [],
-      "sizes": [
-        3
-      ],
+      "sizes": [],
+      "archived": false
+    },
+    {
+      "id": "rh-voicing-roll",
+      "name": "Continuous ascending roll",
+      "hand": "RH",
+      "metre": "4/4",
+      "unit": "quaver",
+      "notation": "N N N N N N N N",
+      "bars": 1,
+      "description": "",
+      "accents": [],
+      "sizes": [],
+      "archived": false
+    },
+    {
+      "id": "lh-voicing-roll",
+      "name": "Continuous ascending roll",
+      "hand": "LH",
+      "metre": "4/4",
+      "unit": "quaver",
+      "notation": "N N N N N N N N",
+      "bars": 1,
+      "description": "",
+      "accents": [],
+      "sizes": [],
+      "archived": false
+    },
+    {
+      "id": "rh-add9-degrees",
+      "name": "Add9 chord-degree pattern",
+      "hand": "RH",
+      "metre": "4/4",
+      "unit": "quaver",
+      "notation": "d1 . d5 . d9 . (d1+d5+d9) (d1+d5+d9)",
+      "bars": 1,
+      "description": "",
+      "accents": [],
+      "sizes": [],
       "archived": false
     },
     {
@@ -525,7 +562,7 @@
         "rh-block",
         "rh-roll",
         "rh-upper",
-        "rh-rise-roll"
+        "rh-voicing-roll-bar"
       ],
       "lhAllowed": [
         "lh-root",
@@ -796,7 +833,7 @@
         "rh-block",
         "rh-roll",
         "rh-upper",
-        "rh-rise-roll"
+        "rh-voicing-roll-bar"
       ],
       "lhAllowed": [
         "lh-root",
@@ -906,7 +943,7 @@
                   "octave": 4,
                   "ticks": 1536,
                   "custom": null,
-                  "rh": "rh-rise-roll",
+                  "rh": "rh-voicing-roll-bar",
                   "lh": "",
                   "phase": "restart",
                   "carry": false,
@@ -928,7 +965,7 @@
                     7,
                     10
                   ],
-                  "rh": "rh-rise-roll",
+                  "rh": "rh-voicing-roll-bar",
                   "lh": "",
                   "phase": "restart",
                   "carry": false,

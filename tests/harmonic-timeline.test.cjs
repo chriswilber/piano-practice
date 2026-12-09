@@ -71,7 +71,7 @@ test('invalid harmonic changes fail atomically with an indexed path', () => {
         [{offset:0,chord:{root:'C',quality:''}}],
         [{offset:384,chord:{root:'C',quality:''}}],
         [{offset:24.5,chord:{root:'C',quality:''}}],
-        [{offset:24,chord:{root:'C',quality:'9'}}],
+        [{offset:24,chord:{root:'C',quality:'13'}}],
         [{offset:24,chord:{root:'C',quality:''},bass:'Q'}],
         [{offset:24,chord:{root:'C',quality:''},symbol:'F'}],
         [{offset:24,chord:{root:'C',quality:''}},{offset:24,chord:{root:'F',quality:''}}],
@@ -352,4 +352,26 @@ test('a bass held through one chord shows continuation on each beat, even withou
     assert.equal((guidance.match(/aria-label="continues"/g) || []).length,3);
     assert.match(guidance,/data-from="288" data-to="384"[^>]*><span class="chart-continuation" aria-label="held to release"/);
     assert.equal(M.hits(score).filter(hit => hit.notes.includes(36)).length,1);
+});
+
+test('rolls follow voiced pitch order and grouped degrees follow the harmony', () => {
+    const {lesson,stage,span} = fixture();
+    const chord = {...span,chord:{root:'C',quality:'add9'},harmonyChanges:[],rh:'roll'};
+    lesson.variations[0].sections[0].events = [chord];
+    const rhythm = {id:'roll',name:'Roll',hand:'RH',metre:'4/4',unit:'quaver',bars:1,
+        notation:'N N N N N N N N',sizes:[],accents:[]};
+    const pitches = () => serial(M.hits(M.resolve(stage,lesson,[rhythm])).filter(hit => hit.hand === 'rh').map(hit => hit.notes));
+    chord.voicing = {rh:[52,55,60,62]};
+    assert.deepEqual(pitches().flat(),[52,55,60,62,52,55,60,62]);
+    rhythm.notation = 'N:d1 N N N N N N N';
+    assert.deepEqual(pitches().flat(),[60,62,52,55,60,62,52,55]);
+    rhythm.notation = 'N N N N N N N N';
+    chord.voicing.rh = [52,55];
+    assert.deepEqual(pitches().flat(),[52,55,52,55,52,55,52,55]);
+    chord.voicing.rh = [52];
+    assert.deepEqual(pitches().flat(),Array(8).fill(52));
+    chord.voicing.rh = [52,55,59,60,62];
+    chord.chord.quality = 'maj9';
+    rhythm.notation = 'd1 . d5 . d7 . (d1+d5+d7+d9) (d1+d5+d7+d9)';
+    assert.deepEqual(pitches(),[[60],[55],[59],[60,55,59,62],[60,55,59,62]]);
 });

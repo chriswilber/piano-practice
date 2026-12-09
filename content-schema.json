@@ -227,7 +227,9 @@
             "m7",
             "sus2",
             "sus4",
-            "add9"
+            "add9",
+            "9",
+            "maj9"
           ]
         }
       },
@@ -422,7 +424,7 @@
         "inversion": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 3
+          "maximum": 4
         },
         "custom": {
           "type": [
@@ -438,7 +440,7 @@
           },
           "description": "Ordered semitone offsets from initial event root; pitch collection need not equal harmonic pitch classes."
         },
-        "lhInversion": {"type": "integer", "minimum": 0, "maximum": 3},
+        "lhInversion": {"type": "integer", "minimum": 0, "maximum": 4},
         "bassPart": {
           "type": "object",
           "additionalProperties": false,

@@ -338,7 +338,8 @@ const Studio = (() => {
             <p class="muted">Use * for all notes or numbered positions such as (1+2), counting from the lowest note.
             L and H select the lowest and highest notes. M selects the middle note of a triad.
             ${item.hand === 'LH' ? 'Bass presets also accept B for bass, R for root, F for fifth, T for third and O for octave. (BO) plays both together.' : ''}
-            Use – to sustain and . to rest.</p>
+            Use N to roll through the voiced notes. N:low starts again at the lowest note and N:d3 starts on the third.
+            Use d1 for the root or (d1+d5+d9) for several chord degrees. Use – to sustain and . to rest.</p>
             ${input('previewChord','Preview chord','C')}
             ${button('Preview rhythm','preview',true)} <div id="studioPreview"></div>`;
     }
@@ -1153,6 +1154,7 @@ const Studio = (() => {
         control.focus({preventScroll:true});
         if (control.dataset.field === 'insertSymbol') return;
         readLessonControl(control);
+        refreshLessonRhythmOptions(control.closest('[data-event]'));
         updateEstimate();
         refreshTimedNotes();
     }
@@ -1200,7 +1202,7 @@ const Studio = (() => {
         const pitchesField = left ? 'lhPitches' : 'pitches';
         const mode = (left ? event.rawLHVoicing : event.rawInversion) ??
             (explicit ? explicit.length ? 'custom' : 'rest' : left ? event.lhInversion ?? 'rest' : event.custom ? 'custom' : event.inversion);
-        const presets = [[0,'Root position'],[1,'First inversion'],[2,'Second inversion'],[3,'Third inversion']];
+        const presets = [[0,'Root position'],[1,'First inversion'],[2,'Second inversion'],[3,'Third inversion'],[4,'Fourth inversion']];
         const pitches = explicit ?? (!left && event.custom ?
             M.eventNotes({...event,voicing:undefined},item,item.key).rh : []);
         const text = pitches.map(pitch => M.pitchName(pitch,item.key)+(Math.floor(pitch/12)-1)).join(' ');
@@ -1479,7 +1481,7 @@ const Studio = (() => {
                 (kind === 'lessons' && ['key','keys'].includes(event.target.dataset.field))) draw();
             else {
                 updateEstimate();
-                if (['inversion','lhVoicing','pitches','lhPitches'].includes(event.target.dataset.field))
+                if (['chord','inversion','lhVoicing','pitches','lhPitches'].includes(event.target.dataset.field))
                     refreshLessonRhythmOptions(event.target.closest('[data-event]'));
                 if (['chord','unit','amount','octave','bassOctave'].includes(event.target.dataset.field)) refreshTimedNotes();
                 if (['unit','amount'].includes(event.target.dataset.field)) refreshBarPedal();
