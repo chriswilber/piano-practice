@@ -323,11 +323,14 @@ const ChordChart = (() => {
                         const held = chart.independent[hand].has(g.tick + ':' + g.end + ':' + pitch);
                         let strike = strikes.find(x => x.tick === g.tick && x.end === g.end && x.held === held);
                         if (!strike) {
-                            strike = {tick:g.tick,end:g.end,held,notes:[],fingers:[]};
+                            strike = {tick:g.tick,end:g.end,held,notes:[],fingers:[],labels:[]};
                             strikes.push(strike);
                         }
                         strike.notes.push(pitch);
                         strike.fingers.push(g.fingers?.[i]);
+                        const label = g.noteLabels?.[i];
+                        strike.labels.push(label && label.replace(/b/g,'♭').replace(/#/g,'♯')
+                            .replace(/-?\d+$/,subscript));
                     });
                 }
                 const held = g => g.held;
@@ -338,6 +341,7 @@ const ChordChart = (() => {
                     attacks.some(g=>g.tick!==tick&&g.tick!==tick+(end-tick)/2) ||
                     attacks.some((g,i)=>i>0&&g.tick>attacks[i-1].end);
                 const compactNote=p=>hand==='rh'&&!ambiguous.has(p)&&(event.rh.includes(p)|| (event.rh.length&&p>=Math.min(...event.rh)&&p<=Math.max(...event.rh)))?M.pitchName(p,key):note(p);
+                const displayNotes = group => group.notes.map((p,i) => group.labels[i] || compactNote(p));
                 let body;
                 if(complex) {
                     const lanes=[];
@@ -350,10 +354,10 @@ const ChordChart = (() => {
                         let lane=lanes.find(l=>l.end<=start);
                         if(!lane){lane={end:0,items:[],labels:[]};lanes.push(lane);}
                         lane.end=finish;
-                        const label=g.tick<tick?'':g.notes.length>1?'('+g.notes.map(compactNote).join('')+')':compactNote(g.notes[0]);
+                        const label=g.tick<tick?'':g.notes.length>1?'('+displayNotes(g).join('')+')':displayNotes(g)[0];
                         const sustained=held(g);
                         if (label) lane.labels.push({start,label});
-                        lane.items.push('<span class="chart-group chart-text-strike" '+attrs(g)+' style="left:'+percent(start)+'%;width:'+(percent(finish)-percent(start))+'%" title="'+esc(g.notes.map(p=>pitchLabel(p,key)).join(' '))+'">'+
+                        lane.items.push('<span class="chart-group chart-text-strike" '+attrs(g)+' style="left:'+percent(start)+'%;width:'+(percent(finish)-percent(start))+'%" title="'+esc(g.notes.map((p,i)=>g.labels[i]||pitchLabel(p,key)).join(' '))+'">'+
                             esc(label) +
                             (sustained ? (g.end > end ? '<span class="chart-continuation" aria-label="continues">→</span>' :
                                 '<span class="chart-continuation" aria-label="held to release"></span>') : '')+'</span>');
@@ -367,7 +371,7 @@ const ChordChart = (() => {
                     const subdivision=t=>{const part=(t%score.metre.beat)/score.metre.beat;return part===0?beatLabel(t,score.metre):part===.25?'e':part===.5?'&':part===.75?'a':part===1/3?'la':part===2/3?'li':String(Math.round(part*1000)/1000);};
                     body='<div class="chart-compact-figure" style="width:'+width+'em">'+lanes.map(l=>'<div class="chart-text-lane">'+l.items.join('')+'</div>').join('')+'<div class="chart-text-labels">'+labels.map(t=>'<span style="left:'+percent(t)+'%">'+esc(subdivision(t))+'</span>').join('')+'</div></div>'+hintLine;
                 } else {
-                    body=attacks.map(g=>'<span class="chart-group" '+attrs(g)+'>'+ esc(g.notes.length>1?'('+g.notes.map(compactNote).join('')+')':compactNote(g.notes[0]))+'</span>').join(' ')||'<span title="'+(groups.length?'Previous note continues':'No new strike')+'">–</span>';
+                    body=attacks.map(g=>'<span class="chart-group" '+attrs(g)+'>'+ esc(g.notes.length>1?'('+displayNotes(g).join('')+')':displayNotes(g)[0])+'</span>').join(' ')||'<span title="'+(groups.length?'Previous note continues':'No new strike')+'">–</span>';
                 }
                 return '<td>'+((hand==='rh'||event.explicitLH)&&tick===from&&tick!==measure.start?'<div class="chart-voicing">'+esc(voicing(event,key,hand))+'</div>':'')+(!complex&&hints.size?hintLine:'')+'<div class="chart-rhythm'+(complex?' chart-rhythm-complex':'')+'">'+body+'</div></td>';
             }

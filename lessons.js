@@ -642,7 +642,6 @@ const Studio = (() => {
             <div id="fillSlots" class="studio-grid"></div>
             ${button('Apply fill','apply-bar-fill',true)} ${button('New fill','new-bar-fill',true)}
             <p id="fillIssue" role="status" class="chart-review"></p>
-            <div id="sectionFills"></div>
         </div>`;
     }
 
@@ -669,7 +668,7 @@ const Studio = (() => {
         $('fillCount').value = fill?.slots.length || 4;
         $('fillSlots').dataset.editing = fill ? index : '';
         $('fillIssue').textContent = '';
-        fillPositions(fill?.slots.map(notes => notes === 'hold' ? '–' : notes.map(pitch =>
+        fillPositions(fill?.slots.map(notes => notes === 'hold' ? '–' : notes.map(pitch => typeof pitch === 'string' ? pitch :
             M.pitchName(pitch,item.key)+(Math.floor(pitch/12)-1)).join(' ')) || []);
     }
 
@@ -688,7 +687,7 @@ const Studio = (() => {
         const fill = {offset:tick-sectionStart,hand:$('fillHand').value,unit:$('fillUnit').value,
             slots:fields.map(field => {
                 const text = field.value.trim();
-                return /^[-–—]$/.test(text) ? 'hold' : text.split(/\s+/).filter(Boolean).map(note => M.parseNote(note,true));
+                return /^[-–—]$/.test(text) ? 'hold' : text.split(/\s+/).filter(Boolean);
             })};
         M.need(fill.slots.some(notes => Array.isArray(notes) && notes.length), 'Enter a note in at least one position.');
         M.need(!sections[part+1] || tick < sectionStart+draftSectionTicks(section,item),'Choose a start within this section.');
@@ -709,7 +708,10 @@ const Studio = (() => {
         M.need(total <= metre.bar*256,'Keep the arrangement within 256 bars.');
         section.fills = fills;
         editor.chartBar = Math.floor(tick/metre.bar);
-        draw();
+        updateEstimate();
+        openBarFill(index === '' ? fills.length-1 : Number(index));
+        $('barAddChord').open = true;
+        $('fillIssue').textContent = 'Fill applied.';
     }
 
     function timedNoteContext(index) {
@@ -1381,6 +1383,7 @@ const Studio = (() => {
                     ${button('Add timed notes or fill','bar-add-music:notes',true)}
                 </div>
             </details>
+            <div id="sectionFills"></div>
             ${part.events.map((event,i) => {
                 const bar = M.metres[item.metre].bar;
                 const unit = event.rawDurationUnit ?? event.durationUnit ?? (event.ticks % bar === 0 ? 'bars' : 'beats');
@@ -2034,14 +2037,14 @@ const Studio = (() => {
             button.disabled = !choices.length;
     }
 
-    function showBarAddFields(kind) {
+    function showBarAddFields(kind,fillIndex) {
         const panel = $('barAddChord');
         for (const fields of $('partForm').querySelectorAll('[data-music-editor]'))
-            fields.hidden = fields.dataset.musicEditor !== kind;
+            fields.hidden = fields.dataset.musicEditor !== (kind === 'fill' ? 'chord' : kind);
         panel.querySelector('[data-bar-add-chord]').hidden = kind !== 'chord';
         panel.querySelector('[data-bar-add-other]').hidden = kind === 'chord' || kind === 'fill';
         panel.querySelector('[data-bar-add-fill]').hidden = kind !== 'fill';
-        if (kind === 'fill') openBarFill();
+        if (kind === 'fill') openBarFill(fillIndex);
         for (const button of panel.querySelectorAll('[data-action^="bar-add-music:"]'))
             button.hidden = button.dataset.action !== 'bar-add-music:'+kind;
     }
@@ -2460,7 +2463,15 @@ const Studio = (() => {
             try { return applyBarFill(); }
             catch (error) { $('fillIssue').textContent = error.message; return; }
         }
-        if (command === 'new-bar-fill' || command === 'edit-bar-fill') return openBarFill(i);
+        if (command === 'edit-bar-fill') {
+            editor.barAddKind = 'fill';
+            $('barAddKind').value = 'fill';
+            showBarAddFields('fill',i);
+            $('barAddChord').open = true;
+            $('fillStart').focus();
+            return;
+        }
+        if (command === 'new-bar-fill') return openBarFill();
         if (command === 'remove-bar-fill') {
             const fills = item.variations[editor.variation].sections[editor.part].fills;
             fills.splice(i,1);

@@ -147,14 +147,18 @@ const Music = (() => {
                     previous.end += duration;
                     continue;
                 }
-                need(list(notes) && notes.length <= 16 && new Set(notes).size === notes.length &&
-                    notes.every(pitch => integer(pitch,21,108) && integer(pitch+shift,21,108)),
+                need(list(notes) && notes.length <= 16, 'Enter up to 16 distinct piano notes in each fill position.');
+                const pitches = notes.map(note => typeof note === 'string' ? parseNote(note,true) : note);
+                need(new Set(pitches).size === pitches.length &&
+                    pitches.every(pitch => integer(pitch,21,108) && integer(pitch+shift,21,108)),
                     'Enter up to 16 distinct piano notes in each fill position.');
                 previous = undefined;
-                if (!notes.length) continue;
+                if (!pitches.length) continue;
                 const tick = fill.offset+index*duration;
-                previous = {tick,end:tick+duration,notes:notes.map(pitch => pitch+shift),
-                    hand:fill.hand.toLowerCase(),accent:false,mode:'add'};
+                const noteLabels = !shift && notes.some(note => typeof note === 'string')
+                    ? notes.map(note => typeof note === 'string' ? note[0].toUpperCase()+note.slice(1) : null) : undefined;
+                previous = {tick,end:tick+duration,notes:pitches.map(pitch => pitch+shift),
+                    ...(noteLabels ? {noteLabels} : {}),hand:fill.hand.toLowerCase(),accent:false,mode:'add'};
                 hits.push(previous);
             }
             return hits;
@@ -889,7 +893,8 @@ const Music = (() => {
             });
             if (keep.every(Boolean)) return [hit];
             const notes = hit.notes.filter((_,index) => keep[index]);
-            return notes.length ? [{...hit,notes,fingers:hit.fingers?.filter((_,index) => keep[index])}] : [];
+            return notes.length ? [{...hit,notes,fingers:hit.fingers?.filter((_,index) => keep[index]),
+                ...(hit.noteLabels ? {noteLabels:hit.noteLabels.filter((_,index) => keep[index])} : {})}] : [];
         });
     }
 

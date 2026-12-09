@@ -156,7 +156,12 @@ async function run() {
         for (const [index,note] of ['A3','Bb3','B3','–'].entries())
             await page.locator('#fillSlots input').nth(index).fill(note);
         await action('apply-bar-fill').click();
+        assert(await addMusic.evaluate(panel => panel.open));
+        assert(await field(2,'chord').isVisible());
+        await addMusic.locator('summary').click();
         await action('edit-bar-fill:0').click();
+        assert.equal(await page.locator('#fillSlots input').nth(1).inputValue(),'Bb3');
+        assert.equal(await page.locator('#fillSlots input').nth(2).inputValue(),'B3');
         assert.equal(await page.locator('#fillSlots input').last().inputValue(),'–');
         await page.locator('#fillStart').fill('3&');
         await action('apply-bar-fill').click();
@@ -195,7 +200,7 @@ async function run() {
         ]);
         assert.equal(saved.variations[0].sections[0].events[2].ticks,288);
         assert.deepEqual(saved.variations[0].sections[0].fills,[
-            {offset:672,hand:'RH',unit:'semiquaver',slots:[[57],[58],[59],'hold']}
+            {offset:672,hand:'RH',unit:'semiquaver',slots:[['A3'],['Bb3'],['B3'],'hold']}
         ]);
         assert.deepEqual(saved.variations[0].sections[0].pedalActions,[{offset:0,action:'down'},{offset:384,action:'up'}]);
         await page.evaluate(() => { attacks.length = 0; });
