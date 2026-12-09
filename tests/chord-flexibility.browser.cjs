@@ -54,18 +54,19 @@ async function run() {
         assert.deepEqual(await addMusic.locator('#barAddTarget option').allTextContents(),['Cadd9 · beat 1','Cmaj7 · beat 4']);
         await action('bar-add-music:technique').click();
         assert(await chord(0).locator('[data-chord-operations][open]').isVisible());
-        await action('bar-add-music:notes').click();
-        const timed = chord(0).locator('[data-timed-note="new"]');
-        await timed.locator('[data-note-field=hand]').selectOption('LH');
-        for (const [field,value] of [['onset','1'],['length','4'],['notes','C2']]) {
-            await timed.locator('[data-note-field='+field+']').fill(value);
-            await timed.locator('[data-note-field='+field+']').press('Tab');
-        }
+        await field(0,'bassMode').selectOption('custom');
+        await field(0,'bassNotes').fill('C2');
+        await field(0,'bassRhythm').selectOption('@block');
+        await field(0,'bassLength').fill('4');
+        await field(1,'bassMode').selectOption('rest');
         const pedal = page.locator('[data-pedal-editor]');
         await pedal.locator('summary').click();
         await action('pedal-add').click();
         await page.getByRole('button',{name:'Add bar at end of section'}).click();
         await voice(2,'F','F3 A3','C4 F4','Alternate LH notes','Crotchet chords');
+        await field(2,'bassMode').selectOption('custom');
+        await field(2,'bassNotes').fill('F2 C3');
+        await field(2,'bassRhythm').selectOption('Alternate LH notes');
         if (!(await pedal.locator('#barPedalRows').isVisible())) await pedal.locator('summary').click();
         await action('pedal-add').click();
         await pedal.locator('[data-pedal-field=action]').selectOption('up');
@@ -89,6 +90,10 @@ async function run() {
         const saved = await page.evaluate(name => data.music.lessons.find(lesson => lesson.name === name),name);
         assert.deepEqual(saved.variations[0].sections[0].events.map(event => event.voicing),[
             {lh:[48],rh:[52,55,62]},{lh:[48],rh:[52,55,59]},{lh:[53,57],rh:[60,65]}
+        ]);
+        assert.deepEqual(saved.variations[0].sections[0].events.map(event => event.bassPart),[
+            {notes:[36],rhythm:'@block',ticks:384},{notes:[]},
+            {notes:[41,48],rhythm:'Alternate LH notes'}
         ]);
         assert.deepEqual(saved.variations[0].sections[0].pedalActions,[{offset:0,action:'down'},{offset:384,action:'up'}]);
         await page.evaluate(() => { attacks.length = 0; });

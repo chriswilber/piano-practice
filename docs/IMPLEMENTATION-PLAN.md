@@ -5,6 +5,12 @@
 [Agreed principles](design/persistence-and-recovery.md). After immediate lesson builder priority, audit recovery, design local checkpoints and common status, abstract persistence, then evaluate optional cloud provider. Implementation not yet authorised; coordinate draft lifecycle with builder.
 
 
+## Release 87 — independent left-hand bass (9 December 2026)
+
+Each chord has matched left- and right-hand voicing controls and a separate left-hand bass. The bass can use a root or slash-bass preset with a register, explicit notes with octaves, or silence. Choose its own rhythm or play the notes once with a hold measured in tempo beats. A hold can span subsequent chords. The bass shares the left-hand guidance and piano pedal.
+
+The optional starter download uses the bass part for its existing bass presets. Its compatibility flag retains its saved rhythm inheritance and replacement behaviour. The published v4 schema also supports the older chord entries.
+
 ## Release 86 — group bar authoring controls (9 December 2026)
 
 **Add to this bar** groups chord insertion with shortcuts to techniques and timed notes or fills. Chord details follow in onset order, then the bar’s sustain pedal. **Add bar at end of section** adds one bar’s duration with an editable starter chord in the lesson key.

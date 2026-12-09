@@ -263,12 +263,12 @@ test('each hand selects pitches independently while a fingered bass and one peda
     const section = variation.sections[0];
     const opening = {...span,ticks:288,harmonyChanges:[],voicing:{lh:[48],rh:[52,55,62]},
         lh:'offbeats',rh:'chords',instructions:'You may omit D4 on beats 2 and 3.',
-        figures:[{hand:'LH',offset:0,ticks:384,mode:'add',notes:[0]}],bassOctave:2};
+        bassPart:{notes:[36],ticks:384},bassOctave:2};
     const closing = {...opening,ticks:96,chord:{root:'C',quality:'maj7'},voicing:{lh:[48],rh:[52,55,59]},
-        phase:'continue',instructions:'',figures:[]};
+        phase:'continue',instructions:'',bassPart:{notes:[]}};
     const next = {...opening,ticks:384,voicing:{lh:[48,55],rh:[64,67]},
         lh:'selected',rh:'chords',instructions:'',phase:'restart',
-        figures:[{hand:'LH',offset:0,ticks:384,mode:'add',notes:[0]}]};
+        bassPart:{notes:[36,41],ticks:384}};
     section.events = [opening,closing];
     section.pedalActions = [{offset:1,action:'down'}];
     variation.sections.push({...section,id:'next',events:[next],pedalActions:[{offset:48,action:'up'}]});
@@ -289,7 +289,7 @@ test('each hand selects pitches independently while a fingered bass and one peda
         [0,384,[36]], [48,96,[48]], [144,192,[48]], [240,288,[48]], [336,384,[48]]
     ]);
     assert.deepEqual(lane('lh',384,768),[
-        [384,432,[48]], [384,768,[36]], [480,528,[55]], [576,624,[48,55]], [672,720,[55]]
+        [384,432,[48]], [384,768,[36,41]], [480,528,[55]], [576,624,[48,55]], [672,720,[55]]
     ]);
     assert.deepEqual(serial(score.pedal),[{action:'down',tick:1},{action:'up',tick:432}]);
     assert.equal(M.pedalDownBefore(score,384),true);
@@ -306,6 +306,10 @@ test('each hand selects pitches independently while a fingered bass and one peda
     assert.match(Chart.guidance(chart,1),/Pedal already down/);
     assert.deepEqual(serial(M.hits(M.resolve(stage,serial(lesson),serial(rhythms)))),serial(notes));
 
+    next.voicing.lh = [];
+    next.bassPart = {notes:[36,41],rhythm:'selected'};
+    assert.deepEqual(serial(M.hits(M.resolve(stage,lesson,rhythms)).filter(hit => hit.tick >= 384 && hit.hand === 'lh')
+        .map(hit => [hit.tick,hit.notes])),[[384,[36]],[480,[41]],[576,[36,41]],[672,[41]]]);
     next.voicing.rh = [];
     assert.deepEqual(serial(M.hits(M.resolve(stage,lesson,rhythms)).filter(hit => hit.tick >= 384 && hit.hand === 'rh')),[]);
 });

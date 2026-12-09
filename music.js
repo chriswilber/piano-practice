@@ -160,7 +160,7 @@ const Music = (() => {
     }
 
     function blockVoicing(event, harmony) {
-        return {...event,chord:harmony.chord,bass:harmony.bass,custom:null,inversion:0,voicing:undefined};
+        return {...event,chord:harmony.chord,bass:harmony.bass,custom:null,inversion:0,voicing:undefined,lhInversion:undefined};
     }
 
     function validateKeyboard(notes, key) {
@@ -174,10 +174,11 @@ const Music = (() => {
         const shift = transpose(lesson, key);
         const root = parseNote(event.chord.root);
         const base = (event.octave + 1) * 12 + root.chromatic + shift;
-        const intervals = event.custom || qualities[event.chord.quality].map((_, i, sequence) => {
-            const offset = i + event.inversion;
+        const inversionIntervals = inversion => qualities[event.chord.quality].map((_, i, sequence) => {
+            const offset = i + inversion;
             return sequence[offset % sequence.length] + (offset >= sequence.length ? 12 : 0);
         });
+        const intervals = event.custom || inversionIntervals(event.inversion);
         if (!event.custom) for (let i=1;i<intervals.length;i++) while(intervals[i]<=intervals[i-1]) intervals[i]+=12;
         const rh = event.voicing?.rh?.map(pitch => pitch+shift) ?? intervals.map(distance => base + distance);
         const bassOctave = event.bassOctave ?? lesson.bassOctave;
@@ -186,9 +187,16 @@ const Music = (() => {
         const lhBass = (bassOctave + 1) * 12 + bass.chromatic + shift;
         const display = (note, midi) => shift ? pitchName(midi,key) : note.name.replace('#','♯').replace('b','♭');
         const {name} = harmonyName(event.chord,event.bass,shift,key);
-        const lh = event.voicing?.lh?.map(pitch => pitch+shift) ?? [lhBass];
+        const lh = event.voicing?.lh?.map(pitch => pitch+shift) ?? (event.lhInversion !== undefined ? inversionIntervals(event.lhInversion)
+            .reduce((pitches,interval) => {
+                let pitch = base+interval;
+                while (pitch <= pitches.at(-1)) pitch += 12;
+                return [...pitches,pitch];
+            },[]) : event.bassPart ? [] : [lhBass]);
+        const bassNotes = event.bassPart ? event.bassPart.notes?.map(pitch => pitch+shift) ?? [lhBass] : [];
+        need(bassNotes.every(pitch => integer(pitch,21,108)),name + ': bass part falls outside the keyboard in ' + key + '.');
         return {
-            rh, lh, explicitLH:event.voicing?.lh !== undefined,
+            rh, lh, bassNotes, explicitLH:event.voicing?.lh !== undefined || event.lhInversion !== undefined,
             rhRoot:base, lhRoot, lhBass, third:qualities[event.chord.quality][1],
             bassName:display(bass,lhBass), rootPc:mod(base,12), name
         };
@@ -434,13 +442,21 @@ const Music = (() => {
                 }
             });
             const patterns = {};
-            for (const hand of ['rh','lh']) {
-                const rhythmId = stage.mode === 'block' ? '' : event[hand] || part[hand] || stage[hand] ||
-                    defaultRhythm(lesson,variation,hand);
+            for (const lane of ['rh','lh','bass']) {
+                if (lane === 'bass' && !event.bassPart) continue;
+                const hand = lane === 'bass' ? 'lh' : lane;
+                const inherited = part[hand] || stage[hand] || defaultRhythm(lesson,variation,hand);
+                const assigned = lane === 'bass' ? event.bassPart.rhythm === '@inherit' ? inherited :
+                    event.bassPart.rhythm ?? (event.bassPart.followHand ? (!notes.explicitLH && event.lh) || inherited : '') :
+                    hand === 'lh' && event.bassPart?.followHand && !notes.explicitLH ? '' : event[hand] || (hand === 'lh' && event.bassPart ? '' : inherited);
+                const rhythmId = stage.mode === 'block' ? '' : assigned;
                 const rhythm = rhythmId && rhythmId !== '@block' ? get(rhythms,rhythmId) : null;
                 need(!rhythmId || rhythmId === '@block' || rhythm, 'Missing rhythm: ' + rhythmId);
-                compatible(rhythm,hand.toUpperCase(),lesson.metre,notes,event.chord.quality);
-                patterns[hand] = rhythm;
+                compatible(rhythm,hand.toUpperCase(),lesson.metre,lane === 'bass' ?
+                    {lh:notes.bassNotes,explicitLH:event.bassPart.notes !== undefined} : notes,event.chord.quality);
+                need(lane !== 'bass' || !rhythm || !event.bassPart.ticks,
+                    'Choose Play bass notes once to enter a bass hold.');
+                patterns[lane] = rhythm;
             }
             const applied = stage.mode === 'block' ? {figures:[],windows:[]} : techniqueFigures(event,notes,lesson.techniqueDefinitions);
             const figures = stage.mode === 'block' ? [] : [...resolveFigures(event,notes,arrangementRemaining),...applied.figures];
@@ -530,6 +546,8 @@ const Music = (() => {
                             validateHarmony(chord,event.bass);
                             need(event.bassOctave === undefined || event.bassOctave === null || integer(event.bassOctave,0,6),
                                 part.name + ': bass octave must be between 0 and 6.');
+                            need(event.lhInversion === undefined || integer(event.lhInversion,0,qualities[chord.quality].length-1),
+                                'Choose an available left-hand inversion.');
                             const legalInversion = integer(event.inversion,0,qualities[chord.quality].length - 1);
                             const custom = event.custom !== null && event.custom !== undefined;
                             need(integer(event.octave,0,8) && integer(event.ticks,1,metre.bar * 256) &&
@@ -541,6 +559,19 @@ const Music = (() => {
                                     ['lh','rh'].includes(hand) && list(pitches) && pitches.length <= 16 &&
                                     pitches.every((pitch,index) => integer(pitch,21,108) && (!index || pitch > pitches[index-1]))),
                                 'Use up to 16 distinct ascending piano pitches per hand.');
+                            }
+                            if (event.bassPart !== undefined) {
+                                const {notes,rhythm,ticks} = event.bassPart || {};
+                                need(object(event.bassPart) && (notes === undefined || list(notes) && notes.length <= 16 &&
+                                    notes.every((pitch,i) => integer(pitch,21,108) && (!i || pitch > notes[i-1]))) &&
+                                    (rhythm === undefined || typeof rhythm === 'string') &&
+                                    (ticks === undefined || integer(ticks,1,arrangementRemaining)) &&
+                                    (event.bassPart.followHand === undefined || typeof event.bassPart.followHand === 'boolean'),
+                                    'Enter valid bass-part pitches, rhythm and length within the arrangement.');
+                                const pattern = rhythm && get(rhythms,rhythm);
+                                need(!rhythm || ['@block','@inherit'].includes(rhythm) || pattern,'Missing bass rhythm: '+rhythm);
+                                compatible(pattern,'LH',lesson.metre,
+                                    {lh:eventNotes(event,lesson,key).bassNotes,explicitLH:notes !== undefined},chord.quality);
                             }
                             need(['restart','continue'].includes(event.phase), part.name + ': invalid rhythm phase.');
                             pedalActions(event,spanPath + '.pedalActions');
@@ -564,7 +595,7 @@ const Music = (() => {
                                 for (const id of new Set([part[hand],event[hand] === '@block' ? '' : event[hand]].filter(Boolean))) {
                                     need(allowed.includes(id), part.name + ': event and section rhythms must be permitted.');
                                 }
-                                const assigned = event[hand] || part[hand] || defaultRhythm(lesson,variation,hand);
+                                const assigned = hand === 'lh' && event.bassPart?.followHand && !notes.explicitLH ? '' : event[hand] || (hand === 'lh' && event.bassPart ? '' : part[hand] || defaultRhythm(lesson,variation,hand));
                                 compatible(get(rhythms,assigned),hand.toUpperCase(),lesson.metre,notes,event.chord.quality);
                             }
                         } catch (error) {
@@ -675,31 +706,36 @@ const Music = (() => {
 
     function hits(score, displaySlot) {
         const output = [];
-        const phase = {rh:0,lh:0};
-        const last = {rh:null,lh:null};
+        const phase = {rh:0,lh:0,bass:0};
+        const last = {rh:null,lh:null,bass:null};
         const emit = (tick,end,notes,hand,accent = false) => output.push({tick,end,notes,hand,accent});
 
         const events = score.blockEvents || score.events;
         events.forEach((event, index) => {
-            for (const hand of ['rh','lh']) {
-                const rhythm = event.patterns[hand];
-                const voicing = event[hand];
+            for (const lane of ['rh','lh','bass']) {
+                const bass = lane === 'bass';
+                const hand = bass ? 'lh' : lane;
+                const rhythm = event.patterns[lane];
+                const voicing = bass ? event.bassNotes : event[hand];
                 if (!rhythm) {
-                    last[hand] = null;
-                    if (!voicing.length) continue;
-                    emit(event.start,event.end,voicing,hand);
+                    last[lane] = null;
+                    if (!voicing?.length) continue;
+                    const end = bass && !score.blockEvents && event.bassPart.ticks ?
+                        Math.min(score.ticks,event.start+event.bassPart.ticks) : event.end;
+                    emit(event.start,end,voicing,hand);
+                    if (bass && !event.bassPart.followHand) output.at(-1).bassPart = true;
                     if (displaySlot) displaySlot({hand,index:event.spanIndex ?? index,tick:event.start,end:event.end,
-                        token:hand === 'lh' ? event.explicitLH ? '*' : 'B' : event.rh.length === 3 ? '(LMH)' :
+                        token:hand === 'lh' ? (bass ? event.bassPart.notes !== undefined : event.explicitLH) ? '*' : 'B' : event.rh.length === 3 ? '(LMH)' :
                             event.rh.length === 1 ? '1' : '(' + event.rh.map((_,i) => i+1).join('+') + ')'});
                 } else if (rhythm.id !== 'lh-silence') {
                     const slots = rhythmEvents(rhythm);
                     const tokens = displaySlot && rhythm.notation.trim().split(/\s+/);
                     const unit = units[rhythm.unit];
                     const length = slots.length * unit;
-                    const offset = event.phase === 'continue' && last[hand] === rhythm.id ? phase[hand] : 0;
-                    phase[hand] = mod(offset + event.ticks,length);
-                    last[hand] = rhythm.id;
-                    if (!voicing.length) continue;
+                    const offset = event.phase === 'continue' && last[lane] === rhythm.id ? phase[lane] : 0;
+                    phase[lane] = mod(offset + event.ticks,length);
+                    last[lane] = rhythm.id;
+                    if (!voicing?.length) continue;
                     const first = Math.ceil(offset / unit) * unit - offset;
                     for (let elapsed = first; elapsed < event.ticks; elapsed += unit) {
                         const position = mod((elapsed + offset) / unit,slots.length);
@@ -713,15 +749,16 @@ const Music = (() => {
                         const naturalEnd = event.start + elapsed + duration;
                         let through = index;
                         while (!rhythm.holdToChordEnd && naturalEnd > events[through].end && events[through].carry &&
-                            events[through+1]?.phase === 'continue' && events[through+1].patterns[hand]?.id === rhythm.id) through++;
+                            events[through+1]?.phase === 'continue' && events[through+1].patterns[lane]?.id === rhythm.id) through++;
                         const end = rhythm.holdToChordEnd ? event.end : Math.min(naturalEnd,events[through].end);
                         const notes = legacyBassSlot(hand.toUpperCase(),item) ?
                             item.positions.map(position => leftPitch(event,position)) :
                             voicingPositions(item,voicing.length,rhythm.name).map(i => voicing[i]);
                         emit(event.start + elapsed,end,notes,hand,rhythm.accents.includes(position+1));
+                        if (bass && !event.bassPart.followHand) output.at(-1).bassPart = true;
                     }
                 }
-                last[hand] = rhythm?.id || null;
+                last[lane] = rhythm?.id || null;
             }
         });
         const figures = score.events.flatMap(event => (event.figures || []).map(figure => ({
@@ -730,7 +767,7 @@ const Music = (() => {
         }))).sort((a,b) => a.tick-b.tick);
         const replacements = [...figures.filter(figure => figure.mode === 'replace' && !figure.technique),...score.events.flatMap(event => (event.techniqueWindows || []).map(w => ({hand:w.hand.toLowerCase(),tick:event.start+w.offset,end:event.start+w.offset+w.ticks})))];
         const patternHits = output.filter(hit => {
-            const replacement = replacements.find(figure => figure.hand === hit.hand &&
+            const replacement = !hit.bassPart && replacements.find(figure => figure.hand === hit.hand &&
                 figure.tick < hit.end && figure.end > hit.tick);
             if (!replacement) return true;
             if (replacement.tick <= hit.tick) return false;

@@ -71,7 +71,7 @@ const ChordChart = (() => {
                 event.sourceBassOctave !== previous.sourceBassOctave) && Math.abs(event.lhBass - previous.lhBass) >= 12;
             if (octaves && !previousOctaves) {
                 add('bass-octave-pair',pitchLabel(event.lhBass,key) + pitchLabel(event.lhBass+12,key),octaveSlot.tick-event.start,
-                    [octaveSlot.tick-event.start,event.bass,event.chord.root,event.sourceBassOctave,bassRegister,rhythmBasis(event.patterns.lh)]);
+                    [octaveSlot.tick-event.start,event.bass,event.chord.root,event.sourceBassOctave,bassRegister,rhythmBasis(event.patterns.bass || event.patterns.lh)]);
             } else if (bassChange) {
                 add('bass-register',pitchLabel(event.lhBass,key) + (event.lhBass < previous.lhBass ? ' ↓' : ' ↑') +
                     (Math.abs(event.lhBass-previous.lhBass) === 12 ? '8' : ''),0,
@@ -149,11 +149,14 @@ const ChordChart = (() => {
     }
 
     function customBasis(event) {
+        const migratedBass = event.bassPart?.followHand && !event.explicitLH;
         return JSON.stringify([event.chord,event.octave,event.inversion,event.custom,event.bass,event.sourceBassOctave,
             event.ticks,event.sourceStart,event.phase,event.carry,event.figures.map(figure =>
                 [figure.id,figure.hand,figure.mode,figure.offset,figure.ticks,figure.notes]),
-            ...['lh','rh'].map(hand => rhythmBasis(event.patterns[hand])),
-            ...(event.voicing ? [event.voicing] : [])]);
+            rhythmBasis(migratedBass ? event.patterns.bass : event.patterns.lh),rhythmBasis(event.patterns.rh),
+            ...(event.voicing ? [event.voicing] : []),
+            ...(event.lhInversion !== undefined ? [event.lhInversion] : []),
+            ...(event.bassPart && !migratedBass ? [event.bassPart,rhythmBasis(event.patterns.bass)] : [])]);
     }
 
     function make(score, variation, key) {
@@ -257,7 +260,7 @@ const ChordChart = (() => {
         let span = 0;
         for (const hit of chart.rhythm.hits) {
             while (score.events[span+1]?.start <= hit.tick) span++;
-            if (hit.mode === 'add' && score.events[span+1]?.start < hit.end) {
+            if ((hit.mode === 'add' || hit.bassPart) && score.events[span+1]?.start < hit.end) {
                 for (const pitch of hit.notes) independent[hit.hand].add(hit.tick + ':' + hit.end + ':' + pitch);
             }
             const earlier = sounding[hit.hand].filter(previous => previous.end > hit.tick);

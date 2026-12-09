@@ -405,6 +405,9 @@ const Studio = (() => {
             (!pattern.archived && fits(pattern)));
         const apply = id => {
             registerAssignedRhythm(item,hand,id,restricted);
+            if (event && hand === 'lh' && !event.bassPart && !event.voicing?.lh && event.rawLHVoicing !== undefined) {
+                event.bassPart = {followHand:true,...(event.lh ? {rhythm:event.lh} : {})};
+            }
             target[hand] = id;
         };
         return {value:target[hand] || '',fallback,fits,choices,apply,block:Boolean(event)};
@@ -851,7 +854,7 @@ const Studio = (() => {
     function editDraftEvent(target,source) {
         Object.assign(target,source);
         if (!source.voicing) delete target.voicing;
-        for (const field of ['rawChord','rawInversion','rawPitches','rawLHVoicing','rawLHPitches','rawHarmonyChanges','rawDurationUnit','rawDurationAmount','techniqueOffset']) delete target[field];
+        for (const field of ['rawChord','rawInversion','rawPitches','rawLHVoicing','rawLHPitches','rawBassMode','rawBassNotes','rawBassRhythm','rawBassLength','rawHarmonyChanges','rawDurationUnit','rawDurationAmount','techniqueOffset']) delete target[field];
     }
 
     function figureForm(index) {
@@ -1029,6 +1032,7 @@ const Studio = (() => {
         const {chord,bass} = M.parseChordSymbol(panel.querySelector('[data-field="insertSymbol"]').value);
         const before = {...entry,ticks:offset};
         const after = {...entry,chord,bass,ticks:entry.ticks-offset,custom:null,inversion:0,phase:'continue'};
+        if (entry.bassPart?.ticks) after.bassPart = {notes:[]};
         for (const target of [before,after]) {
             delete target.durationAmount;
             delete target.durationUnit;
@@ -1233,9 +1237,8 @@ const Studio = (() => {
         const modeField = left ? 'lhVoicing' : 'inversion';
         const pitchesField = left ? 'lhPitches' : 'pitches';
         const mode = (left ? event.rawLHVoicing : event.rawInversion) ??
-            (explicit ? explicit.length ? 'custom' : 'rest' : left ? 'bass' : event.custom ? 'custom' : event.inversion);
-        const presets = left ? [['bass','Bass preset']] :
-            [[0,'Root position'],[1,'First inversion'],[2,'Second inversion'],[3,'Third inversion']];
+            (explicit ? explicit.length ? 'custom' : 'rest' : left ? event.lhInversion ?? 'rest' : event.custom ? 'custom' : event.inversion);
+        const presets = [[0,'Root position'],[1,'First inversion'],[2,'Second inversion'],[3,'Third inversion']];
         const pitches = explicit ?? (!left && event.custom ?
             M.eventNotes({...event,voicing:undefined},item,item.key).rh : []);
         const text = pitches.map(pitch => M.pitchName(pitch,item.key)+(Math.floor(pitch/12)-1)).join(' ');
@@ -1246,12 +1249,31 @@ const Studio = (() => {
                 <input data-field="${pitchesField}" aria-label="${left ? 'Left-hand notes with octaves' : 'Custom notes with octaves'}"
                     value="${esc((left ? event.rawLHPitches : event.rawPitches) ?? text)}" placeholder="${left ? 'C3 G3' : 'E4 D5'}">
             </label>
-            ${left ? `<div data-bass-preset ${mode === 'bass' ? '' : 'hidden'}>
-                ${input('bass','Bass note (blank uses chord root)',event.bass)}
-                ${input('bassOctave','Bass octave (blank uses lesson default)',event.bassOctave ?? '','number','min="0" max="6" step="1"')}
-            </div>` : ''}
             ${lessonRhythmSelect(hand,(left ? 'Left' : 'Right')+'-hand rhythm','event-'+index)}
         </div>`;
+    }
+
+    function bassPartControls(event,item) {
+        const part = event.bassPart;
+        const mode = event.rawBassMode ?? (part?.notes ? part.notes.length ? 'custom' : 'rest' :
+            part || !event.voicing?.lh ? 'preset' : 'rest');
+        const text = part?.notes?.map(pitch => M.pitchName(pitch,item.key)+(Math.floor(pitch/12)-1)).join(' ');
+        const patterns = optionsFor(item,'lh');
+        return `<fieldset data-bass-part><legend>Left-hand bass</legend><div class="studio-grid">
+            ${sel('bassMode','Bass voicing',[['preset','Bass preset'],['custom','Explicit notes'],['rest','No notes']],mode)}
+            <label data-bass-notes ${mode === 'custom' ? '' : 'hidden'}>Bass notes with octaves
+                <input data-field="bassNotes" value="${esc(event.rawBassNotes ?? text ?? '')}" placeholder="C2 C3">
+            </label>
+            <div data-bass-preset ${mode === 'preset' ? '' : 'hidden'}>
+                ${input('bass','Bass note (blank uses chord root)',event.bass)}
+                ${input('bassOctave','Bass octave (blank uses lesson default)',event.bassOctave ?? '','number','min="0" max="6" step="1"')}
+            </div>
+            ${sel('bassRhythm','Bass rhythm',[
+                ['@inherit', 'Use section or lesson left-hand rhythm'],['@block','Play bass notes once'],...pairs(patterns)
+            ],part?.rhythm ?? (part?.followHand || !part ? event.lh || '@inherit' : '@block'))}
+            ${input('bassLength','Bass hold (tempo beats, play once only)',
+                event.rawBassLength ?? (part?.ticks ? part.ticks/M.units[item.beatUnit] : ''),'number','min=".001" step="any"')}
+        </div></fieldset>`;
     }
 
     function partForm(item,part) {
@@ -1282,7 +1304,7 @@ const Studio = (() => {
                     </div><details data-chord-accompaniment><summary>Accompaniment and voicing</summary>
                     <div class="studio-grid">
                     ${hands.map(hand => handVoicingControls(event,item,hand,i)).join('')}
-                    </div><div class="studio-grid voicing-grid">
+                    </div>${bassPartControls(event,item)}<div class="studio-grid voicing-grid">
                     ${input('octave','Chord-root octave',event.octave,'number','min="0" max="8"')}
                     ${input('amount','Duration',amount,'number','min=".001" step="any"')}
                     ${sel('unit','Duration unit',durations,unit)}
@@ -1648,8 +1670,14 @@ const Studio = (() => {
                 }));
             } else {
                 const raw = {chord:'rawChord',inversion:'rawInversion',pitches:'rawPitches',
-                    lhVoicing:'rawLHVoicing',lhPitches:'rawLHPitches',unit:'rawDurationUnit',amount:'rawDurationAmount'};
+                    lhVoicing:'rawLHVoicing',lhPitches:'rawLHPitches',bassMode:'rawBassMode',bassNotes:'rawBassNotes',
+                    bassRhythm:'rawBassRhythm',bassLength:'rawBassLength',unit:'rawDurationUnit',amount:'rawDurationAmount'};
                 event[raw[field] || field] = field === 'bassOctave' && control.value === '' ? null : value;
+                if (field === 'bassLength' && !control.value) event.rawBassLength = '';
+                if (field === 'bassMode' && value === 'custom' && event.rawBassRhythm === undefined) {
+                    event.rawBassRhythm = '@block';
+                    node.querySelector('[data-field="bassRhythm"]').value = '@block';
+                }
             }
             return;
         }
@@ -1921,12 +1949,37 @@ const Studio = (() => {
 
     function cleanEvent(event,item) {
         if (event.rawChord !== undefined) Object.assign(event,M.parseChordSymbol(event.rawChord,event.bass));
+        const pitchList = text => text.trim().split(/\s+/).filter(Boolean)
+            .map(note => M.parseNote(note,true)).sort((a,b)=>a-b);
+        if (!event.bassPart && !event.voicing?.lh && event.rawLHVoicing !== undefined) {
+            event.bassPart = {followHand:true,...(event.lh ? {rhythm:event.lh} : {})};
+            event.lh = '';
+        }
+        if (['rawBassMode','rawBassNotes','rawBassRhythm','rawBassLength'].some(field => event[field] !== undefined)) {
+            const previous = event.bassPart;
+            const mode = event.rawBassMode ?? (previous?.notes ? previous.notes.length ? 'custom' : 'rest' :
+                previous || !event.voicing?.lh ? 'preset' : 'rest');
+            const notes = mode === 'rest' ? [] : mode === 'custom' ?
+                event.rawBassNotes === undefined ? previous?.notes || [] : pitchList(event.rawBassNotes) : undefined;
+            M.need(mode !== 'custom' || notes.length,'Enter bass pitches with octaves.');
+            const selected = event.rawBassRhythm ?? previous?.rhythm ?? (previous?.followHand || !previous ? event.lh || '@inherit' : '@block');
+            const rhythm = mode === 'custom' && event.rawBassRhythm === undefined && event.rawBassMode === 'custom' ?
+                '@block' : selected;
+            const ticks = event.rawBassLength === undefined ? previous?.ticks :
+                event.rawBassLength === '' ? undefined : M.durationTicks(event.rawBassLength,'beats',item);
+            M.need(mode === 'rest' || !ticks || rhythm === '@block', 'Choose Play bass notes once to enter a bass hold.');
+            if (!previous && !event.voicing?.lh) event.lh = '';
+            event.bassPart = mode === 'rest' ? {notes:[]} :
+                {...(notes !== undefined ? {notes} : {}),rhythm,
+                    ...(ticks ? {ticks} : {})};
+        }
         for (const [hand,rawMode,rawPitches] of [
             ['lh',event.rawLHVoicing,event.rawLHPitches],['rh',event.rawInversion,event.rawPitches]
         ]) {
             if (rawMode === undefined && rawPitches === undefined) continue;
             const explicit = event.voicing?.[hand];
             const mode = rawMode ?? (explicit || rawPitches !== undefined ? 'custom' : event.inversion);
+            if (hand === 'lh') delete event.lhInversion;
             if (mode === 'custom' || mode === 'rest') {
                 const pitches = mode === 'rest' ? [] : rawPitches === undefined ? explicit ??
                     (hand === 'rh' && event.custom ? M.eventNotes(event,item,item.key).rh : []) :
@@ -1941,6 +1994,10 @@ const Studio = (() => {
                 }
             } else {
                 if (event.voicing) delete event.voicing[hand];
+                if (hand === 'lh') {
+                    event.lhInversion = Number(mode);
+                    M.need(M.integer(event.lhInversion,0,M.qualities[event.chord.quality].length-1),'Choose an available left-hand inversion.');
+                }
                 if (hand === 'rh') {
                     event.inversion = Number(mode);
                     event.custom = null;
@@ -1960,7 +2017,7 @@ const Studio = (() => {
         M.need(!event.pedalActions?.some(entry => entry.onset !== undefined),
             'Enter a valid pedal onset within the span.');
         M.pedalActions(event);
-        for (const field of ['rawChord','rawInversion','rawPitches','rawLHVoicing','rawLHPitches','rawHarmonyChanges','rawDurationUnit','rawDurationAmount','techniqueOffset']) delete event[field];
+        for (const field of ['rawChord','rawInversion','rawPitches','rawLHVoicing','rawLHPitches','rawBassMode','rawBassNotes','rawBassRhythm','rawBassLength','rawHarmonyChanges','rawDurationUnit','rawDurationAmount','techniqueOffset']) delete event[field];
         return event;
     }
 
@@ -2014,9 +2071,11 @@ const Studio = (() => {
             for (const hand of row.querySelectorAll('[data-hand-voicing]')) {
                 const mode = hand.querySelector('[data-field]').value;
                 hand.querySelector('[data-explicit-pitches]').hidden = mode !== 'custom';
-                const bass = hand.querySelector('[data-bass-preset]');
-                if (bass) bass.hidden = mode !== 'bass';
             }
+            const bass = row.querySelector('[data-bass-part]');
+            const mode = bass.querySelector('[data-field="bassMode"]').value;
+            bass.querySelector('[data-bass-preset]').hidden = mode !== 'preset';
+            bass.querySelector('[data-bass-notes]').hidden = mode !== 'custom';
             const preview = row.querySelector('[data-chord-preview]');
             const summary = row.querySelector('[data-chord-summary]');
             const stale = row.querySelector('[data-chord-stale]');
@@ -2029,7 +2088,10 @@ const Studio = (() => {
                 M.techniqueFigures(event,notes,current().techniques || []);
                 const where = start === null ? '' : ' · Bar ' + (Math.floor(start / metre.bar)+1) +
                     ', beat ' + beatText(1 + (start % metre.bar)/metre.beat);
-                const left = notes.explicitLH ? 'LH '+(notesText(notes.lh,notes.rootPc,item.key) || 'rest') :
+                const left = event.bassPart ?
+                    'LH '+(notesText(notes.lh,notes.rootPc,item.key) || 'rest')+
+                    ' · Bass '+(notesText(notes.bassNotes,notes.rootPc,item.key) || 'rest') :
+                    notes.explicitLH ? 'LH '+(notesText(notes.lh,notes.rootPc,item.key) || 'rest') :
                     'Bass '+esc(notes.bassName);
                 summary.innerHTML = `<b>${esc(notes.name)}</b> · ${left} ·
                     RH ${notesText(notes.rh,notes.rootPc,item.key) || 'rest'} ·
@@ -2787,7 +2849,10 @@ const Studio = (() => {
                 for (const id of variation[hand + 'Allowed'] || []) ids.add(id);
                 for (const part of variation.sections) {
                     if (part[hand]) ids.add(part[hand]);
-                    for (const event of part.events) if (event[hand]) ids.add(event[hand]);
+                    for (const event of part.events) {
+                        if (event[hand]) ids.add(event[hand]);
+                        if (hand === 'lh' && event.bassPart?.rhythm) ids.add(event.bassPart.rhythm);
+                    }
                 }
             }
         }

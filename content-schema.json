@@ -438,6 +438,18 @@
           },
           "description": "Ordered semitone offsets from initial event root; pitch collection need not equal harmonic pitch classes."
         },
+        "lhInversion": {"type": "integer", "minimum": 0, "maximum": 3},
+        "bassPart": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Independent left-hand bass. Omit notes for the bass preset, or use an empty array for silence.",
+          "properties": {
+            "notes": {"$ref": "#/$defs/pianoVoicing"},
+            "rhythm": {"type": "string"},
+            "ticks": {"type": "integer", "minimum": 1},
+            "followHand": {"type": "boolean", "description": "Preserve legacy left-hand rhythm inheritance and replacement behaviour."}
+          }
+        },
         "voicing": {
           "type": "object",
           "additionalProperties": false,
