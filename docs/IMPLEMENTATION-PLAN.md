@@ -5,6 +5,10 @@
 [Agreed principles](design/persistence-and-recovery.md). After immediate lesson builder priority, audit recovery, design local checkpoints and common status, abstract persistence, then evaluate optional cloud provider. Implementation not yet authorised; coordinate draft lifecycle with builder.
 
 
+## Release 96 — choose offbeats from the Rhythm Library
+
+The chord editor offers its default, an explicit play-once override and compatible library rhythms. The optional starter material supplies Highest note on each offbeat for the left hand and All notes on each beat for both hands in 4/4. Previously saved copies of the offbeat rhythm still work.
+
 ## Release 95 — voicing rolls and chord-degree rhythms
 
 In either hand, `N` plays the next voiced pitch from low to high and wraps at the end. Rests, holds and other attacks leave the roll position alone. A chord that continues the same rhythm keeps the roll position. A restart begins at the lowest pitch. Use `N:low` to reset within a pattern or `N:d3` to start at the lowest voiced third. Degree steps such as `d7` and `(d1+d5+d7+d9)` select pitches relative to the chord root, including in inversions. An explicitly requested degree must exist in the chord and voicing.

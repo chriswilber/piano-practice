@@ -132,6 +132,45 @@
       "archived": false
     },
     {
+      "id": "lh-highest-offbeat",
+      "name": "Highest note on each offbeat",
+      "hand": "LH",
+      "metre": "4/4",
+      "unit": "quaver",
+      "notation": ". H . H . H . H",
+      "bars": 1,
+      "description": "",
+      "accents": [],
+      "sizes": [],
+      "archived": false
+    },
+    {
+      "id": "rh-all-each-beat",
+      "name": "All notes on each beat",
+      "hand": "RH",
+      "metre": "4/4",
+      "unit": "crotchet",
+      "notation": "* * * *",
+      "bars": 1,
+      "description": "",
+      "accents": [],
+      "sizes": [],
+      "archived": false
+    },
+    {
+      "id": "lh-all-each-beat",
+      "name": "All notes on each beat",
+      "hand": "LH",
+      "metre": "4/4",
+      "unit": "crotchet",
+      "notation": "* * * *",
+      "bars": 1,
+      "description": "",
+      "accents": [],
+      "sizes": [],
+      "archived": false
+    },
+    {
       "id": "rh-add9-degrees",
       "name": "Add9 chord-degree pattern",
       "hand": "RH",

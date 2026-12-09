@@ -413,19 +413,12 @@ const Studio = (() => {
             }
             target[hand] = id;
         };
-        const offbeats = event && hand === 'lh' && item.metre === '4/4' ?
-            {name:'Highest note on each offbeat',hand:'LH',metre:'4/4',unit:'quaver',bars:1,
-                notation:'. H . H . H . H',sizes:[],accents:[],description:'',archived:false} : null;
-        const offerOffbeats = offbeats && !choices.some(pattern => !pattern.archived &&
-            pattern.name === offbeats.name && pattern.unit === offbeats.unit && pattern.bars === offbeats.bars &&
-            pattern.notation === offbeats.notation && !pattern.sizes.length && !pattern.accents.length && !pattern.holdToChordEnd);
-        return {value:target[hand] || '',fallback,fits,choices,apply,block:Boolean(event),
-            offbeats:offerOffbeats ? offbeats : null};
+        return {value:target[hand] || '',fallback,fits,choices,apply,block:Boolean(event)};
     }
 
     function lessonRhythmOptions(binding) {
         return options([['',binding.fallback], ...(binding.block ? [['@block','Play all voicing notes once']] : []),
-            ...pairs(binding.choices), ...(binding.offbeats ? [['@offbeats',binding.offbeats.name]] : [])],binding.value) +
+            ...pairs(binding.choices)],binding.value) +
             '<option data-browse-rhythm>Browse or copy rhythms…</option><option data-create-rhythm>Create new rhythm…</option>';
     }
 
@@ -474,12 +467,7 @@ const Studio = (() => {
             window.scrollTo(0,0);
             return;
         }
-        let id = control.value;
-        if (id === '@offbeats' && binding.offbeats) {
-            id = uid();
-            write({...current(),rhythms:[...current().rhythms,{...binding.offbeats,id}]});
-        }
-        binding.apply(id);
+        binding.apply(control.value);
         refreshLessonRhythmOptions();
         refreshRhythmPermissionList(hand);
         updateEstimate();

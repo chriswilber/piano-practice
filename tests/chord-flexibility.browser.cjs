@@ -14,11 +14,11 @@ async function run() {
         await page.evaluate(async () => {
             const rhythm = (id,hand,unit,notation) => ({id,name:id,description:'',hand,metre:'4/4',
                 unit,notation,bars:1,sizes:[],accents:[],archived:false});
+            const starter = await fetch('./content/studio-v1.json').then(response => response.json());
             const rhythms = [...data.music.rhythms,
-                rhythm('Crotchet chords','RH','crotchet','* * * *'),
+                ...starter.rhythms.filter(rhythm => ['lh-highest-offbeat','rh-all-each-beat'].includes(rhythm.id)),
                 rhythm('Alternate LH notes','LH','crotchet','1 2 (1+2) .'),
                 {...rhythm('Three notes only','RH','crotchet','* * * *'),sizes:[3]}];
-            const starter = await fetch('./content/studio-v1.json').then(response => response.json());
             const example = starter.lessons.find(lesson => lesson.id === 'lesson-harmonic-timeline');
             example.name = 'Technique clipboard fixture';
             const [first,second] = example.variations[0].sections[0].events;
@@ -104,8 +104,8 @@ async function run() {
             await chord(index).locator('[data-lesson-rhythm$=":lh"]').selectOption({label:lhRhythm});
             await chord(index).locator('[data-lesson-rhythm$=":rh"]').selectOption(rhRhythm);
         }
-        await voice(0,'Cadd9','C3','E3 G3 D4','Highest note on each offbeat','Crotchet chords');
-        await voice(1,'Cmaj7','C3','E3 G3 B3','Highest note on each offbeat','Crotchet chords');
+        await voice(0,'Cadd9','C3','E3 G3 D4','Highest note on each offbeat','rh-all-each-beat');
+        await voice(1,'Cmaj7','C3','E3 G3 B3','Highest note on each offbeat','rh-all-each-beat');
         assert.deepEqual(await page.evaluate(() => data.music.rhythms
             .filter(rhythm => rhythm.name === 'Highest note on each offbeat').map(rhythm => rhythm.notation)),
             ['. H . H . H . H']);
@@ -135,7 +135,7 @@ async function run() {
         await pedal.locator('summary').click();
         await action('pedal-add').click();
         await page.getByRole('button',{name:'Add bar at end of section'}).click();
-        await voice(2,'F','F3 A3','C4 F4','Alternate LH notes','Crotchet chords');
+        await voice(2,'F','F3 A3','C4 F4','Alternate LH notes','rh-all-each-beat');
         await field(2,'bassMode').selectOption('custom');
         await field(2,'bassNotes').fill('F2 C3');
         await field(2,'bassRhythm').selectOption('Alternate LH notes');
