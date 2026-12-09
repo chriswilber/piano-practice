@@ -5,6 +5,10 @@
 [Agreed principles](design/persistence-and-recovery.md). After immediate lesson builder priority, audit recovery, design local checkpoints and common status, abstract persistence, then evaluate optional cloud provider. Implementation not yet authorised; coordinate draft lifecycle with builder.
 
 
+## Release 88 — contextual bar additions (9 December 2026)
+
+**Add to this bar** shows the fields for the selected chord, technique, or timed-note action. **Voicing root octave** is visible with generated voicings. When both hands use explicit notes or silence, the existing reference moves to the technique controls. **Chord duration** names the harmony length separately from the bass hold.
+
 ## Release 87 — independent left-hand bass (9 December 2026)
 
 Each chord has matched left- and right-hand voicing controls and a separate left-hand bass. The bass can use a root or slash-bass preset with a register, explicit notes with octaves, or silence. Choose its own rhythm or play the notes once with a hold measured in tempo beats. A hold can span subsequent chords. The bass shares the left-hand guidance and piano pedal.

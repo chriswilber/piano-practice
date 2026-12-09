@@ -1283,14 +1283,18 @@ const Studio = (() => {
             <h3 id="builderBarHeading">Selected bar</h3>
             <p id="chordDurationSummary" class="muted"></p>
             <details id="barAddChord"><summary>Add to this bar</summary>
-                <div class="studio-grid">
+                <label>What to add <select id="barAddKind">
+                    ${options([['chord','Chord'],['technique','Technique'],['notes','Timed notes or fill']],'chord')}
+                </select></label>
+                <div data-bar-add-chord><div class="studio-grid">
                     <label>Starts at<input data-insert-onset placeholder="e.g. 4 or 4&"></label>
                     ${chordPicker('insertSymbol','New chord symbol','','insert-chord-options')}
                 </div>
                 ${button('Insert chord','event-insert',true)}
                 <p data-insert-issue class="chart-review" role="status"></p>
-                <div class="row">
-                    <label data-add-target>Chord for technique or timed notes <select id="barAddTarget"></select></label>
+                </div>
+                <div class="row" data-bar-add-other hidden>
+                    <label data-add-target>Chord <select id="barAddTarget"></select></label>
                     ${button('Add technique','bar-add-music:technique',true)}
                     ${button('Add timed notes or fill','bar-add-music:notes',true)}
                 </div>
@@ -1305,8 +1309,10 @@ const Studio = (() => {
                     <div class="studio-grid">
                     ${hands.map(hand => handVoicingControls(event,item,hand,i)).join('')}
                     </div>${bassPartControls(event,item)}<div class="studio-grid voicing-grid">
-                    ${input('octave','Chord-root octave',event.octave,'number','min="0" max="8"')}
-                    ${input('amount','Duration',amount,'number','min=".001" step="any"')}
+                    <div data-voicing-octave>
+                        ${input('octave','Voicing root octave',event.octave,'number','min="0" max="8"')}
+                    </div>
+                    ${input('amount','Chord duration',amount,'number','min=".001" step="any"')}
                     ${sel('unit','Duration unit',durations,unit)}
                     ${sel('phase','Rhythm phase',[['restart','Restart at span start'],['continue','Continue active pattern']],event.phase)}
                     </div>${check('carry','Let a sustained note cross into the next span',event.carry)}
@@ -1325,6 +1331,7 @@ const Studio = (() => {
                     </div>`).join('')}
                     </details>` : ''}
                     <details data-chord-operations><summary>Techniques and chord operations</summary>
+                    <div data-technique-octave></div>
                     ${(event.techniques || []).map((a,j)=>`<p>${esc(M.get(current().techniques || [],a.technique)?.name || a.technique)} · tick ${a.offset} ${button('Remove technique','remove-technique:'+i+':'+j,true)}</p>`).join('')}
                     ${input('techniqueOffset','Technique start (ticks from chord start)',event.techniqueOffset ?? 0,'number','min="0"')}
                     ${button('Apply technique','apply-technique:'+i,true)}
@@ -1450,6 +1457,7 @@ const Studio = (() => {
         refreshTimedNotes();
         host.onchange = event => {
             if (event.target.closest('#editorMusicalPreview, #studioPreview')) return;
+            if (event.target.id === 'barAddKind') return showBarAddFields(event.target.value);
             if (event.target.id === 'builderPreviewTempo') {
                 editor.previewTempo = event.target.value;
                 return $('editorMusicalPreview').querySelector('[data-action="stop"]')?.click();
@@ -1880,6 +1888,14 @@ const Studio = (() => {
             button.disabled = !choices.length;
     }
 
+    function showBarAddFields(kind) {
+        const panel = $('barAddChord');
+        panel.querySelector('[data-bar-add-chord]').hidden = kind !== 'chord';
+        panel.querySelector('[data-bar-add-other]').hidden = kind === 'chord';
+        for (const button of panel.querySelectorAll('[data-action^="bar-add-music:"]'))
+            button.hidden = button.dataset.action !== 'bar-add-music:'+kind;
+    }
+
     function editHintField(control) {
         if (control.dataset.hintField === 'key') {
             editor.previewKey = control.value;
@@ -2068,10 +2084,21 @@ const Studio = (() => {
         const lastValid = editor.chordSummaries ||= new WeakMap();
         for (const row of host.querySelectorAll('[data-event]')) {
             const draft = events[Number(row.dataset.event)];
-            for (const hand of row.querySelectorAll('[data-hand-voicing]')) {
+            const handControls = [...row.querySelectorAll('[data-hand-voicing]')];
+            const modes = handControls.map(hand => {
                 const mode = hand.querySelector('[data-field]').value;
                 hand.querySelector('[data-explicit-pitches]').hidden = mode !== 'custom';
-            }
+                return mode;
+            });
+            const generated = modes.some(mode => mode !== 'custom' && mode !== 'rest');
+            const octave = row.querySelector('[data-field="octave"]').closest('label');
+            const voicingOctave = row.querySelector('[data-voicing-octave]');
+            const techniqueOctave = row.querySelector('[data-technique-octave]');
+            const destination = generated ? voicingOctave : techniqueOctave;
+            if (octave.parentElement !== destination) destination.append(octave);
+            octave.firstChild.textContent = generated ? 'Voicing root octave' : 'Technique and timed-note reference octave';
+            voicingOctave.hidden = !generated;
+            techniqueOctave.hidden = generated;
             const bass = row.querySelector('[data-bass-part]');
             const mode = bass.querySelector('[data-field="bassMode"]').value;
             bass.querySelector('[data-bass-preset]').hidden = mode !== 'preset';
@@ -2598,7 +2625,7 @@ const Studio = (() => {
             const controls = activeEditor
                 ? [...$('studioFields').querySelectorAll('textarea,input:not([type=checkbox])')]
                     .map((control,index) => [index,control.value]) : draft.recoveryControls || [];
-            const controlLayout = kind === 'lessons' && activeEditor ? 'hand-voicing-and-bar-pedal' : draft.controlLayout;
+            const controlLayout = kind === 'lessons' && activeEditor ? 'bar-add-kind-and-contextual-octave' : draft.controlLayout;
             return [recoveryId,{kind,item,base,recoveryId,variation,part,area,chartBar,layoutDraft,pending,controls,controlLayout}];
         }));
     }
@@ -2622,7 +2649,7 @@ const Studio = (() => {
         }
         draw();
         // Earlier lesson layout checkpoints used input positions from inside each chord.
-        if (draft.kind === 'lessons' && draft.controlLayout !== 'hand-voicing-and-bar-pedal') return;
+        if (draft.kind === 'lessons' && draft.controlLayout !== 'bar-add-kind-and-contextual-octave') return;
         const inputs = $('studioFields').querySelectorAll('textarea,input:not([type=checkbox])');
         for (const [index,value] of controls) if (inputs[index]) inputs[index].value = value;
     }

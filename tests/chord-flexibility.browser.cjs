@@ -52,8 +52,17 @@ async function run() {
         const addMusic = page.locator('#barAddChord');
         await addMusic.locator('summary').click();
         assert.deepEqual(await addMusic.locator('#barAddTarget option').allTextContents(),['Cadd9 · beat 1','Cmaj7 · beat 4']);
+        assert(await action('bar-add-music:technique').isHidden());
+        await addMusic.getByRole('combobox',{name:'What to add'}).selectOption('technique');
+        assert(await action('event-insert').isHidden());
+        assert(await action('bar-add-music:notes').isHidden());
+        await addMusic.getByRole('combobox',{name:'What to add'}).selectOption('notes');
+        assert(await action('bar-add-music:notes').isVisible());
+        assert(await action('bar-add-music:technique').isHidden());
+        await addMusic.getByRole('combobox',{name:'What to add'}).selectOption('technique');
         await action('bar-add-music:technique').click();
         assert(await chord(0).locator('[data-chord-operations][open]').isVisible());
+        assert(await chord(0).locator('[data-technique-octave] [data-field=octave]').isVisible());
         await field(0,'bassMode').selectOption('custom');
         await field(0,'bassNotes').fill('C2');
         await field(0,'bassRhythm').selectOption('@block');
