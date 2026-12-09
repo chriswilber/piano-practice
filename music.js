@@ -278,8 +278,11 @@ const Music = (() => {
         need(owns(metres,rhythm.metre) && owns(units,rhythm.unit) && integer(rhythm.bars,1,32),
             rhythm.name + ': specify metre, subdivision and 1–32 bars.');
         const events = parsePattern(rhythm.notation,rhythm.hand);
-        need(events.length * units[rhythm.unit] === metres[rhythm.metre].bar * rhythm.bars,
-            rhythm.name + ': the pattern must fill exactly ' + rhythm.bars + ' bar(s).');
+        const slots = metres[rhythm.metre].bar * rhythm.bars / units[rhythm.unit];
+        need(Number.isInteger(slots), rhythm.name + ': choose a subdivision that fits evenly in this metre and pattern length.');
+        need(events.length === slots,
+            rhythm.name + ': the pattern has ' + events.length + ' events and needs ' + slots +
+            '. Use a dot for each rest.');
         need(list(rhythm.accents) && rhythm.accents.every(i => integer(i,1,events.length)), rhythm.name + ': accents must refer to existing events.');
         need(list(rhythm.sizes) && rhythm.sizes.every(size => integer(size,1,16)), rhythm.name + ': invalid voicing sizes.');
         if (rhythm.hand === 'RH') {

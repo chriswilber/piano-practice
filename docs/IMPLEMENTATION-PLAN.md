@@ -5,6 +5,10 @@
 [Agreed principles](design/persistence-and-recovery.md). After immediate lesson builder priority, audit recovery, design local checkpoints and common status, abstract persistence, then evaluate optional cloud provider. Implementation not yet authorised; coordinate draft lifecycle with builder.
 
 
+## Release 83 — make rhythm save errors specific (9 December 2026)
+
+Rhythm Editor reports the number of events entered and the number required by the metre, subdivision and length. It checks the pattern before checking whether the rhythm matches the originating lesson hand, metre and voicing. A 4/4 bar of quavers needs eight entries, including rests.
+
 ## Release 82 — add chords at bar level (9 December 2026)
 
 **Add chord to this bar** sits above the individual chord editors and uses the same symbol picker as those editors. Inserting opens the new chord’s own accompaniment and voicing settings. Inserting on the beat of an older chart-only change turns that point into a regular chord entry. Other chart-only changes keep their original positions.

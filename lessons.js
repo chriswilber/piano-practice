@@ -2142,6 +2142,7 @@ const Studio = (() => {
             if (kind === 'lessons') requireCompleteTimedNotes();
             if (kind === 'lessons') M.need(![...$('studioFields').querySelectorAll('input[data-field]')].some(control=>control.validity.badInput),
                 'Correct the invalid lesson field before saving.');
+            if (kind === 'rhythms') M.rhythmEvents(item);
             const existing = kind === 'allowances' ? current().allowances : M.get(current()[kind],item.id);
             M.need(editor.base === JSON.stringify(existing ?? null),
                 'The saved resource changed since this draft was opened. Copy your edits before discarding the draft.');
@@ -2157,7 +2158,15 @@ const Studio = (() => {
                 else { if (kind === 'rhythms' && !confirm('Save changes to this shared rhythm? All lessons and plans using it will use the updated pattern.')) return; next[kind][index] = saved; }
             }
             const ctx = kind === 'rhythms' && context();
-            if (ctx?.returnTo) M.need(ctx.compatible(item),'Match the rhythm hand, metre and voicing of the selected lesson part.');
+            if (ctx?.returnTo) {
+                const hand = ctx.returnTo.split(':')[1];
+                M.need(item.hand === hand.toUpperCase(),
+                    'This rhythm was opened from a ' + (hand === 'lh' ? 'left-hand' : 'right-hand') + ' setting. Choose ' +
+                    (hand === 'lh' ? 'Left hand' : 'Right hand') + ', or open the rhythm editor from the other hand.');
+                const metre = ctx.parent.item.metre;
+                M.need(item.metre === metre,'This lesson uses ' + metre + '. Set the rhythm metre to ' + metre + '.');
+                M.need(ctx.compatible(item),'Choose voicing sizes compatible with the selected chord.');
+            }
             write(next,editor.recoveryId);
             if (command === 'save') {
                 // Keep the current view and treat further edits as a new draft.

@@ -94,6 +94,30 @@ async function run() {
         await page.getByText('Arrangement settings',{exact:true}).click();
         assert.equal(await page.getByText('Restrict LH rhythms (optional)',{exact:true}).count(),0);
         assert.equal(await page.getByText('Restrict RH rhythms (optional)',{exact:true}).count(),0);
+        await page.locator('[data-lesson-rhythm="event-0:rh"]').evaluate(select => {
+            select.closest('details').open = true;
+        });
+        await page.locator('[data-lesson-rhythm="event-0:rh"]').selectOption({label:'Create new rhythm…'});
+        await field('name').fill('Octave on three offbeats');
+        await field('hand').selectOption('LH');
+        await field('unit').selectOption('quaver');
+        await field('notation').fill('. O . O . O');
+        await action('save').click();
+        assert.match(await page.locator('#studioMessage').textContent(),/has 6 events and needs 8/);
+        await field('notation').fill('. O . O . O . .');
+        await action('save-exit').click();
+        assert.match(await page.locator('#studioMessage').textContent(),/Choose Right hand/);
+        assert(!(await saved()).rhythms.some(rhythm=>rhythm.name==='Octave on three offbeats'));
+        await action('cancel').click();
+        await page.locator('[data-lesson-rhythm="event-0:lh"]').selectOption({label:'Create new rhythm…'});
+        await field('name').fill('Octave on three offbeats');
+        await field('unit').selectOption('quaver');
+        await field('notation').fill('. O . O . O . .');
+        await action('save-exit').click();
+        const octave = (await saved()).rhythms.find(rhythm=>rhythm.name==='Octave on three offbeats');
+        assert(octave);
+        assert.equal(await page.locator('[data-lesson-rhythm="event-0:lh"]').inputValue(),octave.id);
+        await page.locator('[data-lesson-rhythm="event-0:lh"]').selectOption('');
         const copyFromLesson = async (hand, name, notation, instrument, notes) => {
             const chooser = page.locator('[data-lesson-rhythm="variation:'+hand+'"]');
             if (!(await chooser.isVisible())) await page.getByText('Arrangement settings',{exact:true}).click();
