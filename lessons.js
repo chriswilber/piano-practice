@@ -336,8 +336,9 @@ const Studio = (() => {
             ${area('notation','Pattern',item.notation)}
             ${check('holdToChordEnd','Let notes ring until the chord changes',item.holdToChordEnd)}
             <p class="muted">Use * for all notes or numbered positions such as (1+2), counting from the lowest note.
-            ${item.hand === 'LH' ? 'Bass presets also accept B for bass, R for root, F for fifth, T for third and O for octave. (BO) plays both together.' :
-            'L and H select the lowest and highest notes. M selects the middle note of a triad.'} Use – to sustain and . to rest.</p>
+            L and H select the lowest and highest notes. M selects the middle note of a triad.
+            ${item.hand === 'LH' ? 'Bass presets also accept B for bass, R for root, F for fifth, T for third and O for octave. (BO) plays both together.' : ''}
+            Use – to sustain and . to rest.</p>
             ${input('previewChord','Preview chord','C')}
             ${button('Preview rhythm','preview',true)} <div id="studioPreview"></div>`;
     }
@@ -402,7 +403,7 @@ const Studio = (() => {
             }
             catch { return false; }
         };
-        const choices = () => current().rhythms.filter(pattern => pattern.id === target[hand] ||
+        const choices = current().rhythms.filter(pattern => pattern.id === target[hand] ||
             (!pattern.archived && fits(pattern)));
         const apply = id => {
             registerAssignedRhythm(item,hand,id,restricted);
@@ -411,11 +412,19 @@ const Studio = (() => {
             }
             target[hand] = id;
         };
-        return {value:target[hand] || '',fallback,fits,choices,apply,block:Boolean(event)};
+        const offbeats = event && hand === 'lh' && item.metre === '4/4' ?
+            {name:'Highest note on each offbeat',hand:'LH',metre:'4/4',unit:'quaver',bars:1,
+                notation:'. H . H . H . H',sizes:[],accents:[],description:'',archived:false} : null;
+        const offerOffbeats = offbeats && !choices.some(pattern => !pattern.archived &&
+            pattern.name === offbeats.name && pattern.unit === offbeats.unit && pattern.bars === offbeats.bars &&
+            pattern.notation === offbeats.notation && !pattern.sizes.length && !pattern.accents.length && !pattern.holdToChordEnd);
+        return {value:target[hand] || '',fallback,fits,choices,apply,block:Boolean(event),
+            offbeats:offerOffbeats ? offbeats : null};
     }
 
     function lessonRhythmOptions(binding) {
-        return options([['',binding.fallback], ...(binding.block ? [['@block','Play all voicing notes once']] : []), ...pairs(binding.choices())],binding.value) +
+        return options([['',binding.fallback], ...(binding.block ? [['@block','Play all voicing notes once']] : []),
+            ...pairs(binding.choices), ...(binding.offbeats ? [['@offbeats',binding.offbeats.name]] : [])],binding.value) +
             '<option data-browse-rhythm>Browse or copy rhythms…</option><option data-create-rhythm>Create new rhythm…</option>';
     }
 
@@ -464,7 +473,12 @@ const Studio = (() => {
             window.scrollTo(0,0);
             return;
         }
-        binding.apply(control.value);
+        let id = control.value;
+        if (id === '@offbeats' && binding.offbeats) {
+            id = uid();
+            write({...current(),rhythms:[...current().rhythms,{...binding.offbeats,id}]});
+        }
+        binding.apply(id);
         refreshLessonRhythmOptions();
         refreshRhythmPermissionList(hand);
         updateEstimate();

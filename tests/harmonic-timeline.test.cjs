@@ -274,7 +274,7 @@ test('each hand selects pitches independently while a fingered bass and one peda
     variation.sections.push({...section,id:'next',events:[next],pedalActions:[{offset:48,action:'up'}]});
     const rhythm = (id,hand,unit,notation) => ({id,name:id,hand,metre:'4/4',unit,bars:1,notation,accents:[],sizes:[]});
     const rhythms = [
-        rhythm('offbeats','LH','quaver','. 1 . 1 . 1 . 1'),
+        rhythm('offbeats','LH','quaver','. H . H . H . H'),
         rhythm('chords','RH','crotchet','* * * *'),
         rhythm('selected','LH','quaver','1 . 2 . (1+2) . 2 .')
     ];

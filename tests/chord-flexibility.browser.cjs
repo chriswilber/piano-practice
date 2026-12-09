@@ -15,7 +15,6 @@ async function run() {
             const rhythm = (id,hand,unit,notation) => ({id,name:id,description:'',hand,metre:'4/4',
                 unit,notation,bars:1,sizes:[],accents:[],archived:false});
             const rhythms = [...data.music.rhythms,
-                rhythm('Offbeat notes','LH','quaver','. * . * . * . *'),
                 rhythm('Crotchet chords','RH','crotchet','* * * *'),
                 rhythm('Alternate LH notes','LH','crotchet','1 2 (1+2) .'),
                 {...rhythm('Three notes only','RH','crotchet','* * * *'),sizes:[3]}];
@@ -102,11 +101,14 @@ async function run() {
             await field(index,'lhPitches').fill(left);
             await field(index,'inversion').selectOption('custom');
             await field(index,'pitches').fill(right);
-            await chord(index).locator('[data-lesson-rhythm$=":lh"]').selectOption(lhRhythm);
+            await chord(index).locator('[data-lesson-rhythm$=":lh"]').selectOption({label:lhRhythm});
             await chord(index).locator('[data-lesson-rhythm$=":rh"]').selectOption(rhRhythm);
         }
-        await voice(0,'Cadd9','C3','E3 G3 D4','Offbeat notes','Crotchet chords');
-        await voice(1,'Cmaj7','C3','E3 G3 B3','Offbeat notes','Crotchet chords');
+        await voice(0,'Cadd9','C3','E3 G3 D4','Highest note on each offbeat','Crotchet chords');
+        await voice(1,'Cmaj7','C3','E3 G3 B3','Highest note on each offbeat','Crotchet chords');
+        assert.deepEqual(await page.evaluate(() => data.music.rhythms
+            .filter(rhythm => rhythm.name === 'Highest note on each offbeat').map(rhythm => rhythm.notation)),
+            ['. H . H . H . H']);
         await chord(0).locator('summary').filter({hasText:'Playing instructions'}).click();
         await field(0,'instructions').fill('D4 may be omitted on beats 2 and 3 if the pedal carries it.');
         const addMusic = page.locator('#barAddChord');
@@ -153,7 +155,8 @@ async function run() {
         const preview = await page.evaluate(() => attacks.filter(([pitch,start]) => start < attacks[0][1]+4-.01));
         assert.equal(preview.filter(([pitch]) => pitch === 36).length,1);
         assert.equal(preview.filter(([pitch]) => pitch === 62).length,3);
-        assert.equal(preview.filter(([pitch]) => pitch === 48).length,4);
+        assert.deepEqual(preview.filter(([pitch]) => pitch === 48)
+            .map(([,start]) => Math.round((start-preview[0][1])*1000)),[500,1500,2500,3500]);
         await page.locator('#editorMusicalPreview [data-action=stop]').click();
         await action('save-exit').click();
         const row = page.locator('.library-list article').filter({hasText:name});

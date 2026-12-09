@@ -5,6 +5,10 @@
 [Agreed principles](design/persistence-and-recovery.md). After immediate lesson builder priority, audit recovery, design local checkpoints and common status, abstract persistence, then evaluate optional cloud provider. Implementation not yet authorised; coordinate draft lifecycle with builder.
 
 
+## Release 94 — make left-hand offbeats available in a fresh lesson (9 December 2026)
+
+The left-hand chord rhythm chooser in 4/4 offers **Highest note on each offbeat**. Selecting it saves a reusable rhythm in the library. With a one-note voicing, the pattern plays that note at each offbeat within the chord.
+
 ## Release 93 — show held bass throughout the guidance (9 December 2026)
 
 A bass note that lasts across beats is shown in a continuation lane from its initial strike to its release. This also works when the bass is played alongside another left-hand note on beat 1 and neither hand restrikes during the bar.
