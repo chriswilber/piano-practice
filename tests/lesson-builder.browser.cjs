@@ -627,6 +627,7 @@ async function run() {
         await addPedal();
         await pedalOnset(0).fill('1&');
         await page.locator('#editorChartBody [data-chart-bar="1"]').click();
+        assert.equal(await page.locator('#builderBarHeading').textContent(),'Bar 2');
         await addPedal();
         await pedalOnset(0).fill('9');
         assert.match(await page.locator('#builderChartError').textContent(),/valid pedal onset/);

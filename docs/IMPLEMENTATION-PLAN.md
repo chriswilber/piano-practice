@@ -5,6 +5,10 @@
 [Agreed principles](design/persistence-and-recovery.md). After immediate lesson builder priority, audit recovery, design local checkpoints and common status, abstract persistence, then evaluate optional cloud provider. Implementation not yet authorised; coordinate draft lifecycle with builder.
 
 
+## Release 85 — preserve bar selection when editing pedal onsets (9 December 2026)
+
+Clicking another bar after editing a pedal onset selects the target bar directly. The editor refreshes the chart when an onset changes and keeps the chart controls in place when the completed edit already matches the draft.
+
 ## Release 84 — full chord flexibility (9 December 2026)
 
 In **Accompaniment and voicing**, choose a preset, **Explicit notes**, or **No notes** for each hand. Enter pitches with octaves and choose each hand’s rhythm. Use **Play all voicing notes once** to override an inherited rhythm with a block attack. In the Rhythm Editor, use `*` to play all the notes, `1` for the lowest note, or `(1+2)` to play the first two together. Existing left-hand bass patterns still use their bass, root, chord-tone and octave symbols.

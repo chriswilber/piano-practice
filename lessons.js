@@ -676,16 +676,18 @@ const Studio = (() => {
                 const tick = start + timedNoteOnset(control.value.trim(),{start,end,metre,withBar:false});
                 const target = sections.find(section => section.start <= tick && tick < section.end);
                 M.need(target,'Choose a position in this bar.');
+                const offset = tick-target.start;
+                if (target === source && entry.offset === offset && entry.onset === undefined) return;
                 if (target !== source && !commit) return;
-                entry.offset = tick-target.start;
+                entry.offset = offset;
                 delete entry.onset;
                 if (target !== source) {
                     source.part.pedalActions.splice(Number(row.dataset.pedalRow),1);
                     (target.part.pedalActions ||= []).push(entry);
                     refreshBarPedal();
-                    $('barPedalRows').querySelector('[data-pedal-section="'+target.section+'"][data-pedal-row="'+(target.part.pedalActions.length-1)+'"] input')?.focus();
                 }
             } catch {
+                if (entry.onset === control.value) return;
                 entry.onset = control.value;
             }
         }
