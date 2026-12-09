@@ -375,3 +375,30 @@ test('rolls follow voiced pitch order and grouped degrees follow the harmony', (
     rhythm.notation = 'd1 . d5 . d7 . (d1+d5+d7+d9) (d1+d5+d7+d9)';
     assert.deepEqual(pitches(),[[60],[55],[59],[60,55,59,62],[60,55,59,62]]);
 });
+
+test('a movable fill extends a section independently of its last chord', () => {
+    const {lesson,stage,span} = fixture();
+    const variation = lesson.variations[0];
+    const section = variation.sections[0];
+    const chord = {...span,ticks:288,harmonyChanges:[],voicing:{lh:[],rh:[53,57,60]},
+        chord:{root:'F',quality:''},bassPart:{notes:[41],rhythm:'@block',ticks:384}};
+    section.events = [chord];
+    section.fills = [{offset:288,hand:'RH',unit:'semiquaver',slots:[[57],[58],[59],'hold']}];
+    const score = M.resolve(stage,lesson,[]);
+    assert.equal(score.ticks,384);
+    assert.equal(score.harmonies[0].end,288);
+    assert.deepEqual(serial(M.hits(score).filter(hit => hit.mode === 'add').map(hit => [hit.tick,hit.end,hit.notes])),
+        [[288,312,[57]],[312,336,[58]],[336,384,[59]]]);
+    assert.equal(M.hits(score).find(hit => hit.bassPart).end,384);
+    const chart = Chart.make(score,variation,lesson.key);
+    Chart.prepareGuidance(chart);
+    assert.match(Chart.guidance(chart,0),/A₃.*(?:B♭|A♯)₃.*B₃/s);
+    assert.deepEqual(serial(M.passage(score,288,384).playbackHits.filter(hit => hit.mode === 'add').map(hit => hit.tick)),
+        [0,24,48]);
+    section.fills[0].offset = 312;
+    variation.sections.push({...section,id:'next',fills:[],events:[{...chord,ticks:384}]});
+    const moved = M.resolve(stage,lesson,[]);
+    assert.equal(moved.events[0].end,288);
+    assert.equal(moved.events[1].start,408);
+    assert.deepEqual(serial(M.hits(moved).filter(hit => hit.mode === 'add').map(hit => hit.tick)),[312,336,360]);
+});

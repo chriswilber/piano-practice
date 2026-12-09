@@ -223,10 +223,16 @@ const ChordChart = (() => {
                 line = [];
                 lines.push(line);
             }
-            const fractions = measure.segments.map(segment => 'minmax(0,' + (segment.to-segment.from) + 'fr)');
-            const unused = chart.score.metre.bar - (measure.end-measure.start);
-            if (unused) fractions.push('minmax(0,' + unused + 'fr)');
-            const chordGrid = fractions.join(' ');
+            const columns = [];
+            let cursor = measure.start;
+            for (const segment of measure.segments) {
+                if (segment.from > cursor) columns.push({ticks:segment.from-cursor});
+                columns.push({...segment,ticks:segment.to-segment.from});
+                cursor = segment.to;
+            }
+            const barEnd = measure.start+chart.score.metre.bar;
+            if (cursor < barEnd) columns.push({ticks:barEnd-cursor});
+            const chordGrid = columns.map(column => 'minmax(0,'+column.ticks+'fr)').join(' ');
             const lanes = [];
             const annotations = [...measure.annotations].sort((a,b) => a.tick-b.tick).map(hint => {
                 const anchor = Math.floor((hint.tick-measure.start)/chart.score.metre.bar*100);
@@ -244,7 +250,7 @@ const ChordChart = (() => {
                 `role="button" tabindex="0" data-chart-bar="${index}" aria-label="${esc(label)}"` : ''}>
                 <div class="chart-ending ${measure.ending ? 'chart-ending-mark' : ''} ${startsEnding ? 'chart-ending-start' : ''}">${startsEnding ? measure.ending + '.' : ''}</div>
                 <div class="chart-symbols" style="grid-template-columns:${chordGrid}">
-                    ${measure.segments.map(({harmony,index}) => `<span class="chart-symbol" data-chart-chord="${index}">${esc(harmony.name+(chart.recall?' · '+(harmony.inversion===1?'1st':'2nd')+' inversion':''))}</span>`).join('')}
+                    ${columns.map(({harmony,index}) => !harmony ? '<span aria-hidden="true"></span>' : `<span class="chart-symbol" data-chart-chord="${index}">${esc(harmony.name+(chart.recall?' · '+(harmony.inversion===1?'1st':'2nd')+' inversion':''))}</span>`).join('')}
                     ${measure.repeatStart ? '<span class="chart-repeat chart-repeat-start" role="img" aria-label="Repeat start">:</span>' : ''}
                     ${measure.repeatEnd ? '<span class="chart-repeat chart-repeat-end" role="img" aria-label="Repeat end">:</span>' : ''}
                 </div><div class="chart-hints">${annotations}</div>
@@ -295,9 +301,11 @@ const ChordChart = (() => {
         for (let tick = measure.start; tick < measure.end; tick += score.metre.beat) grid.add(tick);
         const positions = [...grid].sort((a,b) => a-b);
         const playingNotes = new Set();
+        const firstEvent = measure.performance[0]?.event;
         const rows = positions.slice(0,-1).map((tick,index) => {
             const end = positions[index+1];
-            const {event,from} = measure.performance.find(segment => tick < segment.to);
+            const segment = measure.performance.find(segment => tick >= segment.from && tick < segment.to);
+            const {event,from} = segment || {event:{rh:[],figures:[]}};
             if (event.sectionInstructions) playingNotes.add(event.sectionInstructions);
             if (event.instructions) playingNotes.add(event.instructions);
             function handCell(hand) {
@@ -369,7 +377,7 @@ const ChordChart = (() => {
             return `<tr data-guidance-start="${tick}" data-guidance-end="${end}"><th scope="row">${esc(beatLabel(tick,score.metre))}</th>${handCell('lh')}${handCell('rh')}</tr>${pedalRow}`;
         }).join('');
         return `<h4>Bar ${barIndex+1} guidance</h4>${down ? '<p class="chart-pedal-state">Pedal already down at the start of this bar</p>' : ''}<table><thead><tr><th scope="col">Beat</th>
-            <th scope="col">Left hand${measure.performance[0].event.explicitLH ? `<div class="chart-voicing">${esc(voicing(measure.performance[0].event,key,'lh'))}</div>` : ''}</th><th scope="col">Right hand<div class="chart-voicing">${esc(voicing(measure.performance[0].event,key))}</div></th></tr></thead><tbody>${rows}</tbody></table>
+            <th scope="col">Left hand${firstEvent?.explicitLH ? `<div class="chart-voicing">${esc(voicing(firstEvent,key,'lh'))}</div>` : ''}</th><th scope="col">Right hand${firstEvent ? `<div class="chart-voicing">${esc(voicing(firstEvent,key))}</div>` : ''}</th></tr></thead><tbody>${rows}</tbody></table>
             ${[...playingNotes].map(note => `<p class="chart-playing-note">${esc(note)}</p>`).join('')}`;
     }
 

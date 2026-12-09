@@ -557,6 +557,25 @@
                 "$ref": "#/$defs/event"
               }
             },
+            "fills": {
+              "type": "array",
+              "description": "Independent fills starting at a tick offset from section start. Each slot contains simultaneous MIDI pitches, an empty array for a rest, or hold to extend the previous notes.",
+              "items": {
+                "type": "object",
+                "required": ["offset", "hand", "unit", "slots"],
+                "properties": {
+                  "offset": {"type": "integer", "minimum": 0},
+                  "hand": {"enum": ["LH", "RH"]},
+                  "unit": {"enum": ["semibreve", "minim", "dotted crotchet", "crotchet", "quaver", "semiquaver"]},
+                  "slots": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 64,
+                    "items": {"anyOf": [{"$ref": "#/$defs/pianoVoicing"}, {"const": "hold"}]}
+                  }
+                }
+              }
+            },
             "pedalActions": {
               "type": "array",
               "description": "Shared piano pedal actions on the bar timeline, measured in ticks from section start. At the same tick, actions run in array order.",

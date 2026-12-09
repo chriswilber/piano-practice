@@ -605,7 +605,7 @@ const Studio = (() => {
         }));
     }
 
-    function timedNoteOnset(text,{start,end,metre,withBar}) {
+    function timedNoteOnset(text,{start,end,metre,withBar,allowOtherBar = false}) {
         const match = /^(?:(\d+):\s*)?(\d+)\s*(e|&|a|la|li|\+\d+t)?$/i.exec(text);
         M.need(match && (!withBar || match[1]),withBar ?
             'Enter the chart bar, beat and subdivision, for example 2:1e.' :
@@ -618,8 +618,98 @@ const Studio = (() => {
         M.need(bar >= 1 && beat >= 1 && beat <= metre.bar/metre.beat && ticks < metre.beat,
             'Choose a beat and subdivision within the chart bar.');
         const tick = (bar-1)*metre.bar + (beat-1)*metre.beat + ticks;
-        M.need(tick >= start && tick < end,'The onset must fall within this chord.');
+        M.need(allowOtherBar || (tick >= start && tick < end),'The onset must fall within this chord.');
         return tick-start;
+    }
+
+    function draftSectionTicks(section,item) {
+        return M.sectionTicks(section,event => draftDuration(event,item).ticks);
+    }
+
+    function sectionStartTick(sections,index,item) {
+        return sections.slice(0,index).reduce((sum,section) => sum+draftSectionTicks(section,item),0);
+    }
+
+    function fillEditor() {
+        return `<div data-bar-add-fill hidden>
+            <div class="studio-grid">
+                <label>Starts at<input id="fillStart" placeholder="e.g. 4 or 2:4&amp;"></label>
+                <label>Hand<select id="fillHand"><option value="RH">Right hand</option><option value="LH">Left hand</option></select></label>
+                <label>Subdivision<select id="fillUnit">${options(unitPairs,'semiquaver')}</select></label>
+                <label>Number of positions<input id="fillCount" type="number" min="1" max="64" step="1" value="4"></label>
+            </div>
+            <p class="muted">Enter pitches with octaves. Notes in the same position play together. Leave a position blank for a rest, or enter – to hold the preceding notes.</p>
+            <div id="fillSlots" class="studio-grid"></div>
+            ${button('Apply fill','apply-bar-fill',true)} ${button('New fill','new-bar-fill',true)}
+            <p id="fillIssue" role="status" class="chart-review"></p>
+            <div id="sectionFills"></div>
+        </div>`;
+    }
+
+    function fillPositions(values = [...$('fillSlots').querySelectorAll('input')].map(field => field.value)) {
+        const count = Number($('fillCount').value);
+        if (!M.integer(count,1,64)) return;
+        $('fillSlots').innerHTML = Array.from({length:count},(_,index) =>
+            `<label>Position ${index+1}<input value="${esc(values[index] || '')}" placeholder="e.g. A3"></label>`).join('');
+    }
+
+    function openBarFill(index) {
+        const {item,variation,part,chartBar = 0} = editor;
+        const sections = item.variations[variation].sections;
+        const fill = sections[part].fills?.[index];
+        const metre = M.metres[item.metre];
+        const timeline = editorTimeline();
+        const sectionStart = timeline.sections[part].start;
+        const chordEnd = timeline.events.findLast(event => event.section === part)?.end ?? sectionStart;
+        const onset = chordEnd >= chartBar*metre.bar && chordEnd < (chartBar+1)*metre.bar ? chordEnd : chartBar*metre.bar;
+        const tick = fill ? sectionStart+fill.offset : Math.max(sectionStart,onset);
+        $('fillStart').value = M.onsetLabel(tick,metre,Math.floor(tick/metre.bar) !== chartBar);
+        $('fillHand').value = fill?.hand || 'RH';
+        $('fillUnit').value = fill?.unit || 'semiquaver';
+        $('fillCount').value = fill?.slots.length || 4;
+        $('fillSlots').dataset.editing = fill ? index : '';
+        $('fillIssue').textContent = '';
+        fillPositions(fill?.slots.map(notes => notes === 'hold' ? '–' : notes.map(pitch =>
+            M.pitchName(pitch,item.key)+(Math.floor(pitch/12)-1)).join(' ')) || []);
+    }
+
+    function applyBarFill() {
+        const {item,variation,part,chartBar = 0} = editor;
+        const sections = item.variations[variation].sections;
+        const section = sections[part];
+        const metre = M.metres[item.metre];
+        const barStart = chartBar*metre.bar;
+        const sectionStart = sectionStartTick(sections,part,item);
+        const input = $('fillStart').value.trim();
+        const tick = barStart+timedNoteOnset(input,{start:barStart,end:barStart+metre.bar,metre,withBar:false,allowOtherBar:true});
+        const count = Number($('fillCount').value);
+        const fields = [...$('fillSlots').querySelectorAll('input')];
+        M.need(M.integer(count,1,64) && fields.length === count,'Choose 1–64 positions.');
+        const fill = {offset:tick-sectionStart,hand:$('fillHand').value,unit:$('fillUnit').value,
+            slots:fields.map(field => {
+                const text = field.value.trim();
+                return /^[-–—]$/.test(text) ? 'hold' : text.split(/\s+/).filter(Boolean).map(note => M.parseNote(note,true));
+            })};
+        M.need(fill.slots.some(notes => Array.isArray(notes) && notes.length), 'Enter a note in at least one position.');
+        M.need(!sections[part+1] || tick < sectionStart+draftSectionTicks(section,item),'Choose a start within this section.');
+        for (const key of item.keys) {
+            const shift = M.transpose(item,key);
+            M.fillHits({fills:[fill]},shift,metre);
+        }
+        const fills = [...(section.fills || [])];
+        const index = $('fillSlots').dataset.editing;
+        if (index === '') fills.push(fill);
+        else fills[Number(index)] = fill;
+        const timeline = editorTimeline();
+        const sectionEnd = sectionStart+Math.max(
+            timeline.events.findLast(event => event.section === part)?.end-sectionStart || 0,
+            M.sectionTicks({events:[],fills}));
+        const next = timeline.sections[part+1];
+        const total = timeline.sections.at(-1).end-(next?.start ?? timeline.sections[part].end)+sectionEnd;
+        M.need(total <= metre.bar*256,'Keep the arrangement within 256 bars.');
+        section.fills = fills;
+        editor.chartBar = Math.floor(tick/metre.bar);
+        draw();
     }
 
     function timedNoteContext(index) {
@@ -627,12 +717,10 @@ const Studio = (() => {
         const sections = item.variations[variation].sections;
         const events = sections[part].events;
         const event = events[index];
-        const preceding = sections.slice(0,part).flatMap(section => section.events).concat(events.slice(0,index));
-        const start = preceding.reduce((sum,chord) => sum+draftDuration(chord,item).ticks,0);
+        const start = sectionStartTick(sections,part,item)+events.slice(0,index).reduce((sum,chord) => sum+draftDuration(chord,item).ticks,0);
         const end = start+draftDuration(event,item).ticks;
         const metre = M.metres[item.metre];
-        const remaining = events.slice(index).concat(sections.slice(part+1).flatMap(section => section.events));
-        const arrangementRemaining = remaining.reduce((sum,chord) => sum+draftDuration(chord,item).ticks,0);
+        const arrangementRemaining = sectionStartTick(sections,sections.length,item)-start;
         return {event,start,end,metre,arrangementRemaining,withBar:Math.floor(start/metre.bar) !== Math.floor((end-1)/metre.bar)};
     }
 
@@ -644,7 +732,7 @@ const Studio = (() => {
         let sectionStart = 0;
         return item.variations[variation].sections.flatMap((part,section) => {
             const from = sectionStart;
-            sectionStart += part.events.reduce((sum,event) => sum+draftDuration(event,item).ticks,0);
+            sectionStart += draftSectionTicks(part,item);
             if (from >= end || sectionStart <= start) return [];
             return [{part,section,start:from,end:sectionStart,barStart:start,barEnd:end,metre}];
         });
@@ -1094,11 +1182,12 @@ const Studio = (() => {
             part.events.splice(begin,finish-begin,...part.events.slice(destination < index ? from : otherFrom,finish),
                 ...part.events.slice(begin,destination < index ? from : otherFrom));
         } else part.events.splice(to,0,...(operation === 'copy' ? M.copy(part.events.slice(from,to)) : [newEvent(item)]));
-        if (part.pedalActions) {
+        for (const field of ['pedalActions','fills']) {
+            if (!part[field]) continue;
             const inside = offset => offset >= barOffset && offset < barOffset+barTicks;
             const shift = operation === 'delete' ? -barTicks : barTicks;
             const target = destination*barTicks-sectionStart;
-            part.pedalActions = part.pedalActions.flatMap(action => {
+            part[field] = part[field].flatMap(action => {
                 const {offset} = action;
                 if (moving) {
                     const moved = inside(offset) ? offset+target-barOffset :
@@ -1111,7 +1200,7 @@ const Studio = (() => {
                 }
                 return [offset >= barOffset+barTicks ? {...action,offset:offset+shift} : action];
             });
-            if (!part.pedalActions.length) delete part.pedalActions;
+            if (!part[field].length) delete part[field];
         }
         const layout = variation.chart;
         if (layout) {
@@ -1275,7 +1364,7 @@ const Studio = (() => {
             <p id="chordDurationSummary" class="muted"></p>
             <details id="barAddChord" ${editor.barAddKind && editor.barAddKind !== 'chord' ? 'open' : ''}><summary>Add to this bar</summary>
                 <label>What to add <select id="barAddKind">
-                    ${options([['chord','Chord'],['technique','Technique'],['notes','Timed notes or fill']],editor.barAddKind || 'chord')}
+                    ${options([['chord','Chord'],['technique','Technique'],['fill','Fill'],['notes','Chord-relative timed notes']],editor.barAddKind || 'chord')}
                 </select></label>
                 <div data-bar-add-chord><div class="studio-grid">
                     <label>Starts at<input data-insert-onset placeholder="e.g. 4 or 4&"></label>
@@ -1284,6 +1373,7 @@ const Studio = (() => {
                 ${button('Insert chord','event-insert',true)}
                 <p data-insert-issue class="chart-review" role="status"></p>
                 </div>
+                ${fillEditor()}
                 <div class="row" data-bar-add-other hidden>
                     <label data-add-target>Chord <select id="barAddTarget"></select></label>
                     ${button('Add technique','bar-add-music:technique',true)}
@@ -1459,6 +1549,7 @@ const Studio = (() => {
         refreshTimedNotes();
         host.onchange = event => {
             if (event.target.closest('#editorMusicalPreview, #studioPreview')) return;
+            if (event.target.id === 'fillCount') return fillPositions();
             if (event.target.id === 'barAddKind') {
                 editor.barAddKind = event.target.value;
                 return showBarAddFields(editor.barAddKind);
@@ -1722,26 +1813,33 @@ const Studio = (() => {
     }
 
     function barForSection(variation,index,item,within = 0) {
-        const before = variation.sections.slice(0,index).flatMap(part => part.events)
-            .concat(variation.sections[index].events.slice(0,within));
-        return Math.floor(before.reduce((sum,event) => sum + draftDuration(event,item).ticks,0) / M.metres[item.metre].bar);
+        const before = variation.sections[index].events.slice(0,within)
+            .reduce((sum,event) => sum+draftDuration(event,item).ticks,0);
+        return Math.floor((sectionStartTick(variation.sections,index,item)+before)/M.metres[item.metre].bar);
     }
 
     function editorTimeline(strict = false) {
         const {item,variation} = editor;
         const metre = M.metres[item.metre];
         let end = 0;
-        const events = item.variations[variation].sections.flatMap((part,section) => part.events.map(event => {
-            const start = end;
-            try { end += draftDuration(event,item).ticks; }
-            catch (error) {
-                if (strict) throw error;
-                end += event.ticks;
-            }
-            const name = event.rawChord ?? event.chord.root+event.chord.quality+(event.bass ? '/'+event.bass : '');
-            return {section,start,end,name};
-        }));
-        return {metre,events,barCount:Math.ceil(end/metre.bar)};
+        const sections = [];
+        const events = item.variations[variation].sections.flatMap((part,section) => {
+            const sectionStart = end;
+            const entries = part.events.map(event => {
+                const start = end;
+                try { end += draftDuration(event,item).ticks; }
+                catch (error) {
+                    if (strict) throw error;
+                    end += event.ticks;
+                }
+                const name = event.rawChord ?? event.chord.root+event.chord.quality+(event.bass ? '/'+event.bass : '');
+                return {section,start,end,name};
+            });
+            end = Math.max(end,sectionStart+M.sectionTicks({...part,events:[]}));
+            sections.push({section,start:sectionStart,end});
+            return entries;
+        });
+        return {metre,events,sections,barCount:Math.ceil(end/metre.bar)};
     }
 
     function markEditorBars(host) {
@@ -1765,7 +1863,7 @@ const Studio = (() => {
     function selectEditorBar(bar) {
         $('partForm')?.querySelectorAll('[data-chord-picker]').forEach(closeChordChoices);
         const index = Number(bar.dataset.chartBar);
-        const {metre,events,barCount} = editorTimeline();
+        const {metre,sections,barCount} = editorTimeline();
         if (index >= barCount) return;
         editor.chartBar = index;
         const selected = editor.selectedBars ||= new Set();
@@ -1774,11 +1872,14 @@ const Studio = (() => {
             else selected.add(index);
         } else selected.clear();
         const start = index*metre.bar;
-        const spans = events.filter(event => event.start < start+metre.bar && event.end > start);
+        const spans = sections.filter(section => section.start < start+metre.bar && section.end > start);
         if (spans.length && !spans.some(span => span.section === editor.part)) {
             editor.part = spans[0].section;
             draw();
-        } else updateChartEditor();
+        } else {
+            updateChartEditor();
+            if (editor.barAddKind === 'fill') openBarFill();
+        }
         $('editorChartBody').querySelector('[data-chart-bar="' + index + '"]')?.focus({preventScroll:true});
     }
 
@@ -1917,6 +2018,12 @@ const Studio = (() => {
             }
             if (!row.hidden) choices.push([row.dataset.event,row.querySelector('[data-event-label]').textContent]);
         }
+        const fills = sections[editor.part].fills || [];
+        const sectionStart = editorTimeline().sections[editor.part].start;
+        $('sectionFills').innerHTML = fills.map((fill,index) =>
+            `<p>${esc(fill.hand)} fill · ${esc(M.onsetLabel(sectionStart+fill.offset,chart.score.metre,true))}
+            ${button('Edit or move fill','edit-bar-fill:'+index,true)}
+            ${button('Remove fill','remove-bar-fill:'+index,true)}</p>`).join('');
         const target = $('barAddTarget');
         if (JSON.stringify(choices) !== target.dataset.choices) {
             target.innerHTML = options(choices,target.value);
@@ -1932,7 +2039,9 @@ const Studio = (() => {
         for (const fields of $('partForm').querySelectorAll('[data-music-editor]'))
             fields.hidden = fields.dataset.musicEditor !== kind;
         panel.querySelector('[data-bar-add-chord]').hidden = kind !== 'chord';
-        panel.querySelector('[data-bar-add-other]').hidden = kind === 'chord';
+        panel.querySelector('[data-bar-add-other]').hidden = kind === 'chord' || kind === 'fill';
+        panel.querySelector('[data-bar-add-fill]').hidden = kind !== 'fill';
+        if (kind === 'fill') openBarFill();
         for (const button of panel.querySelectorAll('[data-action^="bar-add-music:"]'))
             button.hidden = button.dataset.action !== 'bar-add-music:'+kind;
     }
@@ -2121,7 +2230,7 @@ const Studio = (() => {
         const item = editor.item;
         const events = item.variations[editor.variation].sections[editor.part].events;
         const metre = M.metres[item.metre];
-        let start = 0;
+        let start = editorTimeline().sections[editor.part].start;
         const lastValid = editor.chordSummaries ||= new WeakMap();
         for (const row of host.querySelectorAll('[data-event]')) {
             const draft = events[Number(row.dataset.event)];
@@ -2192,11 +2301,10 @@ const Studio = (() => {
         const describe = ticks => beatText(ticks/metre.bar) + ' bars · ' +
             beatText(ticks/M.units[item.beatUnit]) + ' tempo beats';
         const sections = item.variations[editor.variation].sections;
-        summary.textContent = 'Section length: ' + describe(start);
+        summary.textContent = 'Section length: ' + describe(draftSectionTicks(sections[editor.part],item));
         if (sections.length > 1) {
             try {
-                const total = sections.flatMap(part => part.events).reduce((sum,event) =>
-                    sum + cleanEvent(M.copy(event),item).ticks,0);
+                const total = sectionStartTick(sections,sections.length,item);
                 summary.textContent += ' · Full variation: ' + describe(total);
             } catch { /* Another section has unfinished chord rows. */ }
         }
@@ -2347,6 +2455,16 @@ const Studio = (() => {
             row.querySelector(second === 'bass' ? '[data-field="bassRhythm"]' :
                 '[data-lesson-rhythm="event-'+index+':'+second+'"]').focus();
             return;
+        }
+        if (command === 'apply-bar-fill') {
+            try { return applyBarFill(); }
+            catch (error) { $('fillIssue').textContent = error.message; return; }
+        }
+        if (command === 'new-bar-fill' || command === 'edit-bar-fill') return openBarFill(i);
+        if (command === 'remove-bar-fill') {
+            const fills = item.variations[editor.variation].sections[editor.part].fills;
+            fills.splice(i,1);
+            return draw();
         }
         if (command === 'bar-add-music') {
             const target = $('barAddTarget').value;
