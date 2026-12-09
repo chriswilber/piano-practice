@@ -17,7 +17,8 @@ async function run() {
             const rhythms = [...data.music.rhythms,
                 rhythm('Offbeat notes','LH','quaver','. * . * . * . *'),
                 rhythm('Crotchet chords','RH','crotchet','* * * *'),
-                rhythm('Alternate LH notes','LH','crotchet','1 2 (1+2) .')];
+                rhythm('Alternate LH notes','LH','crotchet','1 2 (1+2) .'),
+                {...rhythm('Three notes only','RH','crotchet','* * * *'),sizes:[3]}];
             const starter = await fetch('./content/studio-v1.json').then(response => response.json());
             const example = starter.lessons.find(lesson => lesson.id === 'lesson-harmonic-timeline');
             example.name = 'Technique clipboard fixture';
@@ -67,6 +68,22 @@ async function run() {
         assert.equal(await field(1,'chord').inputValue(),'C');
         assert.equal(await field(1,'amount').inputValue(),'1');
 
+        const rightRhythm = index => chord(index).locator('[data-lesson-rhythm$=":rh"]');
+        for (const index of [0,1]) {
+            const panel = chord(index).locator('[data-chord-accompaniment]');
+            if ((await panel.getAttribute('open')) === null) await panel.locator('summary').click();
+            await rightRhythm(index).selectOption('Three notes only');
+            await field(index,'inversion').selectOption('custom');
+            await field(index,'pitches').fill('E3 G3');
+        }
+        const chartError = page.locator('#builderChartError');
+        assert.match(await chartError.textContent(),/Bar 1, beat 1.*right hand.*Three notes only/s);
+        await rightRhythm(0).selectOption('@block');
+        assert.match(await chartError.textContent(),/Bar 1, beat 4.*right hand.*Three notes only/s);
+        await chartError.getByRole('button',{name:'Edit this rhythm'}).click();
+        assert(await rightRhythm(1).evaluate(field=>field===document.activeElement));
+        await rightRhythm(1).selectOption('@block');
+        assert.equal(await chartError.textContent(),'');
         async function voice(index,symbol,left,right,lhRhythm,rhRhythm) {
             const accompaniment = chord(index).locator('[data-chord-accompaniment]');
             if ((await accompaniment.getAttribute('open')) === null) await accompaniment.locator('summary').click();

@@ -1753,7 +1753,14 @@ const Studio = (() => {
             const previous = editor.liveChart?.variationIndex === editor.variation &&
                 editor.liveChart.measures.length === score.barCount ? editor.liveChart : null;
             editor.chartBar = Math.min(editor.chartBar || 0,Math.max(0,score.barCount-1));
-            errorNode.textContent = error.message + (previous ? ' Showing the last valid chart.' : '');
+            const message = error.message + (previous ? ' Showing the last valid chart.' : '');
+            const action = error.rhythmLocation ?
+                'edit-rhythm-error:'+error.rhythmLocation.sourceStart+':'+error.rhythmLocation.lane : '';
+            if (errorNode.firstChild?.textContent !== message ||
+                (errorNode.querySelector('[data-action]')?.dataset.action || '') !== action) {
+                errorNode.textContent = message;
+                if (action) errorNode.insertAdjacentHTML('beforeend',' ' + button('Edit this rhythm',action,true));
+            }
             if (!host.querySelector('[data-chart-bar]') ||
                 host.querySelectorAll('[data-chart-bar]').length !== score.barCount) {
                 host.querySelector('.chart-lines').innerHTML = previous ? ChordChart.markup(previous,true) :
@@ -2270,6 +2277,23 @@ const Studio = (() => {
             return updateChartEditor();
         }
         if (command === 'builder-bar') return changeBar(first);
+        if (command === 'edit-rhythm-error') {
+            const {events,metre} = editorTimeline();
+            const event = events.find(event => event.start === i);
+            M.need(event,'The chord has moved. Select its current bar.');
+            editor.chartBar = Math.floor(i/metre.bar);
+            editor.part = event.section;
+            editor.area = 'music';
+            editor.barAddKind = 'chord';
+            editor.selectedBars = new Set();
+            draw();
+            const index = events.filter(span => span.section === event.section && span.start < i).length;
+            const row = $('partForm').querySelector('[data-event="'+index+'"]');
+            row.querySelector('[data-chord-accompaniment]').open = true;
+            row.querySelector(second === 'bass' ? '[data-field="bassRhythm"]' :
+                '[data-lesson-rhythm="event-'+index+':'+second+'"]').focus();
+            return;
+        }
         if (command === 'bar-add-music') {
             const target = $('barAddTarget').value;
             const row = $('partForm').querySelector('[data-event="'+target+'"]');

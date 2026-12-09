@@ -340,7 +340,8 @@ const Music = (() => {
         if (!size) return;
         const positional = events.some(slot => slot.kind === 'play' && !legacyBassSlot(hand,slot));
         need(!positional || !rhythm.sizes.length || rhythm.sizes.includes(size),
-            rhythm.name + ': incompatible voicing size.');
+            rhythm.name + ': incompatible voicing size. This voicing has ' + size +
+            (size === 1 ? ' note' : ' notes') + ' and the rhythm accepts ' + rhythm.sizes.join(' or ') + '.');
         for (const slot of events) {
             if (slot.kind !== 'play') continue;
             if (legacyBassSlot(hand,slot)) {
@@ -461,7 +462,8 @@ const Music = (() => {
                     const bar = Math.floor(sourceStart/metre.bar)+1;
                     const beat = onsetLabel(sourceStart%metre.bar,metre);
                     const role = lane === 'bass' ? 'bass' : hand === 'rh' ? 'right hand' : 'left hand';
-                    throw Error(`Bar ${bar}, beat ${beat} · ${notes.name} · ${role}: ${error.message}`);
+                    throw Object.assign(Error(`Bar ${bar}, beat ${beat} · ${notes.name} · ${role}: ${error.message}`),
+                        {rhythmLocation:{sourceStart,lane}});
                 }
                 patterns[lane] = rhythm;
             }
