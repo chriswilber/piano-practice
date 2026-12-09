@@ -322,3 +322,17 @@ test('rhythm validation identifies the arrangement bar, beat and part', () => {
     assert.throws(() => M.resolve(stage,lesson,[rhythm]),
         /Bar 1, beat 1 · Cadd9 · right hand: Three notes only: incompatible voicing size/);
 });
+
+
+test('the same left-hand key sounds once when the chord and bass strike together', () => {
+    const {lesson,stage,span} = fixture();
+    span.voicing = {lh:[48,55],rh:[52,62]};
+    span.bassPart = {notes:[48],ticks:384};
+    span.ticks = 384;
+    delete span.harmonyChanges;
+    const score = M.resolve(stage,lesson,[]);
+    assert.deepEqual(serial(M.soundingHits(score).filter(hit => hit.hand === 'lh').flatMap(hit => hit.notes)),[48,55]);
+    const chart = Chart.make(score,lesson.variations[0],lesson.key);
+    Chart.prepareGuidance(chart);
+    assert.doesNotMatch(Chart.guidance(chart,0),/C₃C₃/);
+});

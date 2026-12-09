@@ -783,7 +783,27 @@ const Music = (() => {
             hit.end = replacement.tick;
             return true;
         });
-        return [...patternHits,...figures].sort((a,b) => a.tick - b.tick);
+        const ordered = [...patternHits,...figures].sort((a,b) => a.tick - b.tick);
+        const attacks = new Map();
+        for (const hit of ordered) {
+            for (const [index,pitch] of hit.notes.entries()) {
+                const key = hit.tick + ':' + hit.hand + ':' + pitch;
+                const first = attacks.get(key);
+                if (!first || first.hit.end < hit.end ||
+                    (first.hit.end === hit.end && hit.fingers?.[index] && !first.hit.fingers?.[first.index])) {
+                    attacks.set(key,{hit,index});
+                }
+            }
+        }
+        return ordered.flatMap(hit => {
+            const keep = hit.notes.map((pitch,index) => {
+                const attack = attacks.get(hit.tick + ':' + hit.hand + ':' + pitch);
+                return attack.hit === hit && attack.index === index;
+            });
+            if (keep.every(Boolean)) return [hit];
+            const notes = hit.notes.filter((_,index) => keep[index]);
+            return notes.length ? [{...hit,notes,fingers:hit.fingers?.filter((_,index) => keep[index])}] : [];
+        });
     }
 
     // Keep authored key releases in hits(). Only playback uses the damper release.

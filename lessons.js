@@ -305,7 +305,7 @@ const Studio = (() => {
 
     function newEvent(item) {
         return {chord:M.parseChord(item.key),inversion:0,custom:null,octave:item.octave,ticks:M.metres[item.metre].bar,
-            rh:'',lh:'',phase:'continue',carry:false,instructions:''};
+            rh:'',lh:'',bassPart:{notes:[]},phase:'continue',carry:false,instructions:''};
     }
 
     const newPart = item => ({id:uid(),name:'Section',rh:'',lh:'',instructions:'',events:[newEvent(item)]});
@@ -389,7 +389,8 @@ const Studio = (() => {
             ['lesson',scope !== 'default' && item[hand]]
         ].find(([,value]) => value) || [];
         const fallback = id ? (rhythm(id)?.name || id)+' ('+source+' default)' :
-            event?.voicing?.[hand] ? 'Play all voicing notes once (built-in)' :
+            event && (event.voicing?.[hand] || (hand === 'lh' && (event.bassPart || event.rawLHVoicing !== undefined)) ||
+                (hand === 'rh' && event.rawInversion === 'custom')) ? 'Play all voicing notes once (built-in)' :
             hand === 'lh' ? 'Held bass note (built-in)' : 'Block chord (built-in)';
         const fits = pattern => {
             if (pattern.hand !== hand.toUpperCase() || (pattern.metre !== item.metre && pattern.id !== 'lh-silence')) return false;

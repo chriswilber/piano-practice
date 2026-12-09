@@ -84,6 +84,16 @@ async function run() {
         assert(await rightRhythm(1).evaluate(field=>field===document.activeElement));
         await rightRhythm(1).selectOption('@block');
         assert.equal(await chartError.textContent(),'');
+        await chord(0).locator('[data-chord-accompaniment] summary').click();
+        assert.equal(await field(0,'bassMode').inputValue(),'rest');
+        await field(0,'lhVoicing').selectOption('custom');
+        await field(0,'lhPitches').fill('C3');
+        await field(0,'bassMode').selectOption('preset');
+        await field(0,'bassOctave').fill('3');
+        const firstGuidance = page.locator('#builderGuidance');
+        await firstGuidance.locator('summary').click();
+        assert.doesNotMatch(await firstGuidance.textContent(),/C₃C₃/);
+        await field(0,'bassMode').selectOption('rest');
         async function voice(index,symbol,left,right,lhRhythm,rhRhythm) {
             const accompaniment = chord(index).locator('[data-chord-accompaniment]');
             if ((await accompaniment.getAttribute('open')) === null) await accompaniment.locator('summary').click();

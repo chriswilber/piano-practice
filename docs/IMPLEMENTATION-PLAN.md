@@ -5,6 +5,10 @@
 [Agreed principles](design/persistence-and-recovery.md). After immediate lesson builder priority, audit recovery, design local checkpoints and common status, abstract persistence, then evaluate optional cloud provider. Implementation not yet authorised; coordinate draft lifecycle with builder.
 
 
+## Release 92 — avoid duplicate strikes on the same key (9 December 2026)
+
+New chord spans start with the optional bass set to No notes. If the bass and left-hand voicing strike the same key together, guidance and playback treat it as one attack and use the longer key hold. Later attacks on the same pitch retain their own timing.
+
 ## Release 91 — open the rhythm named in a validation error (9 December 2026)
 
 **Edit this rhythm** jumps to the exact chord and part currently blocking validation. A voicing-size error reports how many notes the part has and the sizes the rhythm accepts. Correcting one assignment can reveal another occurrence of the same incompatible rhythm elsewhere in the draft.
