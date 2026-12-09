@@ -639,9 +639,9 @@ const Studio = (() => {
                 <label>Subdivision<select id="fillUnit">${options(unitPairs,'semiquaver')}</select></label>
                 <label>Number of positions<input id="fillCount" type="number" min="1" max="64" step="1" value="4"></label>
             </div>
-            <p class="muted">Enter pitches with octaves. Notes in the same position play together. Leave a position blank for a rest, or enter – to hold the preceding notes.</p>
+            <p class="muted">Use spaces between notes. For example, F3 A3 plays both together. Leave a position blank for a rest, or enter – to hold the preceding notes.</p>
             <div id="fillSlots" class="studio-grid"></div>
-            ${button('Apply fill','apply-bar-fill',true)}
+            ${button('Add fill','apply-bar-fill',true)}
             <p id="fillIssue" role="status" class="chart-review"></p>
         </div>`;
     }
@@ -650,7 +650,7 @@ const Studio = (() => {
         const count = Number($('fillCount').value);
         if (!M.integer(count,1,64)) return;
         $('fillSlots').innerHTML = Array.from({length:count},(_,index) =>
-            `<label>Position ${index+1}<input value="${esc(values[index] || '')}" placeholder="e.g. A3"></label>`).join('');
+            `<label>Position ${index+1}<input value="${esc(values[index] || '')}" placeholder="e.g. F3 A3" autocapitalize="off" autocorrect="off" spellcheck="false"></label>`).join('');
     }
 
     function openBarFill(index) {
@@ -668,6 +668,7 @@ const Studio = (() => {
         $('fillUnit').value = fill?.unit || 'semiquaver';
         $('fillCount').value = fill?.slots.length || 4;
         $('fillSlots').dataset.editing = fill ? index : '';
+        $('barFillEditor').querySelector('[data-action="apply-bar-fill"]').hidden = Boolean(fill);
         $('fillIssue').textContent = '';
         fillPositions(fill?.slots.map(notes => notes === 'hold' ? '–' : notes.map(pitch => typeof pitch === 'string' ? pitch :
             M.pitchName(pitch,item.key)+(Math.floor(pitch/12)-1)).join(' ')) || []);
@@ -707,11 +708,18 @@ const Studio = (() => {
         const next = timeline.sections[part+1];
         const total = timeline.sections.at(-1).end-(next?.start ?? timeline.sections[part].end)+sectionEnd;
         M.need(total <= metre.bar*256,'Keep the arrangement within 256 bars.');
+        $('fillIssue').textContent = '';
+        if (index !== '' && JSON.stringify(fill) === JSON.stringify(section.fills[Number(index)])) return;
         section.fills = fills;
         editor.chartBar = Math.floor(tick/metre.bar);
+        if (editor.chartBar !== chartBar) $('fillStart').value = M.onsetLabel(tick%metre.bar,metre);
         updateEstimate();
-        showExistingFill(index === '' ? fills.length-1 : Number(index));
-        $('fillIssue').textContent = 'Fill applied.';
+        if (index === '') showExistingFill(fills.length-1);
+    }
+
+    function updateBarFill() {
+        try { applyBarFill(); }
+        catch (error) { $('fillIssue').textContent = error.message; }
     }
 
     function showExistingFill(index) {
@@ -1595,7 +1603,11 @@ const Studio = (() => {
         refreshTimedNotes();
         host.onchange = event => {
             if (event.target.closest('#editorMusicalPreview, #studioPreview')) return;
-            if (event.target.id === 'fillCount') return fillPositions();
+            if (event.target.closest('#barFillEditor')) {
+                if (event.target.id === 'fillCount') fillPositions();
+                if ($('fillSlots').dataset.editing !== '') updateBarFill();
+                return;
+            }
             if (event.target.id === 'barAddKind') {
                 editor.barAddKind = event.target.value;
                 return showBarAddFields(editor.barAddKind);
@@ -1617,6 +1629,7 @@ const Studio = (() => {
                 return;
             }
             if (event.target.matches('[data-note-field]')) return changeTimedNote(event.target);
+            if (event.target.matches('#fillSlots input') && $('fillSlots').dataset.editing !== '') return updateBarFill();
             if (event.target.matches('[data-pedal-field]')) return editPedalControl(event.target);
 
             if (event.target.matches('[data-lesson-rhythm]')) return changeLessonRhythm(event.target);
@@ -2525,10 +2538,7 @@ const Studio = (() => {
                 '[data-lesson-rhythm="event-'+index+':'+second+'"]').focus();
             return;
         }
-        if (command === 'apply-bar-fill') {
-            try { return applyBarFill(); }
-            catch (error) { $('fillIssue').textContent = error.message; return; }
-        }
+        if (command === 'apply-bar-fill') return updateBarFill();
         if (command === 'remove-bar-fill') {
             const fills = item.variations[editor.variation].sections[editor.part].fills;
             fills.splice(i,1);
@@ -2618,7 +2628,11 @@ const Studio = (() => {
             return selectResource('techniques','',compatible,t=>event.techniques.push({id:uid(),technique:t.id,hand:t.hand,offset:event.techniqueOffset || 0,ticks:t.ticks}));
         }
         if (command === 'save' || command === 'save-exit') {
-            if (kind === 'lessons') requireCompleteTimedNotes();
+            if (kind === 'lessons') {
+                requireCompleteTimedNotes();
+                const fillIssue = $('barMusicItems')?.querySelector('[data-existing-fill][open] #fillIssue');
+                M.need(!fillIssue?.textContent, 'Correct the fill before saving. '+(fillIssue?.textContent || ''));
+            }
             if (kind === 'lessons') M.need(![...$('studioFields').querySelectorAll('input[data-field]')].some(control=>control.validity.badInput),
                 'Correct the invalid lesson field before saving.');
             if (kind === 'rhythms') M.rhythmEvents(item);

@@ -383,18 +383,18 @@ test('a movable fill extends a section independently of its last chord', () => {
     const chord = {...span,ticks:288,harmonyChanges:[],voicing:{lh:[],rh:[53,57,60]},
         chord:{root:'F',quality:''},bassPart:{notes:[41],rhythm:'@block',ticks:384}};
     section.events = [chord];
-    section.fills = [{offset:288,hand:'RH',unit:'semiquaver',slots:[['A3'],['Bb3'],['B3'],'hold']}];
+    section.fills = [{offset:288,hand:'RH',unit:'semiquaver',slots:[['F3','A3'],['Bb3'],['B3'],'hold']}];
     const score = M.resolve(stage,lesson,[]);
     assert.equal(score.ticks,384);
     assert.equal(score.harmonies[0].end,288);
     assert.deepEqual(serial(M.hits(score).filter(hit => hit.mode === 'add').map(hit => [hit.tick,hit.end,hit.notes])),
-        [[288,312,[57]],[312,336,[58]],[336,384,[59]]]);
+        [[288,312,[53,57]],[312,336,[58]],[336,384,[59]]]);
     assert.equal(M.hits(score).find(hit => hit.bassPart).end,384);
     const chart = Chart.make(score,variation,lesson.key);
     Chart.prepareGuidance(chart);
-    assert.match(Chart.guidance(chart,0),/A₃.*B♭₃.*B₃/s);
-    assert.deepEqual(serial(M.passage(score,288,384).playbackHits.filter(hit => hit.mode === 'add').map(hit => hit.tick)),
-        [0,24,48]);
+    assert.match(Chart.guidance(chart,0),/\(F₃A₃\).*B♭₃.*B₃/s);
+    assert.deepEqual(serial(M.passage(score,288,384).playbackHits.filter(hit => hit.mode === 'add').map(hit => [hit.tick,hit.notes])),
+        [[0,[53,57]],[24,[58]],[48,[59]]]);
     section.fills[0].offset = 312;
     section.fills[0].slots = [[57],[58],[59],'hold']; // Older fills store MIDI pitches.
     variation.sections.push({...section,id:'next',fills:[],events:[{...chord,ticks:384}]});

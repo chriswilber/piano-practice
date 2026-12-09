@@ -176,12 +176,14 @@ async function run() {
         assert.equal(await page.locator('#fillSlots input').nth(1).inputValue(),'Bb3');
         assert.equal(await page.locator('#fillSlots input').nth(2).inputValue(),'B3');
         assert.equal(await page.locator('#fillSlots input').last().inputValue(),'–');
+        assert(await action('apply-bar-fill').isHidden());
+        await page.locator('#fillSlots input').first().fill('F3 A3');
         await page.locator('#fillStart').fill('3&');
-        await action('apply-bar-fill').click();
+        await page.locator('#fillStart').press('Tab');
         assert.match(await fillSummary.textContent(),/Beat 3&/);
         assert.equal(await page.locator('#fillStart').inputValue(),'3&');
         await page.locator('#fillStart').fill('4');
-        await action('apply-bar-fill').click();
+        await page.locator('#fillStart').press('Tab');
         await page.locator('#editorChartBody [data-chart-bar="0"]').click();
         const guidance = page.locator('#builderGuidance');
         await guidance.locator('summary').click();
@@ -213,7 +215,7 @@ async function run() {
         ]);
         assert.equal(saved.variations[0].sections[0].events[2].ticks,288);
         assert.deepEqual(saved.variations[0].sections[0].fills,[
-            {offset:672,hand:'RH',unit:'semiquaver',slots:[['A3'],['Bb3'],['B3'],'hold']}
+            {offset:672,hand:'RH',unit:'semiquaver',slots:[['F3','A3'],['Bb3'],['B3'],'hold']}
         ]);
         assert.deepEqual(saved.variations[0].sections[0].pedalActions,[{offset:0,action:'down'},{offset:384,action:'up'}]);
         await page.evaluate(() => { attacks.length = 0; });
