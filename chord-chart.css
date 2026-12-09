@@ -65,6 +65,7 @@
 .chart-text-strike { position:absolute; display:flex; align-items:center; white-space:nowrap; box-sizing:border-box; }
 .chart-continuation { display:flex; flex:1; align-items:center; font-weight:400; min-width:0; }
 .chart-continuation::before { content:""; flex:1; border-top:1px solid currentColor; }
+.chart-continuation[aria-label="held to release"]::after { content:""; height:.7em; border-inline-end:2px solid currentColor; }
 .chart-text-labels { font-size:.72em; color:#58665e; font-weight:400; }
 .chart-text-labels span { position:absolute; }
 .chart-guidance .chart-technique-line { font-size:.85em; margin:0; }
