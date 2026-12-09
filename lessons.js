@@ -331,12 +331,13 @@ const Studio = (() => {
             ${sel('unit','Subdivision',unitPairs,item.unit)}
             ${input('bars','Pattern length (bars)',item.bars,'number','min="1" max="32"')}
             ${input('accents','Accented events (numbers, optional)',item.accents.join(' '))}
-            ${item.hand === 'RH' ? input('sizes','Compatible voicing sizes (blank for any)',item.sizes.join(' ')) : ''}
+            ${input('sizes','Compatible voicing sizes (blank for any)',item.sizes.join(' '))}
             </div>${area('description','Playing instructions',item.description)}
             ${area('notation','Pattern',item.notation)}
             ${check('holdToChordEnd','Let notes ring until the chord changes',item.holdToChordEnd)}
-            <p class="muted">One event per space. ${item.hand === 'RH' ? 'Use L, M and H for a triad, (MH) for simultaneous notes, or numbered positions such as (1+4).' :
-            'Use B for the prescribed bass, R for the harmonic root, F for its fifth, T for its third, and O for the octave above the bass. (BO) plays together.'} Use – to sustain and . to rest.</p>
+            <p class="muted">Use * for all notes or numbered positions such as (1+2), counting from the lowest note.
+            ${item.hand === 'LH' ? 'Bass presets also accept B for bass, R for root, F for fifth, T for third and O for octave. (BO) plays both together.' :
+            'L and H select the lowest and highest notes. M selects the middle note of a triad.'} Use – to sustain and . to rest.</p>
             ${input('previewChord','Preview chord','C')}
             ${button('Preview rhythm','preview',true)} <div id="studioPreview"></div>`;
     }
@@ -388,11 +389,16 @@ const Studio = (() => {
             ['lesson',scope !== 'default' && item[hand]]
         ].find(([,value]) => value) || [];
         const fallback = id ? (rhythm(id)?.name || id)+' ('+source+' default)' :
+            event?.voicing?.[hand] ? 'Play all voicing notes once (built-in)' :
             hand === 'lh' ? 'Held bass note (built-in)' : 'Block chord (built-in)';
         const fits = pattern => {
             if (pattern.hand !== hand.toUpperCase() || (pattern.metre !== item.metre && pattern.id !== 'lh-silence')) return false;
-            if (!event || hand !== 'rh' || !pattern.sizes.length) return true;
-            try { return pattern.sizes.includes(M.eventNotes(cleanEvent(M.copy(event),item),item,item.key).rh.length); }
+            if (!event) return true;
+            try {
+                const chord = cleanEvent(M.copy(event),item);
+                M.compatible(pattern,hand.toUpperCase(),item.metre,M.eventNotes(chord,item,item.key),chord.chord.quality);
+                return true;
+            }
             catch { return false; }
         };
         const choices = () => current().rhythms.filter(pattern => pattern.id === target[hand] ||
@@ -401,11 +407,11 @@ const Studio = (() => {
             registerAssignedRhythm(item,hand,id,restricted);
             target[hand] = id;
         };
-        return {value:target[hand] || '',fallback,fits,choices,apply};
+        return {value:target[hand] || '',fallback,fits,choices,apply,block:Boolean(event)};
     }
 
     function lessonRhythmOptions(binding) {
-        return options([['',binding.fallback], ...pairs(binding.choices())],binding.value) +
+        return options([['',binding.fallback], ...(binding.block ? [['@block','Play all voicing notes once']] : []), ...pairs(binding.choices())],binding.value) +
             '<option data-browse-rhythm>Browse or copy rhythms…</option><option data-create-rhythm>Create new rhythm…</option>';
     }
 
@@ -414,8 +420,8 @@ const Studio = (() => {
             ${lessonRhythmOptions(lessonRhythmBinding(scope,hand))}</select></label>`;
     }
 
-    function refreshLessonRhythmOptions() {
-        for (const select of $('studioFields').querySelectorAll('[data-lesson-rhythm]')) {
+    function refreshLessonRhythmOptions(host = $('studioFields')) {
+        for (const select of host.querySelectorAll('[data-lesson-rhythm]')) {
             select.innerHTML = lessonRhythmOptions(lessonRhythmBinding(...select.dataset.lessonRhythm.split(':')));
         }
     }
@@ -437,7 +443,7 @@ const Studio = (() => {
             rhythm.hand = hand.toUpperCase();
             rhythm.metre = metre;
             rhythm.unit = metre === '6/8' ? 'quaver' : 'crotchet';
-            rhythm.notation = Array(M.metres[metre].bar / M.units[rhythm.unit]).fill(hand === 'rh' ? '(LH)' : 'B').join(' ');
+            rhythm.notation = Array(M.metres[metre].bar / M.units[rhythm.unit]).fill('*').join(' ');
             rhythm.sizes = [];
         };
         const selected = control.selectedOptions[0];
@@ -618,46 +624,82 @@ const Studio = (() => {
         const start = preceding.reduce((sum,chord) => sum+draftDuration(chord,item).ticks,0);
         const end = start+draftDuration(event,item).ticks;
         const metre = M.metres[item.metre];
-        const sectionRemaining = events.slice(index).reduce((sum,chord) => sum+draftDuration(chord,item).ticks,0);
-        return {event,start,end,metre,sectionRemaining,withBar:Math.floor(start/metre.bar) !== Math.floor((end-1)/metre.bar)};
+        const remaining = events.slice(index).concat(sections.slice(part+1).flatMap(section => section.events));
+        const arrangementRemaining = remaining.reduce((sum,chord) => sum+draftDuration(chord,item).ticks,0);
+        return {event,start,end,metre,arrangementRemaining,withBar:Math.floor(start/metre.bar) !== Math.floor((end-1)/metre.bar)};
     }
 
-    function pedalControls(index,event) {
-        const actions = event.pedalActions || [];
-        let timing;
-        if (actions.length) {
-            try { timing = timedNoteContext(index); }
-            catch { return '<details><summary>Sustain pedal</summary><p>Correct the span durations to edit the pedal actions.</p></details>'; }
-        }
-        return `<details data-pedal-editor ${actions.length ? 'open' : ''}><summary>Sustain pedal</summary>
-            <p>Enter a beat and subdivision, e.g. 4&amp;. For a span across bars, include the bar, e.g. 2:1e.
-            Use an exact tick offset for fine timing, e.g. 1+5t.</p>
-            ${actions.map(({offset,action,onset},row) => `<div class="studio-grid" data-pedal-row="${row}">
-                <label>Pedal onset <input data-pedal-field="onset" autocomplete="off"
-                    value="${esc(onset ?? M.onsetLabel(timing.start+offset,timing.metre,timing.withBar))}"></label>
-                <label>Pedal action <select data-pedal-field="action">
-                    ${options([['down','Pedal down'],['up','Pedal up']],action)}</select></label>
-                ${button('Remove pedal action','pedal-remove:'+index+':'+row,true)}
-            </div>`).join('')}
-            ${button('Add pedal action','pedal-add:'+index,true)}
-        </details>`;
+    function barPedalRows() {
+        const {item,variation,chartBar = 0} = editor;
+        const metre = M.metres[item.metre];
+        const start = chartBar*metre.bar;
+        const end = start+metre.bar;
+        let sectionStart = 0;
+        return item.variations[variation].sections.flatMap((part,section) => {
+            const from = sectionStart;
+            sectionStart += part.events.reduce((sum,event) => sum+draftDuration(event,item).ticks,0);
+            if (from >= end || sectionStart <= start) return [];
+            return [{part,section,start:from,end:sectionStart,barStart:start,barEnd:end,metre}];
+        });
     }
 
-    function editPedalControl(control) {
+    function refreshBarPedal() {
+        const host = $('barPedalRows');
+        if (!host) return;
+        let sections;
+        try { sections = barPedalRows(); }
+        catch { sections = []; }
+        const rows = sections.flatMap(({part,section,start,barStart,barEnd,metre}) =>
+            (part.pedalActions || []).flatMap(({offset,action,onset},row) => {
+                if (start+offset < barStart || start+offset >= barEnd) return [];
+                return [`<div class="studio-grid" data-pedal-row="${row}" data-pedal-section="${section}">
+                    <label>Pedal onset <input data-pedal-field="onset" autocomplete="off"
+                        value="${esc(onset ?? M.onsetLabel(start+offset,metre))}"></label>
+                    <label>Pedal action <select data-pedal-field="action">
+                        ${options([['down','Pedal down'],['up','Pedal up']],action)}</select></label>
+                    ${button('Remove pedal action','pedal-remove:'+section+':'+row,true)}
+                </div>`];
+            }));
+        host.innerHTML = rows.join('') + (sections.length ?
+            button('Add pedal action','pedal-add',true) : '');
+    }
+
+    function editPedalControl(control,commit = true) {
         const row = control.closest('[data-pedal-row]');
-        const index = Number(row.closest('[data-event]').dataset.event);
-        const event = editor.item.variations[editor.variation].sections[editor.part].events[index];
-        const entry = event.pedalActions[Number(row.dataset.pedalRow)];
+        const sections = barPedalRows();
+        const source = sections.find(section => section.section === Number(row.dataset.pedalSection));
+        const entry = source.part.pedalActions[Number(row.dataset.pedalRow)];
         if (control.dataset.pedalField === 'action') entry.action = control.value;
         else {
             try {
-                entry.offset = timedNoteOnset(control.value.trim(),timedNoteContext(index));
+                const {barStart:start,barEnd:end,metre} = source;
+                const tick = start + timedNoteOnset(control.value.trim(),{start,end,metre,withBar:false});
+                const target = sections.find(section => section.start <= tick && tick < section.end);
+                M.need(target,'Choose a position in this bar.');
+                if (target !== source && !commit) return;
+                entry.offset = tick-target.start;
                 delete entry.onset;
+                if (target !== source) {
+                    source.part.pedalActions.splice(Number(row.dataset.pedalRow),1);
+                    (target.part.pedalActions ||= []).push(entry);
+                    refreshBarPedal();
+                    $('barPedalRows').querySelector('[data-pedal-section="'+target.section+'"][data-pedal-row="'+(target.part.pedalActions.length-1)+'"] input')?.focus();
+                }
             } catch {
                 entry.onset = control.value;
             }
         }
         updateEstimate();
+    }
+
+    function migrateLessonPedal(item) {
+        for (const variation of item.variations || []) {
+            for (const part of variation.sections) {
+                if (!part.events.some(event => event.pedalActions?.length)) continue;
+                part.pedalActions = M.sectionPedalActions(part);
+                for (const event of part.events) delete event.pedalActions;
+            }
+        }
     }
 
     function figurePitches(event,item,figure) {
@@ -806,7 +848,8 @@ const Studio = (() => {
 
     function editDraftEvent(target,source) {
         Object.assign(target,source);
-        for (const field of ['rawChord','rawInversion','rawPitches','rawHarmonyChanges','rawDurationUnit','rawDurationAmount','techniqueOffset']) delete target[field];
+        if (!source.voicing) delete target.voicing;
+        for (const field of ['rawChord','rawInversion','rawPitches','rawLHVoicing','rawLHPitches','rawHarmonyChanges','rawDurationUnit','rawDurationAmount','techniqueOffset']) delete target[field];
     }
 
     function figureForm(index) {
@@ -855,7 +898,7 @@ const Studio = (() => {
             const figureIndex = key === 'new' ? figures.length : key;
             const previous = key === 'new' ? {id:uid()} : figures[key];
             figures[figureIndex] = {...previous,hand:values.hand,mode:values.mode,offset,ticks,notes};
-            M.resolveFigures(draft,M.eventNotes(draft,item,item.key),timing.sectionRemaining);
+            M.resolveFigures(draft,M.eventNotes(draft,item,item.key),timing.arrangementRemaining);
             event.figures = figures;
             pending.delete(key);
             row.dataset.timedNote = figureIndex;
@@ -1037,6 +1080,9 @@ const Studio = (() => {
             return [startIndex-first,endIndex-first+1];
         }
         const [from,to] = range(start,end);
+        const sectionStart = chart.score.events[first].start;
+        const barOffset = start-sectionStart;
+        const barTicks = end-start;
         const moving = operation === 'earlier' || operation === 'later';
         const destination = operation === 'earlier' ? index-1 : index+1;
         M.need(!usesFixedChordRange(item,variation,part),
@@ -1052,6 +1098,25 @@ const Studio = (() => {
             part.events.splice(begin,finish-begin,...part.events.slice(destination < index ? from : otherFrom,finish),
                 ...part.events.slice(begin,destination < index ? from : otherFrom));
         } else part.events.splice(to,0,...(operation === 'copy' ? M.copy(part.events.slice(from,to)) : [newEvent(item)]));
+        if (part.pedalActions) {
+            const inside = offset => offset >= barOffset && offset < barOffset+barTicks;
+            const shift = operation === 'delete' ? -barTicks : barTicks;
+            const target = destination*barTicks-sectionStart;
+            part.pedalActions = part.pedalActions.flatMap(action => {
+                const {offset} = action;
+                if (moving) {
+                    const moved = inside(offset) ? offset+target-barOffset :
+                        offset >= target && offset < target+barTicks ? offset+barOffset-target : offset;
+                    return [{...action,offset:moved}];
+                }
+                if (inside(offset)) {
+                    if (operation === 'delete') return [];
+                    if (operation === 'copy') return [action,{...action,offset:offset+barTicks}];
+                }
+                return [offset >= barOffset+barTicks ? {...action,offset:offset+shift} : action];
+            });
+            if (!part.pedalActions.length) delete part.pedalActions;
+        }
         const layout = variation.chart;
         if (layout) {
             const remap = bar => {
@@ -1160,6 +1225,33 @@ const Studio = (() => {
         return true;
     }
 
+    function handVoicingControls(event,item,hand,index) {
+        const left = hand === 'lh';
+        const explicit = event.voicing?.[hand];
+        const modeField = left ? 'lhVoicing' : 'inversion';
+        const pitchesField = left ? 'lhPitches' : 'pitches';
+        const mode = (left ? event.rawLHVoicing : event.rawInversion) ??
+            (explicit ? explicit.length ? 'custom' : 'rest' : left ? 'bass' : event.custom ? 'custom' : event.inversion);
+        const presets = left ? [['bass','Bass preset']] :
+            [[0,'Root position'],[1,'First inversion'],[2,'Second inversion'],[3,'Third inversion']];
+        const pitches = explicit ?? (!left && event.custom ?
+            M.eventNotes({...event,voicing:undefined},item,item.key).rh : []);
+        const text = pitches.map(pitch => M.pitchName(pitch,item.key)+(Math.floor(pitch/12)-1)).join(' ');
+        return `<div data-hand-voicing="${hand}">
+            ${sel(modeField,(left ? 'Left' : 'Right')+'-hand voicing',
+                [...presets,['custom','Explicit notes'],['rest','No notes']],mode)}
+            <label data-explicit-pitches ${mode === 'custom' ? '' : 'hidden'}>Notes with octaves
+                <input data-field="${pitchesField}" aria-label="${left ? 'Left-hand notes with octaves' : 'Custom notes with octaves'}"
+                    value="${esc((left ? event.rawLHPitches : event.rawPitches) ?? text)}" placeholder="${left ? 'C3 G3' : 'E4 D5'}">
+            </label>
+            ${left ? `<div data-bass-preset ${mode === 'bass' ? '' : 'hidden'}>
+                ${input('bass','Bass note (blank uses chord root)',event.bass)}
+                ${input('bassOctave','Bass octave (blank uses lesson default)',event.bassOctave ?? '','number','min="0" max="6" step="1"')}
+            </div>` : ''}
+            ${lessonRhythmSelect(hand,(left ? 'Left' : 'Right')+'-hand rhythm','event-'+index)}
+        </div>`;
+    }
+
     function partForm(item,part) {
         const durations = [['bars','Bars'],['beats','Tempo beats (' + item.beatUnit + ')'],...unitPairs,['ticks','Ticks']];
         const changeUnits = durations.slice(1);
@@ -1174,34 +1266,28 @@ const Studio = (() => {
                 ${button('Insert chord','event-insert',true)}
                 <p data-insert-issue class="chart-review" role="status"></p>
             </details>
+            <details data-pedal-editor><summary>Sustain pedal</summary>
+                <p>Enter a beat or subdivision, such as 1, 4&amp; or 1+5t. The pedal stays down or up until the next action.</p>
+                <div id="barPedalRows"></div>
+            </details>
             ${part.events.map((event,i) => {
                 const bar = M.metres[item.metre].bar;
                 const unit = event.rawDurationUnit ?? event.durationUnit ?? (event.ticks % bar === 0 ? 'bars' : 'beats');
                 const amount = event.rawDurationAmount ?? event.durationAmount ?? event.ticks / (unit === 'bars' ? bar : unit === 'beats' ? M.units[item.beatUnit] : M.units[unit] || 1);
-                const base = (event.octave+1)*12 + M.parseNote(event.chord.root).chromatic;
-                const pitches = event.custom?.map(distance => M.pitchName(base+distance,item.key) + (Math.floor((base+distance)/12)-1)).join(' ');
-                const voicing = event.rawInversion ?? (event.custom ? 'custom' : event.inversion);
                 return `<fieldset data-event="${i}" hidden><legend data-event-label>Chord</legend><div class="studio-grid">
                     ${chordPicker('chord','Chord symbol',event.rawChord ?? (event.chord.root + event.chord.quality),'chord-options-'+i)}
-                    </div><details data-chord-accompaniment><summary>Accompaniment and voicing</summary><div class="studio-grid voicing-grid">
-                    ${input('bass','Bass note (blank uses chord root)',event.bass)}
-                    ${input('bassOctave','Bass octave (blank uses lesson default)',event.bassOctave ?? '','number','min="0" max="6" step="1"')}
-                    <div class="right-hand-voicing">
-                        ${sel('inversion','Right-hand voicing',[[0,'Root position'],[1,'First inversion'],[2,'Second inversion'],[3,'Third inversion'],['custom','Custom notes']],voicing)}
-                        <input type="text" data-field="pitches" data-custom-notes aria-label="Custom notes with octaves"
-                            value="${esc(event.rawPitches ?? pitches ?? '')}" placeholder="F#4 A4 C5"
-                            ${voicing === 'custom' ? '' : 'hidden'}>
-                    </div>
+                    </div><details data-chord-accompaniment><summary>Accompaniment and voicing</summary>
+                    <div class="studio-grid">
+                    ${hands.map(hand => handVoicingControls(event,item,hand,i)).join('')}
+                    </div><div class="studio-grid voicing-grid">
                     ${input('octave','Chord-root octave',event.octave,'number','min="0" max="8"')}
                     ${input('amount','Duration',amount,'number','min=".001" step="any"')}
                     ${sel('unit','Duration unit',durations,unit)}
-                    ${hands.map(hand => lessonRhythmSelect(hand,'Chord '+hand.toUpperCase(),'event-'+i)).join('')}
                     ${sel('phase','Rhythm phase',[['restart','Restart at span start'],['continue','Continue active pattern']],event.phase)}
                     </div>${check('carry','Let a sustained note cross into the next span',event.carry)}
                     </details><p data-chord-preview class="muted" aria-live="polite">
                         <span data-chord-stale hidden>Last valid · </span><span data-chord-summary></span>
                     </p><p data-chord-error class="chart-review" role="status" hidden></p>
-                    ${pedalControls(i,event)}
                     <details><summary>Playing instructions</summary>${area('instructions','Playing instructions',event.instructions)}</details>
                     ${(event.rawHarmonyChanges ?? event.harmonyChanges)?.length ? `
                     <details><summary>Legacy chart-only chord changes</summary>
@@ -1303,6 +1389,7 @@ const Studio = (() => {
         const existing = kind === 'allowances' ? current().allowances : M.get(current()[kind],item.id);
         editor = {kind,item,variation:Math.max(0,variation || 0),part:0,
             recoveryId:uid(),base:JSON.stringify(existing ?? null)};
+        if (kind === 'lessons') migrateLessonPedal(item);
         draw();
         Persistence.observe();
     }
@@ -1352,7 +1439,7 @@ const Studio = (() => {
             }
             if (event.target.matches('[data-fill-field]')) return refreshFillReview(event.target);
             if (event.target.matches('[data-note-field]')) return changeTimedNote(event.target);
-            if (event.target.matches('[data-pedal-field=action]')) return editPedalControl(event.target);
+            if (event.target.matches('[data-pedal-field]')) return editPedalControl(event.target);
 
             if (event.target.matches('[data-lesson-rhythm]')) return changeLessonRhythm(event.target);
             if (!event.target.dataset.field || event.target.dataset.field === 'insertSymbol') return;
@@ -1384,13 +1471,16 @@ const Studio = (() => {
                 (kind === 'lessons' && ['key','keys'].includes(event.target.dataset.field))) draw();
             else {
                 updateEstimate();
+                if (['inversion','lhVoicing','pitches','lhPitches'].includes(event.target.dataset.field))
+                    refreshLessonRhythmOptions(event.target.closest('[data-event]'));
                 if (['chord','unit','amount','octave','bassOctave'].includes(event.target.dataset.field)) refreshTimedNotes();
+                if (['unit','amount'].includes(event.target.dataset.field)) refreshBarPedal();
             }
         };
         host.oninput = event => {
             if (event.target.closest('#editorMusicalPreview, #studioPreview')) return;
             if (event.target.matches('[data-fill-field]')) return refreshFillReview(event.target);
-            if (event.target.matches('[data-pedal-field=onset]')) return editPedalControl(event.target);
+            if (event.target.matches('[data-pedal-field=onset]')) return editPedalControl(event.target,false);
             if (event.target.matches('[data-chord-picker] input')) {
                 showChordChoices(event.target);
                 if (event.target.dataset.field === 'insertSymbol') return;
@@ -1400,6 +1490,8 @@ const Studio = (() => {
             if (!event.target.matches('input[data-field]:not([type=checkbox]),textarea[data-field]')) return;
             if (kind === 'lessons') readLessonControl(event.target);
             else readEditor();
+            if (['pitches','lhPitches'].includes(event.target.dataset.field))
+                refreshLessonRhythmOptions(event.target.closest('[data-event]'));
             updateEstimate();
         };
         host.onclick = event => {
@@ -1487,7 +1579,7 @@ const Studio = (() => {
         if (kind === 'rhythms') {
             take(host,item,['name','description','hand','metre','unit','bars','notation','holdToChordEnd']);
             item.accents = readInts(fieldReader(host,'accents'));
-            item.sizes = item.hand === 'RH' ? readInts(fieldReader(host,'sizes')) : [];
+            item.sizes = readInts(fieldReader(host,'sizes'));
             return;
         }
         if (kind === 'plans') {
@@ -1549,7 +1641,7 @@ const Studio = (() => {
                 }));
             } else {
                 const raw = {chord:'rawChord',inversion:'rawInversion',pitches:'rawPitches',
-                    unit:'rawDurationUnit',amount:'rawDurationAmount'};
+                    lhVoicing:'rawLHVoicing',lhPitches:'rawLHPitches',unit:'rawDurationUnit',amount:'rawDurationAmount'};
                 event[raw[field] || field] = field === 'bassOctave' && control.value === '' ? null : value;
             }
             return;
@@ -1726,6 +1818,11 @@ const Studio = (() => {
         if (!heading) return;
         const measure = chart?.measures[editor.chartBar || 0];
         heading.textContent = 'Bar ' + ((editor.chartBar || 0)+1);
+        const pedal = $('barPedalRows');
+        if (pedal && pedal.dataset.bar !== String(editor.chartBar || 0)) {
+            pedal.dataset.bar = String(editor.chartBar || 0);
+            refreshBarPedal();
+        }
         const sections = editor.item.variations[editor.variation].sections;
         const first = sections.slice(0,editor.part).reduce((sum,part)=>sum+part.events.length,0);
         for (const row of $('partForm').querySelectorAll('[data-event]')) {
@@ -1807,17 +1904,34 @@ const Studio = (() => {
 
     function cleanEvent(event,item) {
         if (event.rawChord !== undefined) Object.assign(event,M.parseChordSymbol(event.rawChord,event.bass));
-        if (event.rawInversion !== undefined || event.rawPitches !== undefined) {
-            const inversion = event.rawInversion ?? (event.custom ? 'custom' : event.inversion);
-            event.inversion = inversion === 'custom' ? 0 : Number(inversion);
-            if (inversion !== 'custom') event.custom = null;
-            else if (event.rawPitches !== undefined) {
-                const base = figureBase(event,item,'RH');
-                event.custom = event.rawPitches.trim().split(/\s+/).filter(Boolean).map(note => M.parseNote(note,true)-base);
+        for (const [hand,rawMode,rawPitches] of [
+            ['lh',event.rawLHVoicing,event.rawLHPitches],['rh',event.rawInversion,event.rawPitches]
+        ]) {
+            if (rawMode === undefined && rawPitches === undefined) continue;
+            const explicit = event.voicing?.[hand];
+            const mode = rawMode ?? (explicit || rawPitches !== undefined ? 'custom' : event.inversion);
+            if (mode === 'custom' || mode === 'rest') {
+                const pitches = mode === 'rest' ? [] : rawPitches === undefined ? explicit ??
+                    (hand === 'rh' && event.custom ? M.eventNotes(event,item,item.key).rh : []) :
+                    rawPitches.trim().split(/\s+/).filter(Boolean).map(note => M.parseNote(note,true)).sort((a,b)=>a-b);
+                M.need(mode === 'rest' || pitches.length,'Enter pitches with octaves or choose No notes.');
+                M.need(pitches.length <= 16 && pitches.every(pitch => M.integer(pitch,21,108)) &&
+                    new Set(pitches).size === pitches.length,'Use up to 16 distinct piano pitches.');
+                (event.voicing ||= {})[hand] = pitches;
+                if (hand === 'rh') {
+                    event.inversion = 0;
+                    event.custom = null;
+                }
+            } else {
+                if (event.voicing) delete event.voicing[hand];
+                if (hand === 'rh') {
+                    event.inversion = Number(mode);
+                    event.custom = null;
+                    M.need(event.inversion < M.qualities[event.chord.quality].length,'Choose an available inversion.');
+                }
             }
-            M.need(inversion === 'custom' ? event.custom?.length : event.inversion < M.qualities[event.chord.quality].length,
-                'Choose an available inversion or enter custom pitches.');
         }
+        if (event.voicing && !Object.keys(event.voicing).length) delete event.voicing;
         if (event.rawDurationAmount !== undefined || event.rawDurationUnit !== undefined) Object.assign(event,draftDuration(event,item));
         if (event.rawHarmonyChanges) {
             event.harmonyChanges = event.rawHarmonyChanges.map(({amount,unit,symbol,original},index) => {
@@ -1829,7 +1943,7 @@ const Studio = (() => {
         M.need(!event.pedalActions?.some(entry => entry.onset !== undefined),
             'Enter a valid pedal onset within the span.');
         M.pedalActions(event);
-        for (const field of ['rawChord','rawInversion','rawPitches','rawHarmonyChanges','rawDurationUnit','rawDurationAmount','techniqueOffset']) delete event[field];
+        for (const field of ['rawChord','rawInversion','rawPitches','rawLHVoicing','rawLHPitches','rawHarmonyChanges','rawDurationUnit','rawDurationAmount','techniqueOffset']) delete event[field];
         return event;
     }
 
@@ -1839,13 +1953,16 @@ const Studio = (() => {
         if (item.type === 'unstructured') return item;
 
         for (const variation of item.variations) {
-            for (const part of variation.sections) for (const event of part.events) cleanEvent(event,item);
+            for (const part of variation.sections) {
+                for (const event of part.events) cleanEvent(event,item);
+                M.need(!part.pedalActions?.some(entry => entry.onset !== undefined),'Enter a valid pedal onset within the bar.');
+            }
         }
         return item;
     }
 
     function registerAssignedRhythm(lesson,hand,id,arrangementChoices) {
-        if (!id) return;
+        if (!id || id === '@block') return;
         const lessonChoices = lesson[hand+'Allowed'];
         if (!lessonChoices.includes(id)) lessonChoices.push(id);
         if (arrangementChoices?.length && !arrangementChoices.includes(id)) arrangementChoices.push(id);
@@ -1877,7 +1994,12 @@ const Studio = (() => {
         const lastValid = editor.chordSummaries ||= new WeakMap();
         for (const row of host.querySelectorAll('[data-event]')) {
             const draft = events[Number(row.dataset.event)];
-            row.querySelector('[data-custom-notes]').hidden = row.querySelector('[data-field="inversion"]').value !== 'custom';
+            for (const hand of row.querySelectorAll('[data-hand-voicing]')) {
+                const mode = hand.querySelector('[data-field]').value;
+                hand.querySelector('[data-explicit-pitches]').hidden = mode !== 'custom';
+                const bass = hand.querySelector('[data-bass-preset]');
+                if (bass) bass.hidden = mode !== 'bass';
+            }
             const preview = row.querySelector('[data-chord-preview]');
             const summary = row.querySelector('[data-chord-summary]');
             const stale = row.querySelector('[data-chord-stale]');
@@ -1886,12 +2008,14 @@ const Studio = (() => {
                 const event = cleanEvent(M.copy(draft),item);
                 const notes = M.eventNotes(event,item,M.parseNote(item.key).name);
                 M.resolveFigures(event,notes,event.figures?.some(figure => figure.offset+figure.ticks > event.ticks)
-                    ? timedNoteContext(Number(row.dataset.event)).sectionRemaining : event.ticks);
+                    ? timedNoteContext(Number(row.dataset.event)).arrangementRemaining : event.ticks);
                 M.techniqueFigures(event,notes,current().techniques || []);
                 const where = start === null ? '' : ' · Bar ' + (Math.floor(start / metre.bar)+1) +
                     ', beat ' + beatText(1 + (start % metre.bar)/metre.beat);
-                summary.innerHTML = `<b>${esc(notes.name)}</b> · Bass ${esc(notes.bassName)} ·
-                    RH ${notesText(notes.rh,notes.rootPc,item.key)} ·
+                const left = notes.explicitLH ? 'LH '+(notesText(notes.lh,notes.rootPc,item.key) || 'rest') :
+                    'Bass '+esc(notes.bassName);
+                summary.innerHTML = `<b>${esc(notes.name)}</b> · ${left} ·
+                    RH ${notesText(notes.rh,notes.rootPc,item.key) || 'rest'} ·
                     ${esc(beatText(event.ticks/M.units[item.beatUnit]))} tempo beats${where}${event.figures?.length ?
                     ' · ' + event.figures.length + ' timed figure(s)' : ''}`;
                 lastValid.set(draft,summary.innerHTML);
@@ -2313,20 +2437,22 @@ const Studio = (() => {
                 part.events.splice(i,1);
             }
             if (command === 'pedal-add' || command === 'pedal-remove') {
-                const {event,start,end,metre} = timedNoteContext(i);
-                const actions = event.pedalActions ||= [];
+                let focus;
                 if (command === 'pedal-add') {
-                    const barStart = (editor.chartBar || 0)*metre.bar;
-                    const offset = Math.min(end-1,Math.max(start,barStart))-start;
-                    actions.push({offset,action:'down'});
-                } else actions.splice(Number(second),1);
-                if (!actions.length) delete event.pedalActions;
-                draw();
-                const pedal = $('partForm').querySelector('[data-event="'+i+'"] [data-pedal-editor]');
-                pedal.open = true;
-                const focus = command === 'pedal-add' ? [...pedal.querySelectorAll('[data-pedal-field=onset]')].at(-1) :
-                    pedal.querySelector('[data-action^="pedal-add:"]');
-                focus?.focus({preventScroll:true});
+                    const section = barPedalRows().find(entry => entry.section === editor.part) ?? barPedalRows()[0];
+                    M.need(section,'Choose a bar with music.');
+                    const actions = section.part.pedalActions ||= [];
+                    actions.push({offset:Math.max(0,section.barStart-section.start),action:'down'});
+                    focus = '[data-pedal-section="'+section.section+'"][data-pedal-row="'+(actions.length-1)+'"] input';
+                } else {
+                    const actions = variation.sections[i].pedalActions;
+                    actions.splice(Number(second),1);
+                    if (!actions.length) delete variation.sections[i].pedalActions;
+                    focus = '[data-action="pedal-add"]';
+                }
+                refreshBarPedal();
+                $('barPedalRows').querySelector(focus)?.focus({preventScroll:true});
+                updateEstimate();
                 return;
             }
             if (command === 'harmony-remove') harmonyDraft(part.events[i],item).splice(Number(second),1);
@@ -2381,7 +2507,7 @@ const Studio = (() => {
             const controls = activeEditor
                 ? [...$('studioFields').querySelectorAll('textarea,input:not([type=checkbox])')]
                     .map((control,index) => [index,control.value]) : draft.recoveryControls || [];
-            const controlLayout = kind === 'lessons' && activeEditor ? 'bar-chord-entry' : draft.controlLayout;
+            const controlLayout = kind === 'lessons' && activeEditor ? 'hand-voicing-and-bar-pedal' : draft.controlLayout;
             return [recoveryId,{kind,item,base,recoveryId,variation,part,area,chartBar,layoutDraft,pending,controls,controlLayout}];
         }));
     }
@@ -2399,12 +2525,13 @@ const Studio = (() => {
         const {pending,controls,...fields} = draft;
         tab = {lessons:'Lesson library',rhythms:'Rhythm library',techniques:'Technique library',plans:'Practice planner',allowances:'Practice planner'}[draft.kind];
         editor = {...fields,recoveryControls:controls,pendingTimedNotes:new WeakMap()};
+        if (draft.kind === 'lessons') migrateLessonPedal(editor.item);
         for (const [v,p,e,notes] of pending) {
             editor.pendingTimedNotes.set(editor.item.variations[v].sections[p].events[e],new Map(notes));
         }
         draw();
         // Earlier lesson layout checkpoints used input positions from inside each chord.
-        if (draft.kind === 'lessons' && draft.controlLayout !== 'bar-chord-entry') return;
+        if (draft.kind === 'lessons' && draft.controlLayout !== 'hand-voicing-and-bar-pedal') return;
         const inputs = $('studioFields').querySelectorAll('textarea,input:not([type=checkbox])');
         for (const [index,value] of controls) if (inputs[index]) inputs[index].value = value;
     }
@@ -2446,15 +2573,23 @@ const Studio = (() => {
         $('studioPreview').replaceChildren();
         msg('');
         const item = {...draft,name:draft.name.trim() || 'Untitled rhythm'};
-        M.rhythmEvents(item);
         const chord = M.parseChord(symbol);
         const intervals = M.qualities[chord.quality];
-        const sampleSize = item.hand === 'RH' ? item.sizes[0] || intervals.length : intervals.length;
+        const slots = M.rhythmEvents(item);
+        const usesBassPreset = item.hand === 'LH' && slots.some(slot => /^[BRFTO]$/.test(slot.positions?.[0]));
+        const sampleSize = item.sizes[0] || Math.max(intervals.length,
+            ...slots.flatMap(slot => (slot.positions || []).filter(position => typeof position === 'number')));
+        const sampleIntervals = Array.from({length:sampleSize},(_,i) =>
+            intervals[i%intervals.length] + 12*Math.floor(i/intervals.length));
+        const root = M.parseNote(chord.root).chromatic;
+        const octave = Math.min(4,Math.floor((108-root-sampleIntervals.at(-1))/12)-1);
+        const base = 12*(Math.min(3,octave)+1)+root;
+        const voicing = item.hand === 'LH' && !usesBassPreset ? {lh:sampleIntervals.map(interval => base+interval)} : undefined;
         const length = M.metres[item.metre].bar * item.bars;
         const lesson = {name:item.name,type:'structured',key:'C',keys:['C'],metre:item.metre,beatUnit:item.metre === '6/8' ? 'dotted crotchet' : 'crotchet',
             bassOctave:3,rh:'',lh:'',rhAllowed:[],lhAllowed:[],variations:[{id:'sample',rhAllowed:[],lhAllowed:[],
-                sections:[{name:'Example chord',events:[{chord,octave:4,inversion:0,ticks:length,phase:'restart',
-                    custom:Array.from({length:sampleSize},(_,i) => intervals[i%intervals.length] + 12*Math.floor(i/intervals.length)),
+                sections:[{name:'Example chord',events:[{chord,octave,inversion:0,ticks:length,phase:'restart',
+                    custom:item.hand === 'RH' ? sampleIntervals : null,voicing,
                     [item.hand.toLowerCase()]:item.id}]}]}]};
         const stage = {id:'sample',name:item.name,variation:'sample',key:'C',mode:'authored',tempo:60,count:0,
             completion:'reps',reps:1,retries:0};
@@ -2865,7 +3000,7 @@ const Studio = (() => {
                 ${sel('count','Count-in',[[0,'Off'],[1,'One bar'],[2,'Two bars']],stage.count)}${check('click','Metronome',state.click)}
                 ${sel('chartMode','Display',[['guided','Chart, play-along and guidance'],['playalong','Chart and play-along'],['chart','Chord chart only']],display.mode)}
                 ${check('chartHints','Show chord chart hints',display.hints)}
-                ${item.variations.some(v => v.sections.some(part => part.events.some(event => event.pedalActions?.length)))
+                ${item.variations.some(v => v.sections.some(part => part.pedalActions?.length || part.events.some(event => event.pedalActions?.length)))
                     ? check('pedalGuidance','Show sustain pedal guidance',display.pedal !== false) : ''}
                 ${targetTempo ? `<div>${tempoInput}<small class="muted" id="studioTargetTempo">Lesson target · ${esc(targetTempo)} BPM</small></div>` : tempoInput}
                 ${sel('key','Key',item.keys.map(key => [key,key]),stage.key) +

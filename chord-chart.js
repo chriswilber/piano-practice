@@ -27,8 +27,9 @@ const ChordChart = (() => {
         try { localStorage.setItem(preferenceKey,JSON.stringify(display)); } catch {}
     }
 
-    function voicing(event, key) {
-        const notes = event.rh;
+    function voicing(event,key,hand = 'rh') {
+        const notes = event[hand];
+        if (event.voicing?.[hand]) return notes.map(pitch => pitchLabel(pitch,key)).join(' ');
         const closeTriad = ['','m','dim','aug','sus2','sus4'].includes(event.chord.quality) &&
             notes.length === 3 && notes[2] - notes[0] < 12 &&
             M.qualities[event.chord.quality].every(interval => notes.some(pitch => pitch % 12 === (event.rootPc + interval) % 12));
@@ -66,7 +67,7 @@ const ChordChart = (() => {
             const octaves = octaveSlot && bassPositions(bass).some(position => M.leftPitch(event,position) === event.lhBass);
             const add = (id,text,offset,basis) => candidates.push({id,text,offset,basis:JSON.stringify(basis),index});
             const bassRegister = event.lhBass - event.lhRoot;
-            const bassChange = previous && (event.lhBass % 12 === previous.lhBass % 12 ||
+            const bassChange = previous && !event.explicitLH && !previous.explicitLH && (event.lhBass % 12 === previous.lhBass % 12 ||
                 event.sourceBassOctave !== previous.sourceBassOctave) && Math.abs(event.lhBass - previous.lhBass) >= 12;
             if (octaves && !previousOctaves) {
                 add('bass-octave-pair',pitchLabel(event.lhBass,key) + pitchLabel(event.lhBass+12,key),octaveSlot.tick-event.start,
@@ -102,7 +103,7 @@ const ChordChart = (() => {
                     (Math.abs(distance) === 12 ? '8' : ''),0,
                     [distance,event.rh.map(pitch => pitch-event.rhRoot),event.octave,previous.octave]);
                 else if (event.rootPc === previous.rootPc && event.chord.quality === previous.chord.quality &&
-                    (event.custom || previous.custom) && event.rh.join() !== previous.rh.join()) {
+                    (event.custom || previous.custom || event.voicing?.rh || previous.voicing?.rh) && event.rh.join() !== previous.rh.join()) {
                     add('rh-voicing','RH voicing',0,[previous.custom,event.custom,event.inversion,event.octave]);
                 }
             }
@@ -151,7 +152,8 @@ const ChordChart = (() => {
         return JSON.stringify([event.chord,event.octave,event.inversion,event.custom,event.bass,event.sourceBassOctave,
             event.ticks,event.sourceStart,event.phase,event.carry,event.figures.map(figure =>
                 [figure.id,figure.hand,figure.mode,figure.offset,figure.ticks,figure.notes]),
-            ...['lh','rh'].map(hand => rhythmBasis(event.patterns[hand]))]);
+            ...['lh','rh'].map(hand => rhythmBasis(event.patterns[hand])),
+            ...(event.voicing ? [event.voicing] : [])]);
     }
 
     function make(score, variation, key) {
@@ -249,9 +251,15 @@ const ChordChart = (() => {
     }
 
     function prepareGuidance(chart) {
+        const {score} = chart;
         const independent = {lh:new Set(),rh:new Set()};
         const sounding = {lh:[],rh:[]};
+        let span = 0;
         for (const hit of chart.rhythm.hits) {
+            while (score.events[span+1]?.start <= hit.tick) span++;
+            if (hit.mode === 'add' && score.events[span+1]?.start < hit.end) {
+                for (const pitch of hit.notes) independent[hit.hand].add(hit.tick + ':' + hit.end + ':' + pitch);
+            }
             const earlier = sounding[hit.hand].filter(previous => previous.end > hit.tick);
             for (const previous of earlier) {
                 if (previous.tick < hit.tick) {
@@ -339,7 +347,7 @@ const ChordChart = (() => {
                 } else {
                     body=attacks.map(g=>'<span class="chart-group" '+attrs(g)+'>'+ esc(g.notes.length>1?'('+g.notes.map(compactNote).join('')+')':compactNote(g.notes[0]))+'</span>').join(' ')||'<span title="'+(groups.length?'Previous note continues':'No new strike')+'">–</span>';
                 }
-                return '<td>'+(hand==='rh'&&tick===from&&tick!==measure.start?'<div class="chart-voicing">'+esc(voicing(event,key))+'</div>':'')+(!complex&&hints.size?hintLine:'')+'<div class="chart-rhythm'+(complex?' chart-rhythm-complex':'')+'">'+body+'</div></td>';
+                return '<td>'+((hand==='rh'||event.explicitLH)&&tick===from&&tick!==measure.start?'<div class="chart-voicing">'+esc(voicing(event,key,hand))+'</div>':'')+(!complex&&hints.size?hintLine:'')+'<div class="chart-rhythm'+(complex?' chart-rhythm-complex':'')+'">'+body+'</div></td>';
             }
             const cues = pedal.filter(entry => entry.tick >= tick && entry.tick < end);
             const pedalRow = cues.length ? `<tr class="chart-pedal-cues" data-guidance-start="${tick}" data-guidance-end="${end}">
@@ -347,7 +355,7 @@ const ChordChart = (() => {
             return `<tr data-guidance-start="${tick}" data-guidance-end="${end}"><th scope="row">${esc(beatLabel(tick,score.metre))}</th>${handCell('lh')}${handCell('rh')}</tr>${pedalRow}`;
         }).join('');
         return `<h4>Bar ${barIndex+1} guidance</h4>${down ? '<p class="chart-pedal-state">Pedal already down at the start of this bar</p>' : ''}<table><thead><tr><th scope="col">Beat</th>
-            <th scope="col">Left hand</th><th scope="col">Right hand<div class="chart-voicing">${esc(voicing(measure.performance[0].event,key))}</div></th></tr></thead><tbody>${rows}</tbody></table>
+            <th scope="col">Left hand${measure.performance[0].event.explicitLH ? `<div class="chart-voicing">${esc(voicing(measure.performance[0].event,key,'lh'))}</div>` : ''}</th><th scope="col">Right hand<div class="chart-voicing">${esc(voicing(measure.performance[0].event,key))}</div></th></tr></thead><tbody>${rows}</tbody></table>
             ${[...playingNotes].map(note => `<p class="chart-playing-note">${esc(note)}</p>`).join('')}`;
     }
 

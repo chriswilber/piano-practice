@@ -1,0 +1,103 @@
+// Run with Playwright, Chromium and a server at http://localhost:8766.
+const assert = require('node:assert/strict');
+const {chromium} = require('playwright');
+
+async function run() {
+    const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']});
+    try {
+        const page = await browser.newPage({serviceWorkers:'block'});
+        page.setDefaultTimeout(8000);
+        const errors = [];
+        page.on('pageerror',error => errors.push(error.message));
+        await page.goto(process.env.BUILDER_TEST_URL || 'http://localhost:8766');
+        const name = 'Independent hand voicings';
+        await page.evaluate(() => {
+            const rhythm = (id,hand,unit,notation) => ({id,name:id,description:'',hand,metre:'4/4',
+                unit,notation,bars:1,sizes:[],accents:[],archived:false});
+            const rhythms = [...data.music.rhythms,
+                rhythm('Offbeat notes','LH','quaver','. * . * . * . *'),
+                rhythm('Crotchet chords','RH','crotchet','* * * *'),
+                rhythm('Alternate LH notes','LH','crotchet','1 2 (1+2) .')];
+            commitData({...data,music:{...data.music,rhythms}});
+            go('Lesson library');
+            window.attacks = [];
+            PianoInstrument.prepare = async () => ({
+                note(pitch,start,end) { attacks.push([pitch,start,end-start]); }
+            });
+        });
+        const action = name => page.locator('button[data-action="'+name+'"]:visible');
+        await action('new').click();
+        await page.getByRole('textbox',{name:'Lesson name',exact:true}).fill(name);
+        await page.locator('#barAddChord summary').click();
+        await page.locator('[data-insert-onset]').fill('4');
+        await page.locator('[data-field=insertSymbol]').fill('Cmaj7');
+        await action('event-insert').click();
+        const chord = index => page.locator('#partForm [data-event="'+index+'"]');
+        const field = (index,name) => chord(index).locator('[data-field='+name+']');
+        async function voice(index,symbol,left,right,lhRhythm,rhRhythm) {
+            const accompaniment = chord(index).locator('[data-chord-accompaniment]');
+            if ((await accompaniment.getAttribute('open')) === null) await accompaniment.locator('summary').click();
+            await field(index,'chord').fill(symbol);
+            await field(index,'lhVoicing').selectOption('custom');
+            await field(index,'lhPitches').fill(left);
+            await field(index,'inversion').selectOption('custom');
+            await field(index,'pitches').fill(right);
+            await chord(index).locator('[data-lesson-rhythm$=":lh"]').selectOption(lhRhythm);
+            await chord(index).locator('[data-lesson-rhythm$=":rh"]').selectOption(rhRhythm);
+        }
+        await voice(0,'Cadd9','C3','E3 G3 D4','Offbeat notes','Crotchet chords');
+        await voice(1,'Cmaj7','C3','E3 G3 B3','Offbeat notes','Crotchet chords');
+        await chord(0).locator('summary').filter({hasText:'Playing instructions'}).click();
+        await field(0,'instructions').fill('D4 may be omitted on beats 2 and 3 if the pedal carries it.');
+        await chord(0).locator('[data-fill-editor] summary').click();
+        await action('fill-add:0').click();
+        const timed = chord(0).locator('[data-timed-note="new"]');
+        await timed.locator('[data-note-field=hand]').selectOption('LH');
+        for (const [field,value] of [['onset','1'],['length','4'],['notes','C2']]) {
+            await timed.locator('[data-note-field='+field+']').fill(value);
+            await timed.locator('[data-note-field='+field+']').press('Tab');
+        }
+        const pedal = page.locator('[data-pedal-editor]');
+        await pedal.locator('summary').click();
+        await action('pedal-add').click();
+        await action('add-event').click();
+        await voice(2,'F','F3 A3','C4 F4','Alternate LH notes','Crotchet chords');
+        if (!(await pedal.locator('#barPedalRows').isVisible())) await pedal.locator('summary').click();
+        await action('pedal-add').click();
+        await pedal.locator('[data-pedal-field=action]').selectOption('up');
+        await page.locator('#editorChartBody [data-chart-bar="0"]').click();
+        const guidance = page.locator('#builderGuidance');
+        await guidance.locator('summary').click();
+        assert.match(await guidance.textContent(),/E₃ G₃ D₄.*E₃ G₃ B₃/s);
+        assert.match(await guidance.textContent(),/D4 may be omitted/);
+        await action('audition-passage').click();
+        await page.waitForFunction(() => attacks.some(([pitch]) => pitch === 65),null,{timeout:12000});
+        const preview = await page.evaluate(() => attacks.filter(([pitch,start]) => start < attacks[0][1]+4-.01));
+        assert.equal(preview.filter(([pitch]) => pitch === 36).length,1);
+        assert.equal(preview.filter(([pitch]) => pitch === 62).length,3);
+        assert.equal(preview.filter(([pitch]) => pitch === 48).length,4);
+        await page.locator('#editorMusicalPreview [data-action=stop]').click();
+        await action('save-exit').click();
+        const row = page.locator('.library-list article').filter({hasText:name});
+        await row.getByRole('button',{name:'Practise',exact:true}).click();
+        const practice = page.locator('#studioPlayer');
+        assert.match(await practice.locator('#studioGuidance').textContent(),/E₃ G₃ D₄.*E₃ G₃ B₃/s);
+        const saved = await page.evaluate(name => data.music.lessons.find(lesson => lesson.name === name),name);
+        assert.deepEqual(saved.variations[0].sections[0].events.map(event => event.voicing),[
+            {lh:[48],rh:[52,55,62]},{lh:[48],rh:[52,55,59]},{lh:[53,57],rh:[60,65]}
+        ]);
+        assert.deepEqual(saved.variations[0].sections[0].pedalActions,[{offset:0,action:'down'},{offset:384,action:'up'}]);
+        await page.evaluate(() => { attacks.length = 0; });
+        await practice.locator('[data-field=activity]').selectOption('demo');
+        await practice.locator('[data-action=start]').click();
+        await page.waitForFunction(() => attacks.some(([pitch]) => pitch === 65),null,{timeout:12000});
+        const played = await page.evaluate(length => attacks.slice(0,length).map(entry => entry[0]),preview.length);
+        assert.deepEqual(played,preview.map(entry => entry[0]));
+        assert.deepEqual(errors,[]);
+        console.log('Browser chord flexibility checks passed.');
+    } finally {
+        await browser.close();
+    }
+}
+
+run().catch(error => { console.error(error); process.exitCode = 1; });

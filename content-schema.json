@@ -438,6 +438,15 @@
           },
           "description": "Ordered semitone offsets from initial event root; pitch collection need not equal harmonic pitch classes."
         },
+        "voicing": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Explicit pitches in the lesson key, ordered low to high. Omit a hand for its preset. An empty array silences its chord voicing.",
+          "properties": {
+            "lh": {"$ref": "#/$defs/pianoVoicing"},
+            "rh": {"$ref": "#/$defs/pianoVoicing"}
+          }
+        },
         "rh": {
           "type": "string"
         },
@@ -473,7 +482,7 @@
         },
         "pedalActions": {
           "type": "array",
-          "description": "Timed sustain actions for both hands on the span's tick grid. At the same offset, actions run in array order.",
+          "description": "Legacy chord-relative sustain actions. New content uses section pedalActions.",
           "items": {
             "type": "object",
             "required": ["offset", "action"],
@@ -511,6 +520,12 @@
         }
       }
     },
+    "pianoVoicing": {
+      "type": "array",
+      "maxItems": 16,
+      "uniqueItems": true,
+      "items": {"type": "integer", "minimum": 21, "maximum": 108}
+    },
     "section": {
       "allOf": [
         {
@@ -526,6 +541,18 @@
               "minItems": 1,
               "items": {
                 "$ref": "#/$defs/event"
+              }
+            },
+            "pedalActions": {
+              "type": "array",
+              "description": "Shared piano pedal actions on the bar timeline, measured in ticks from section start. At the same tick, actions run in array order.",
+              "items": {
+                "type": "object",
+                "required": ["offset", "action"],
+                "properties": {
+                  "offset": {"type": "integer", "minimum": 0},
+                  "action": {"enum": ["down", "up"]}
+                }
               }
             },
             "rh": {

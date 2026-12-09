@@ -20,7 +20,7 @@ restart. Connect Dropbox in Settings to save completed work across devices.
 
 ## Author sustain pedal
 
-Open **Sustain pedal** in a lesson builder span. Add **Pedal down** and **Pedal up** at beat positions such as `4&` or `2:1e` for a span across bars. Use `1+5t` for precise timing shortly after the beat. For a legato change, strike the new chord, lift the pedal, then press it again while the new keys are held. Use **Show sustain pedal guidance** in Playback settings to control the cues. [Timing and transport details](docs/design/sustain-pedal.md)
+Select a bar in Lesson Builder and open **Sustain pedal**. Add **Pedal down** and **Pedal up** at beat positions such as `4&`. Use `1+5t` for precise timing shortly after the beat. For a legato change, strike the new chord, lift the pedal, then press it again while the new keys are held. Use **Show sustain pedal guidance** in Playback settings to control the cues. [Timing and transport details](docs/design/sustain-pedal.md)
 
 ## Navigation
 
@@ -36,25 +36,23 @@ Home is the launcher. Open a dedicated module and use Home to change tasks. An u
    chord a duration in bars, tempo beats, note values, or ticks. Enter a
    slash chord such as `G/B` to fill the Bass field with B. The right-hand
    inversion stays independent. Leave Bass blank to use the chord root.
-   For custom voicings, enter pitches such as `F#4 A4 C5` over D7.
-3. Open **Rhythm library** to create or preview a reusable rhythm pattern.
-   Use one event per subdivision. `(MH)` plays both notes together, `–`
-   sustains, and `.` rests. For a four-note right-hand voicing, use numbered
-   positions such as `(1+4)`. The left hand uses `B` for the prescribed bass,
-   `R` for the harmonic root, `F` for its fifth, `T` for its third, and
-   `O` for the octave above the prescribed bass. Choose the rhythms each lesson permits.
+   In **Accompaniment and voicing**, choose a preset, **Explicit notes**, or
+   **No notes** for each hand. Enter pitches with octaves, such as `F#4 A4 C5`.
+3. Assign each hand a rhythm. Use **Rhythm library** to create or preview patterns.
+   Enter one event per subdivision. `*` plays all the notes, `(1+2)` plays
+   the two lowest notes together, `–` sustains, and `.` rests. Left-hand bass
+   presets use `B` for bass, `R` for root, `F` for fifth, `T` for third and
+   `O` for the octave above the bass.
 4. Give the lesson default practice stages and preview them. In **Practice
    planner**, add the lesson with its default stages, then choose the
    repetitions or time, tempo, variation, section or chord range, and rhythm
    for each stage. The estimate includes count-ins, retries, and learning
    time. The planner flags sessions that exceed your target.
 
-Open **Timed fills and passing notes** on a chord to add notes at a
-particular time without shortening the chord. Write one figure per line,
-for example `LH replace 3.5 0.5 F#3`. This plays F♯3 half a beat before the
-end of a four-beat chord. `replace` interrupts the pattern in that hand
-only. `add` plays alongside it. Time is measured in tempo beats from the
-start of the chord. The player shows the figures in the relevant beat of the bar guidance.
+Open **Timed notes and fills** on a chord to enter a hand, onset, length
+in tempo beats and pitches. **Add** plays alongside the accompaniment and
+can hold a note through a chord change. **Replace** interrupts the pattern
+for that hand within the chord.
 Use **Bass octave** on an individual chord when the bass should move to a
 different register, or enter a chord such as `Dsus4` for a sustained
 suspension.

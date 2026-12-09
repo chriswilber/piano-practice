@@ -171,6 +171,12 @@ test('legato pedal releases old notes across the barline and preserves the new k
     assert.deepEqual(timing(slice.playbackHits),[[0,0,5],[0,96,192]]);
     assert.equal(slice.playbackHits.find(note => note.hand === 'rh').elapsedTicks,384);
     assert.deepEqual(serial(slice.pedal),[{tick:5,action:'up'},{tick:6,action:'down'}]);
+    const section = lesson.variations[0].sections[0];
+    section.pedalActions = M.sectionPedalActions(section);
+    for (const event of section.events) delete event.pedalActions;
+    const migrated = M.resolve(stage,lesson,[]);
+    assert.deepEqual(serial(migrated.pedal),serial(score.pedal));
+    assert.deepEqual(serial(M.soundingHits(migrated)),serial(playback));
     const second = M.resolve({...stage,firstChord:2},lesson,[]);
     assert.equal(second.initialPedalDown,true);
     assert.deepEqual(timing(M.soundingHits(second)),[[0,96,192]]);
@@ -249,4 +255,57 @@ test('an explicit rhythm hold carries across a compatible continuing chord', () 
     ];
     const holds = M.hits(M.resolve(stage,lesson,[lh])).filter(hit=>hit.hand==='lh');
     assert.deepEqual(serial(holds.map(hit=>[hit.tick,hit.end])),[[0,384]]);
+});
+
+test('each hand selects pitches independently while a fingered bass and one pedal cross the harmony change', () => {
+    const {lesson,stage,span} = fixture();
+    const variation = lesson.variations[0];
+    const section = variation.sections[0];
+    const opening = {...span,ticks:288,harmonyChanges:[],voicing:{lh:[48],rh:[52,55,62]},
+        lh:'offbeats',rh:'chords',instructions:'You may omit D4 on beats 2 and 3.',
+        figures:[{hand:'LH',offset:0,ticks:384,mode:'add',notes:[0]}],bassOctave:2};
+    const closing = {...opening,ticks:96,chord:{root:'C',quality:'maj7'},voicing:{lh:[48],rh:[52,55,59]},
+        phase:'continue',instructions:'',figures:[]};
+    const next = {...opening,ticks:384,voicing:{lh:[48,55],rh:[64,67]},
+        lh:'selected',rh:'chords',instructions:'',phase:'restart',
+        figures:[{hand:'LH',offset:0,ticks:384,mode:'add',notes:[0]}]};
+    section.events = [opening,closing];
+    section.pedalActions = [{offset:1,action:'down'}];
+    variation.sections.push({...section,id:'next',events:[next],pedalActions:[{offset:48,action:'up'}]});
+    const rhythm = (id,hand,unit,notation) => ({id,name:id,hand,metre:'4/4',unit,bars:1,notation,accents:[],sizes:[]});
+    const rhythms = [
+        rhythm('offbeats','LH','quaver','. 1 . 1 . 1 . 1'),
+        rhythm('chords','RH','crotchet','* * * *'),
+        rhythm('selected','LH','quaver','1 . 2 . (1+2) . 2 .')
+    ];
+    const score = M.resolve(stage,lesson,rhythms);
+    const notes = M.hits(score);
+    const lane = (hand,from,to) => serial(notes.filter(hit => hit.hand === hand && hit.tick >= from && hit.tick < to)
+        .map(hit => [hit.tick,hit.end,hit.notes]));
+    assert.deepEqual(lane('rh',0,384),[
+        [0,96,[52,55,62]], [96,192,[52,55,62]], [192,288,[52,55,62]], [288,384,[52,55,59]]
+    ]);
+    assert.deepEqual(lane('lh',0,384),[
+        [0,384,[36]], [48,96,[48]], [144,192,[48]], [240,288,[48]], [336,384,[48]]
+    ]);
+    assert.deepEqual(lane('lh',384,768),[
+        [384,432,[48]], [384,768,[36]], [480,528,[55]], [576,624,[48,55]], [672,720,[55]]
+    ]);
+    assert.deepEqual(serial(score.pedal),[{action:'down',tick:1},{action:'up',tick:432}]);
+    assert.equal(M.pedalDownBefore(score,384),true);
+    const sounding = M.soundingHits(score);
+    assert.equal(sounding.find(hit => hit.tick === 192 && hit.notes.includes(62)).soundEnd,432);
+    assert.equal(sounding.find(hit => hit.tick === 384 && hit.notes.includes(36)).end,768);
+    assert.equal(sounding.find(hit => hit.tick === 384 && hit.notes.includes(36)).soundEnd,undefined);
+    const slice = M.passage(score,288,384);
+    assert.equal(slice.playbackHits.filter(hit=>hit.notes.includes(36)).length,1);
+    const chart = Chart.make(score,variation,lesson.key);
+    Chart.prepareGuidance(chart);
+    assert.match(Chart.guidance(chart,0),/You may omit D4 on beats 2 and 3/);
+    assert.match(Chart.markup(chart),/Cmaj7/);
+    assert.match(Chart.guidance(chart,1),/Pedal already down/);
+    assert.deepEqual(serial(M.hits(M.resolve(stage,serial(lesson),serial(rhythms)))),serial(notes));
+
+    next.voicing.rh = [];
+    assert.deepEqual(serial(M.hits(M.resolve(stage,lesson,rhythms)).filter(hit => hit.tick >= 384 && hit.hand === 'rh')),[]);
 });

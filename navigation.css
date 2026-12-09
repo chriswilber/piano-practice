@@ -182,17 +182,13 @@ label > input:is([type=checkbox],[type=radio]) { width:auto; flex:none; margin:0
 .builder-chord-options [aria-selected="true"] { outline: 2px solid #245c4c; outline-offset: -2px; }
 
 #variationForm .voicing-grid { align-items: end; }
-#variationForm .right-hand-voicing {
-    grid-column: 1 / -1;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: end;
+#variationForm [data-hand-voicing] {
+    display: grid;
+    align-content: start;
     gap: 8px;
-    max-width: 38rem;
-    margin-top: 12px;
+    min-width: 0;
 }
-#variationForm .right-hand-voicing > label { flex: 1 0 min(100%, 12rem); margin: 0; }
-#variationForm [data-custom-notes] { flex: 2 0 min(100%, 20rem); }
+#variationForm [data-hand-voicing] label { margin: 0; }
 
 #editorChartBody .chart-symbol.is-active { background: #a9d4b8; }
 

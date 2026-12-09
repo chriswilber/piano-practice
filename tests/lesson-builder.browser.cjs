@@ -128,7 +128,7 @@ async function run() {
         await action('builder-area:music').click();
         const openingChord = page.locator('#partForm [data-event]:visible');
         const preview = openingChord.locator('[data-chord-preview]');
-        const fields = openingChord.locator('.voicing-grid');
+        const fields = openingChord.locator('[data-chord-accompaniment]');
         const issue = openingChord.locator('[data-chord-error]');
         const previewSummary = () => preview.locator('[data-chord-summary]').textContent();
         await openingChord.getByText('Accompaniment and voicing',{exact:true}).click();
@@ -189,7 +189,7 @@ async function run() {
         assert.equal(await page.locator('[data-chart-bar="1"]').evaluate(bar=>getComputedStyle(bar).backgroundColor),'rgb(227, 238, 229)');
         await action('builder-multi').click();
         assert.deepEqual(await chord.locator(':scope > details > summary').allTextContents(),[
-            'Accompaniment and voicing','Sustain pedal','Playing instructions',
+            'Accompaniment and voicing','Playing instructions',
             'Techniques and chord operations','Timed notes and fills','Add notes across selected bars…'
         ]);
         assert.equal(await chord.getByText('Advanced timed figures',{exact:true}).count(),0);
@@ -513,12 +513,9 @@ async function run() {
 
         await chord.getByText('Accompaniment and voicing',{exact:true}).click();
         const override = chord.locator('[data-lesson-rhythm="event-7:lh"]');
-        const firstRowAlignment = await chord.locator('.voicing-grid').evaluate(grid => {
-            const bass = grid.querySelector('[data-field="bass"]').getBoundingClientRect();
-            const octave = grid.querySelector('[data-field="bassOctave"]').getBoundingClientRect();
-            return Math.abs(bass.bottom-octave.bottom);
-        });
-        assert(firstRowAlignment < 2);
+        const leftVoicing = chord.getByRole('combobox',{name:'Left-hand voicing',exact:true});
+        const rightVoicing = chord.getByRole('combobox',{name:'Right-hand voicing',exact:true});
+        assert(Math.abs((await leftVoicing.boundingBox()).y-(await rightVoicing.boundingBox()).y) < 2);
         const fallback = override.locator('option').first();
         assert.match(await fallback.textContent(),/\(lesson default\)$/);
         await page.getByText('Section settings and accompaniment',{exact:true}).click();
@@ -544,14 +541,14 @@ async function run() {
         assert.equal(await override.locator('option:checked').textContent(),'Created from the lesson');
         assert.equal(await page.locator('[data-field="name"]:visible').first().inputValue(),'Eight-bar chart');
         const rhythmId = await override.inputValue();
-        const customNotes = chord.locator('[data-custom-notes]');
+        const customNotes = chord.getByRole('textbox',{name:'Custom notes with octaves'});
         const voicing = chord.getByRole('combobox',{name:'Right-hand voicing'});
         assert.ok(await customNotes.isHidden());
         await voicing.selectOption('custom');
         assert.ok(await customNotes.isVisible());
         const selectorBounds = await voicing.boundingBox();
         const notesBounds = await customNotes.boundingBox();
-        assert.ok(notesBounds.x > selectorBounds.x && Math.abs(notesBounds.y-selectorBounds.y) < 4);
+        assert.ok(notesBounds.y > selectorBounds.y);
         await customNotes.fill('E4 G4 C5 D5');
         assert.match(await chord.locator('[data-chord-summary]').textContent(),/RH E4 G4 C5 D5/);
         await page.setViewportSize({width:390,height:844});
@@ -583,7 +580,7 @@ async function run() {
         const authoredEvents = authored.variations[0].sections[0].events;
         assert.equal(authoredEvents.length,9);
         assert.equal(authoredEvents[7].lh,rhythmId);
-        assert.deepEqual(authoredEvents[7].custom,[4,7,12,14]);
+        assert.deepEqual(authoredEvents[7].voicing.rh,[64,67,72,74]);
         assert.equal(authoredEvents[7].chord.quality,'add9');
         assert.equal(authoredEvents[7].ticks,192);
         assert.deepEqual(authoredEvents[8].chord,{root:'G',quality:''});
@@ -622,7 +619,7 @@ async function run() {
         assert.deepEqual(updatedLesson.variations[0].sections.map(section=>section.name),['Section','Bridge','Ending']);
         assert.deepEqual(updatedLesson.variations[0].sections[0],authored.variations[0].sections[0]);
         await open('Eight-bar chart');
-        const pedalEditor = page.locator('#partForm [data-event]:visible [data-pedal-editor]');
+        const pedalEditor = page.locator('#partForm > [data-pedal-editor]');
         const addPedal = () => pedalEditor.getByRole('button',{name:'Add pedal action'}).click();
         const pedalRow = index => pedalEditor.locator('[data-pedal-row]').nth(index);
         const pedalOnset = index => pedalRow(index).getByRole('textbox',{name:'Pedal onset'});
@@ -630,7 +627,6 @@ async function run() {
         await addPedal();
         await pedalOnset(0).fill('1&');
         await page.locator('#editorChartBody [data-chart-bar="1"]').click();
-        await pedalEditor.getByText('Sustain pedal',{exact:true}).click();
         await addPedal();
         await pedalOnset(0).fill('9');
         assert.match(await page.locator('#builderChartError').textContent(),/valid pedal onset/);
@@ -660,8 +656,8 @@ async function run() {
         await action('save-exit').click();
         await page.locator('.library-list').waitFor();
         const savedPedals = (await stored()).music.lessons.find(lesson=>lesson.name==='Eight-bar chart')
-            .variations[0].sections[0].events.slice(0,2).map(event => event.pedalActions);
-        assert.deepEqual(savedPedals,[[{offset:48,action:'down'}],[{offset:5,action:'up'},{offset:6,action:'down'}]]);
+            .variations[0].sections[0].pedalActions;
+        assert.deepEqual(savedPedals,[{offset:48,action:'down'},{offset:389,action:'up'},{offset:390,action:'down'}]);
         await page.evaluate(() => go('Rhythm library'));
         await page.locator('.library-list article').filter({hasText:'Created from the lesson'})
             .getByRole('button',{name:'Edit',exact:true}).click();

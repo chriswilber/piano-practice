@@ -5,6 +5,14 @@
 [Agreed principles](design/persistence-and-recovery.md). After immediate lesson builder priority, audit recovery, design local checkpoints and common status, abstract persistence, then evaluate optional cloud provider. Implementation not yet authorised; coordinate draft lifecycle with builder.
 
 
+## Release 84 — full chord flexibility (9 December 2026)
+
+In **Accompaniment and voicing**, choose a preset, **Explicit notes**, or **No notes** for each hand. Enter pitches with octaves and choose each hand’s rhythm. Use **Play all voicing notes once** to override an inherited rhythm with a block attack. In the Rhythm Editor, use `*` to play all the notes, `1` for the lowest note, or `(1+2)` to play the first two together. Existing left-hand bass patterns still use their bass, root, chord-tone and octave symbols.
+
+Chord duration sets the boundary for each harmony. **Timed notes and fills** can add a note that starts within a chord and holds across later chords or sections in the arrangement. Enter another timed note when the same pitch needs a new attack. **Sustain pedal** under the selected bar takes down and up actions at beats or subdivisions. It controls the sounding duration of released keys for both hands. Playing instructions stay independent of the notes the demonstrator plays.
+
+The content schema accepts a `voicing` object on chord entries with optional `lh` and `rh` pitch arrays. These are MIDI pitches in ascending order in the lesson key and transpose with the lesson. An empty array silences the chord voicing while timed material can still play. Omitted hands use the existing preset fields. `@block` in a chord's rhythm field plays that hand's voicing at the chord onset. Pedal offsets are measured from the start of each section and flattened onto one arrangement timeline at resolution. Legacy chord pedal actions play in their original positions and move to the section timeline when a lesson is saved from the builder.
+
 ## Release 83 — make rhythm save errors specific (9 December 2026)
 
 Rhythm Editor reports the number of events entered and the number required by the metre, subdivision and length. It checks the pattern before checking whether the rhythm matches the originating lesson hand, metre and voicing. A 4/4 bar of quavers needs eight entries, including rests.

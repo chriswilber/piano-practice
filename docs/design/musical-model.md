@@ -1,5 +1,8 @@
 # Musical content and authoring
 
+Release 84 extends this baseline with [independent hand voicings and rhythms](../IMPLEMENTATION-PLAN.md#release-84--full-chord-flexibility-9-december-2026). The published schema describes both the new fields and the saved v4 fields they coexist with. Enter authored harmony changes as regular chord entries and use [the bar timeline for pedal actions](sustain-pedal.md).
+
+
 ## Agreed harmonic timeline and performance contract (7 December 2026)
 
 The [v4 design schema](harmonic-content-schema-v4.json) is implemented in Release 45. See the [published content schema](../../content-schema.json) and [conversion instructions](../LESSON-CONVERSION-V4.md). Supersedes v3 event semantics where stated. Keep sequential section events as performance spans, not necessarily individual harmonies. Each span has positive ticks, initial structured chord and optional ordered harmonyChanges. Each change has integer offset strictly inside the span (0 < offset < ticks), chord {root,quality}, optional bass (omitted/empty means that harmony's root). No duplicate offsets, implicit gaps or arbitrary symbol overrides. Initial chord/bass at offset zero and subsequent changes define the complete harmonic timeline. Add native add9 quality [0,4,7,14]; retain maj7 [0,4,7,11]. Chord parser, formatter, editor, validation, transposition and analysis use the same quality registry. Inversion generation must keep ascending pitches even with compound ninths (raise rotated pitches by octaves as needed); test all four inversions and do not change existing ordinary voicings.
