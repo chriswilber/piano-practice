@@ -126,11 +126,15 @@ async function run() {
         assert.equal(await page.evaluate(() => scrollY),beforeChange);
         await permittedLeft.selectOption(originalAllowed);
         await action('builder-area:music').click();
+        const expandChord = async row => {
+            if (!(await row.evaluate(node => node.open))) await row.locator('[data-event-label]').click();
+        };
         const openingChord = page.locator('#partForm [data-event="0"]');
         const preview = openingChord.locator('[data-chord-preview]');
         const fields = openingChord.locator('[data-chord-accompaniment]');
         const issue = openingChord.locator('[data-chord-error]');
         const previewSummary = () => preview.locator('[data-chord-summary]').textContent();
+        await expandChord(openingChord);
         await openingChord.getByText('Accompaniment and voicing',{exact:true}).click();
         const initialSummary = await previewSummary();
         assert.match(initialSummary,/Cadd9.*Bar 1, beat 1/s);
@@ -165,6 +169,7 @@ async function run() {
         await action('builder-area:music').click();
         await page.locator('[data-chart-bar="1"]').click();
         const chord = page.locator('#partForm [data-event]:visible');
+        await expandChord(chord);
         await chord.locator('[data-field=chord]').fill('%');
         await chord.locator('[data-field=chord]').press('Tab');
         assert.match(await page.locator('#builderChartError').textContent(),/Unsupported chord/);
@@ -371,6 +376,7 @@ async function run() {
         assert.deepEqual(reviewed,editedBundle.lessons[0],'review should only update the wording fingerprint');
         await secondBar.click();
         const secondBarAccompaniment = page.locator('[data-event="1"]').getByText('Accompaniment and voicing',{exact:true});
+        await expandChord(page.locator('[data-event="1"]'));
         await secondBarAccompaniment.click();
         await page.locator('[data-lesson-rhythm="event-1:lh"]').selectOption('lh-octave');
         assert.equal(await hintFlag.getAttribute('data-review'),'true','a later arrangement change should request review again');
@@ -382,6 +388,7 @@ async function run() {
         const longPlacement = page.locator('[data-event="2"]');
         const showNotes = async event => {
             await selectMusic('notes');
+            await expandChord(event);
             if (!(await event.locator('[data-fill-editor]').evaluate(node=>node.open))) {
                 await event.getByText('Timed notes and fills',{exact:true}).click();
             }
@@ -465,6 +472,7 @@ async function run() {
         const progression = ['C','Am','F','G','Cadd9','Am','F','Cmaj7'];
         for (const [index,symbol] of progression.entries()) {
             if (index) await action('builder-bar:add').click();
+            await expandChord(chord);
             await page.locator('#partForm [data-event]:visible [data-field=chord]').fill(symbol);
         }
         const openingPicker = chord.locator('[data-chord-picker=chord]');
@@ -549,7 +557,7 @@ async function run() {
         assert.equal(await page.locator('#editorChartBody [data-chart-bar]').count(),8);
         const nextChord = page.locator('#partForm [data-event="8"]');
         assert.equal(await page.locator('#partForm [data-chord-accompaniment]:visible').count(),2);
-        assert.equal(await nextChord.locator('[data-event-label]').textContent(),'G/B · beat 3');
+        assert.match(await nextChord.locator('[data-event-label]').textContent(),/^Beat 3 · Chord G\/B/);
         assert(await nextChord.locator('[data-chord-accompaniment][open]').isVisible());
         assert(await nextChord.locator('[data-field=chord]').evaluate(input=>input===document.activeElement));
         await nextChord.getByRole('combobox',{name:'Right-hand voicing'}).selectOption('1');

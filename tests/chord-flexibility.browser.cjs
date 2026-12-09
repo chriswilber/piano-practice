@@ -59,13 +59,18 @@ async function run() {
         await page.locator('[data-field=insertSymbol]').fill('Cmaj7');
         await action('event-insert').click();
         const chord = index => page.locator('#partForm [data-event="'+index+'"]');
+        const openChord = async index => {
+            const row = chord(index);
+            if (!(await row.evaluate(node => node.open))) await row.locator('[data-event-label]').click();
+        };
         const onset = chord(1).locator('[data-chord-onset]');
         assert.equal(await onset.inputValue(),'3');
         await onset.fill('4');
         await action('event-onset:1').click();
         assert.equal(await onset.inputValue(),'4');
-        assert.match(await chord(1).locator('legend').textContent(),/beat 4/);
+        assert.match(await chord(1).locator('[data-event-label]').textContent(),/Beat 4/);
         const field = (index,name) => chord(index).locator('[data-field='+name+']');
+        await openChord(0);
         await chord(0).getByText('Chord operations',{exact:true}).click();
         await action('copy-music:chord:0').click();
         await chord(1).getByText('Chord operations',{exact:true}).click();
@@ -100,6 +105,7 @@ async function run() {
         assert.doesNotMatch(await firstGuidance.textContent(),/C₃C₃/);
         await field(0,'bassMode').selectOption('rest');
         async function voice(index,symbol,left,right,lhRhythm,rhRhythm) {
+            await openChord(index);
             const accompaniment = chord(index).locator('[data-chord-accompaniment]');
             if ((await accompaniment.getAttribute('open')) === null) await accompaniment.locator('summary').click();
             await field(index,'chord').fill(symbol);
@@ -119,7 +125,7 @@ async function run() {
         await field(0,'instructions').fill('D4 may be omitted on beats 2 and 3 if the pedal carries it.');
         const addMusic = page.locator('#barAddChord');
         await addMusic.locator('summary').click();
-        assert.deepEqual(await addMusic.locator('#barAddTarget option').allTextContents(),['Cadd9 · beat 1','Cmaj7 · beat 4']);
+        assert.deepEqual(await addMusic.locator('#barAddTarget option').allTextContents(),['Beat 1 · Chord Cadd9 · EGD','Beat 4 · Chord Cmaj7 · EGB']);
         assert(await action('bar-add-music:technique').isHidden());
         await addMusic.getByRole('combobox',{name:'What to add'}).selectOption('technique');
         assert(await action('event-insert').isHidden());
@@ -151,21 +157,28 @@ async function run() {
         await page.locator('#editorChartBody [data-chart-bar="0"]').click();
         await page.locator('#editorChartBody [data-chart-bar="1"]').click();
         await field(2,'amount').fill('0.75');
+        if (!(await addMusic.evaluate(panel => panel.open))) await addMusic.locator('summary').click();
         await addMusic.getByRole('combobox',{name:'What to add'}).selectOption('fill');
         assert.equal(await page.locator('#fillStart').inputValue(),'4');
         for (const [index,note] of ['A3','Bb3','B3','–'].entries())
             await page.locator('#fillSlots input').nth(index).fill(note);
         await action('apply-bar-fill').click();
-        assert(await addMusic.evaluate(panel => panel.open));
-        assert(await field(2,'chord').isVisible());
-        await addMusic.locator('summary').click();
-        await action('edit-bar-fill:0').click();
+        const fillRow = page.locator('[data-existing-fill="0"]');
+        const fillSummary = fillRow.locator('summary');
+        assert.equal(await fillSummary.textContent(),'Beat 4 · Fill · Right hand');
+        assert.deepEqual(await page.locator('#barMusicItems > details:visible > summary').allTextContents(),
+            ['Beat 1 · Chord F · CF','Beat 4 · Fill · Right hand']);
+        await chord(2).locator('[data-event-label]').click();
+        assert(await field(2,'chord').isHidden());
+        await fillSummary.click();
+        assert(await page.locator('#fillStart').isHidden());
+        await fillSummary.click();
         assert.equal(await page.locator('#fillSlots input').nth(1).inputValue(),'Bb3');
         assert.equal(await page.locator('#fillSlots input').nth(2).inputValue(),'B3');
         assert.equal(await page.locator('#fillSlots input').last().inputValue(),'–');
         await page.locator('#fillStart').fill('3&');
         await action('apply-bar-fill').click();
-        await action('edit-bar-fill:0').click();
+        assert.match(await fillSummary.textContent(),/Beat 3&/);
         assert.equal(await page.locator('#fillStart').inputValue(),'3&');
         await page.locator('#fillStart').fill('4');
         await action('apply-bar-fill').click();
