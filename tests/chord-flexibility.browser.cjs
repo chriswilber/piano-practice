@@ -145,6 +145,9 @@ async function run() {
         await guidance.locator('summary').click();
         assert.match(await guidance.textContent(),/E₃ G₃ D₄.*E₃ G₃ B₃/s);
         assert.match(await guidance.textContent(),/D4 may be omitted/);
+        const finalBeatBass = guidance.locator('tr[data-guidance-start="288"] td').first();
+        assert.equal(await finalBeatBass.locator('[title="C₂"] [aria-label="held to release"]').count(),1);
+        assert.doesNotMatch(await finalBeatBass.textContent(),/C₂/);
         await action('audition-passage').click();
         await page.waitForFunction(() => attacks.some(([pitch]) => pitch === 65),null,{timeout:12000});
         const preview = await page.evaluate(() => attacks.filter(([pitch,start]) => start < attacks[0][1]+4-.01));

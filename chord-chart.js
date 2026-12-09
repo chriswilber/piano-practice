@@ -260,7 +260,10 @@ const ChordChart = (() => {
         let span = 0;
         for (const hit of chart.rhythm.hits) {
             while (score.events[span+1]?.start <= hit.tick) span++;
-            if ((hit.mode === 'add' || hit.bassPart) && score.events[span+1]?.start < hit.end) {
+            const nextBeat = (Math.floor(hit.tick/score.metre.beat)+1)*score.metre.beat;
+            const crossesChord = (hit.mode === 'add' || hit.bassPart) && score.events[span+1]?.start < hit.end;
+            const bassCrossesBeat = hit.bassPart && nextBeat < hit.end;
+            if (crossesChord || bassCrossesBeat) {
                 for (const pitch of hit.notes) independent[hit.hand].add(hit.tick + ':' + hit.end + ':' + pitch);
             }
             const earlier = sounding[hit.hand].filter(previous => previous.end > hit.tick);
@@ -305,14 +308,21 @@ const ChordChart = (() => {
                 const hints=new Map();
                 for(const g of groups) if(g.technique) hints.set(g.technique,event.figures.find(f=>f.technique===g.technique)?.techniqueName||g.technique);
                 const hintLine='<div class="chart-technique-line">'+[...hints].map(([id,label])=>techniqueLink(id,label)).join(' ')+'</div>';
-                // Equal onset and duration constitute one musical strike, regardless of source.
+                // Keep a sustained pitch in its own lane when it shares an attack with another note.
                 const strikes=[];
                 for(const g of groups) {
-                    let strike=strikes.find(x=>x.tick===g.tick&&x.end===g.end);
-                    if(!strike){strike={tick:g.tick,end:g.end,notes:[],fingers:[]};strikes.push(strike);}
-                    g.notes.forEach((p,i)=>{strike.notes.push(p);strike.fingers.push(g.fingers?.[i]);});
+                    g.notes.forEach((pitch,i) => {
+                        const held = chart.independent[hand].has(g.tick + ':' + g.end + ':' + pitch);
+                        let strike = strikes.find(x => x.tick === g.tick && x.end === g.end && x.held === held);
+                        if (!strike) {
+                            strike = {tick:g.tick,end:g.end,held,notes:[],fingers:[]};
+                            strikes.push(strike);
+                        }
+                        strike.notes.push(pitch);
+                        strike.fingers.push(g.fingers?.[i]);
+                    });
                 }
-                const held = g => g.notes.some(pitch => chart.independent[hand].has(g.tick + ':' + g.end + ':' + pitch));
+                const held = g => g.held;
                 const attacks = strikes.filter(g => g.tick >= tick);
                 const relevant = strikes.filter(g => g.tick >= tick || held(g));
                 const complex = relevant.some(held) ||
@@ -337,7 +347,8 @@ const ChordChart = (() => {
                         if (label) lane.labels.push({start,label});
                         lane.items.push('<span class="chart-group chart-text-strike" '+attrs(g)+' style="left:'+percent(start)+'%;width:'+(percent(finish)-percent(start))+'%" title="'+esc(g.notes.map(p=>pitchLabel(p,key)).join(' '))+'">'+
                             esc(label) +
-                            (sustained?'<span class="chart-continuation" aria-label="continues">→</span>':'')+'</span>');
+                            (sustained ? (g.end > end ? '<span class="chart-continuation" aria-label="continues">→</span>' :
+                                '<span class="chart-continuation" aria-label="held to release"></span>') : '')+'</span>');
                     }
                     // Keep proportional onset positions and make room for simultaneous note labels.
                     for (const lane of lanes) for (const [i,{start,label}] of lane.labels.entries()) {

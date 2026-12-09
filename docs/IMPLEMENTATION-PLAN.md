@@ -5,6 +5,10 @@
 [Agreed principles](design/persistence-and-recovery.md). After immediate lesson builder priority, audit recovery, design local checkpoints and common status, abstract persistence, then evaluate optional cloud provider. Implementation not yet authorised; coordinate draft lifecycle with builder.
 
 
+## Release 93 — show held bass throughout the guidance (9 December 2026)
+
+A bass note that lasts across beats is shown in a continuation lane from its initial strike to its release. This also works when the bass is played alongside another left-hand note on beat 1 and neither hand restrikes during the bar.
+
 ## Release 92 — avoid duplicate strikes on the same key (9 December 2026)
 
 New chord spans start with the optional bass set to No notes. If the bass and left-hand voicing strike the same key together, guidance and playback treat it as one attack and use the longer key hold. Later attacks on the same pitch retain their own timing.

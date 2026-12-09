@@ -336,3 +336,20 @@ test('the same left-hand key sounds once when the chord and bass strike together
     Chart.prepareGuidance(chart);
     assert.doesNotMatch(Chart.guidance(chart,0),/C₃C₃/);
 });
+
+
+test('a bass held through one chord shows continuation on each beat, even without offbeats', () => {
+    const {lesson,stage,span} = fixture();
+    span.voicing = {lh:[48],rh:[52,55,62]};
+    span.bassPart = {notes:[36],ticks:384};
+    span.ticks = 384;
+    delete span.harmonyChanges;
+    const score = M.resolve(stage,lesson,[]);
+    const chart = Chart.make(score,lesson.variations[0],lesson.key);
+    Chart.prepareGuidance(chart);
+    const guidance = Chart.guidance(chart,0);
+    assert.equal((guidance.match(/>C₂<span class="chart-continuation"/g) || []).length,1);
+    assert.equal((guidance.match(/aria-label="continues"/g) || []).length,3);
+    assert.match(guidance,/data-from="288" data-to="384"[^>]*><span class="chart-continuation" aria-label="held to release"/);
+    assert.equal(M.hits(score).filter(hit => hit.notes.includes(36)).length,1);
+});
