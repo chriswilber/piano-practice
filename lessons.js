@@ -305,7 +305,7 @@ const Studio = (() => {
 
     function newEvent(item) {
         return {chord:M.parseChord(item.key),inversion:0,custom:null,octave:item.octave,ticks:M.metres[item.metre].bar,
-            rh:'',lh:'',phase:'restart',carry:false,instructions:''};
+            rh:'',lh:'',phase:'continue',carry:false,instructions:''};
     }
 
     const newPart = item => ({id:uid(),name:'Section',rh:'',lh:'',instructions:'',events:[newEvent(item)]});
@@ -618,7 +618,8 @@ const Studio = (() => {
         const start = preceding.reduce((sum,chord) => sum+draftDuration(chord,item).ticks,0);
         const end = start+draftDuration(event,item).ticks;
         const metre = M.metres[item.metre];
-        return {event,start,end,metre,withBar:Math.floor(start/metre.bar) !== Math.floor((end-1)/metre.bar)};
+        const sectionRemaining = events.slice(index).reduce((sum,chord) => sum+draftDuration(chord,item).ticks,0);
+        return {event,start,end,metre,sectionRemaining,withBar:Math.floor(start/metre.bar) !== Math.floor((end-1)/metre.bar)};
     }
 
     function pedalControls(index,event) {
@@ -854,7 +855,7 @@ const Studio = (() => {
             const figureIndex = key === 'new' ? figures.length : key;
             const previous = key === 'new' ? {id:uid()} : figures[key];
             figures[figureIndex] = {...previous,hand:values.hand,mode:values.mode,offset,ticks,notes};
-            M.resolveFigures(draft,M.eventNotes(draft,item,item.key));
+            M.resolveFigures(draft,M.eventNotes(draft,item,item.key),timing.sectionRemaining);
             event.figures = figures;
             pending.delete(key);
             row.dataset.timedNote = figureIndex;
@@ -950,6 +951,59 @@ const Studio = (() => {
         fillAcrossForm(index).open = true;
     }
 
+    function usesFixedChordRange(item,variation,part) {
+        const stages = [...item.stages,...current().plans.flatMap(plan => plan.activities
+            .filter(activity => activity.lesson === item.id).flatMap(activity => activity.stages))];
+        return stages.some(stage => M.effectiveVariation(item,stage)?.id === variation.id &&
+            (!stage.section || stage.section === part.id) && (stage.firstChord || stage.lastChord));
+    }
+
+    function insertChord(index) {
+        requireCompleteTimedNotes();
+        const {item,variation,part,chartBar = 0} = editor;
+        const timing = timedNoteContext(index);
+        const {metre} = timing;
+        const panel = $('partForm').querySelector('[data-event="'+index+'"] [data-add-chord]');
+        const input = panel.querySelector('[data-insert-onset]').value.trim();
+        const offset = timedNoteOnset(input.includes(':') ? input : (chartBar+1)+':'+input,timing);
+        M.need(offset > 0,'Choose a later beat inside this chord to insert a new chord.');
+        const entry = cleanEvent(M.copy(timing.event),item);
+        M.need(!entry.harmonyChanges?.length,'Remove the legacy chart-only chord changes from this entry before inserting a chord.');
+        const arrangement = item.variations[variation];
+        const section = arrangement.sections[part];
+        M.need(!usesFixedChordRange(item,arrangement,section),
+            'A practice stage uses a fixed chord range. Review its range before inserting chords.');
+        const {chord,bass} = M.parseChordSymbol(panel.querySelector('[data-insert-symbol]').value);
+        const before = {...entry,ticks:offset};
+        const after = {...entry,chord,bass,ticks:entry.ticks-offset,custom:null,inversion:0,phase:'continue'};
+        for (const target of [before,after]) {
+            delete target.durationAmount;
+            delete target.durationUnit;
+        }
+        M.need(!(entry.figures || []).some(figure => figure.mode === 'replace' && figure.offset < offset &&
+            figure.offset+figure.ticks > offset) && !(entry.techniques || []).some(technique =>
+            technique.offset < offset && technique.offset+technique.ticks > offset),
+            'Choose an onset outside the middle of a replacement fill or technique.');
+        for (const field of ['figures','techniques','pedalActions','chartHints']) {
+            if (!entry[field]) continue;
+            before[field] = entry[field].filter(row => (row.offset ?? 0) < offset);
+            after[field] = entry[field].filter(row => (row.offset ?? 0) >= offset)
+                .map(row => ({...row,offset:row.offset-offset}));
+        }
+        for (const figure of after.figures || []) {
+            const shift = figureBase(entry,item,figure.hand)-figureBase(after,item,figure.hand);
+            figure.notes = figure.notes.map(pitch => pitch+shift);
+        }
+        // Let the author adjust a rhythm or voicing that needs attention on the new chord.
+        section.events.splice(index,1,before,after);
+        editor.chartBar = Math.floor((timing.start+offset)/metre.bar);
+        editor.selectedBars = new Set();
+        draw();
+        const row = $('partForm').querySelector('[data-event="'+(index+1)+'"]');
+        row.hidden = false;
+        row.querySelector('[data-field="chord"]').focus({preventScroll:true});
+    }
+
     function changeBar(operation) {
         const {item,part:section} = editor;
         const variation = item.variations[editor.variation];
@@ -969,10 +1023,7 @@ const Studio = (() => {
         const [from,to] = range(start,end);
         const moving = operation === 'earlier' || operation === 'later';
         const destination = operation === 'earlier' ? index-1 : index+1;
-        const stages = [...item.stages,...current().plans.flatMap(plan => plan.activities.filter(activity => activity.lesson === item.id)
-            .flatMap(activity => activity.stages))];
-        M.need(!stages.some(stage => M.effectiveVariation(item,stage)?.id === variation.id &&
-            (!stage.section || stage.section === part.id) && (stage.firstChord || stage.lastChord)),
+        M.need(!usesFixedChordRange(item,variation,part),
             'A practice stage uses a fixed chord range in this passage. Review its range before moving, adding or deleting bars.');
         if (operation === 'delete') {
             M.need(to-from < part.events.length,'Keep at least one bar in this section.');
@@ -1105,7 +1156,14 @@ const Studio = (() => {
                 const voicing = event.rawInversion ?? (event.custom ? 'custom' : event.inversion);
                 return `<fieldset data-event="${i}" hidden><legend data-event-label>Chord</legend><div class="studio-grid">
                     ${chordPicker('chord','Chord symbol',event.rawChord ?? (event.chord.root + event.chord.quality),'chord-options-'+i)}
-                    </div><details><summary>Accompaniment and voicing</summary><div class="studio-grid voicing-grid">
+                    </div><details data-add-chord><summary>Add chord</summary>
+                        <div class="studio-grid">
+                            <label>Starts at<input data-insert-onset placeholder="e.g. 4 or 2:1"></label>
+                            <label>New chord symbol<input data-insert-symbol placeholder="e.g. Cmaj7"></label>
+                        </div>
+                        <p class="muted">Enter the beat in the selected bar. The new chord takes over from that beat and carries on with the rhythm.</p>
+                        ${button('Insert chord','event-insert:'+i,true)}
+                    </details><details><summary>Accompaniment and voicing</summary><div class="studio-grid voicing-grid">
                     ${input('bass','Bass note (blank uses chord root)',event.bass)}
                     ${input('bassOctave','Bass octave (blank uses lesson default)',event.bassOctave ?? '','number','min="0" max="6" step="1"')}
                     <div class="right-hand-voicing">
@@ -1125,18 +1183,16 @@ const Studio = (() => {
                     </p><p data-chord-error class="chart-review" role="status" hidden></p>
                     ${pedalControls(i,event)}
                     <details><summary>Playing instructions</summary>${area('instructions','Playing instructions',event.instructions)}</details>
-                    <details ${(event.rawHarmonyChanges ?? event.harmonyChanges)?.length ? 'open' : ''}>
-                    <summary>Chord changes during this accompaniment</summary>
-                    <p>Use this when the chord symbol changes partway through an accompaniment. The chart and block-chord playback follow these changes.
-                    Authored playback continues with the opening chord and bass. To change the accompaniment or rhythm, add a separate chord entry, even if it has the same chord symbol.</p>
+                    ${(event.rawHarmonyChanges ?? event.harmonyChanges)?.length ? `
+                    <details><summary>Legacy chart-only chord changes</summary>
+                    <p>These older entries change the chord chart and block-chord playback. Use Add chord when you want a chord change in the authored accompaniment.</p>
                     ${harmonyDraft(M.copy(event),item).map((change,j) => `<div data-harmony-change="${j}" class="studio-grid">
                         ${input('harmonyAmount','Beats after chord starts',change.amount,'number','min="0" step="any"')}
                         ${sel('harmonyUnit','Offset unit',changeUnits,change.unit)}
                         ${chordPicker('harmonySymbol','Chord with optional slash bass',change.symbol,'harmony-options-'+i+'-'+j)}
                         ${button('Remove harmonic change','harmony-remove:'+i+':'+j,true)}
                     </div>`).join('')}
-                    ${button('Add harmonic change','harmony-add:'+i,true)}
-                    </details>
+                    </details>` : ''}
                     <details><summary>Techniques and chord operations</summary>
                     ${(event.techniques || []).map((a,j)=>`<p>${esc(M.get(current().techniques || [],a.technique)?.name || a.technique)} · tick ${a.offset} ${button('Remove technique','remove-technique:'+i+':'+j,true)}</p>`).join('')}
                     ${input('techniqueOffset','Technique start (ticks from chord start)',event.techniqueOffset ?? 0,'number','min="0"')}
@@ -1808,7 +1864,8 @@ const Studio = (() => {
             try {
                 const event = cleanEvent(M.copy(draft),item);
                 const notes = M.eventNotes(event,item,M.parseNote(item.key).name);
-                M.resolveFigures(event,notes);
+                M.resolveFigures(event,notes,event.figures?.some(figure => figure.offset+figure.ticks > event.ticks)
+                    ? timedNoteContext(Number(row.dataset.event)).sectionRemaining : event.ticks);
                 M.techniqueFigures(event,notes,current().techniques || []);
                 const where = start === null ? '' : ' · Bar ' + (Math.floor(start / metre.bar)+1) +
                     ', beat ' + beatText(1 + (start % metre.bar)/metre.beat);
@@ -2199,6 +2256,7 @@ const Studio = (() => {
                 editor.selectedBars = new Set();
                 for (const stage of item.stages) if (stage.variation === variation.id && stage.section === part.id) stage.section = '';
             }
+            if (command === 'event-insert') return insertChord(i);
             if (command === 'add-event') {
                 part.events.push(newEvent(item));
                 editor.chartBar = barForSection(variation,editor.part,item,part.events.length-1);
@@ -2234,9 +2292,6 @@ const Studio = (() => {
                     pedal.querySelector('[data-action^="pedal-add:"]');
                 focus?.focus({preventScroll:true});
                 return;
-            }
-            if (command === 'harmony-add') {
-                harmonyDraft(part.events[i],item).push({amount:'',unit:'beats',symbol:''});
             }
             if (command === 'harmony-remove') harmonyDraft(part.events[i],item).splice(Number(second),1);
         }

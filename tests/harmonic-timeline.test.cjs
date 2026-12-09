@@ -13,7 +13,12 @@ const serial = value => JSON.parse(JSON.stringify(value));
 const bundle = () => JSON.parse(read('content/studio-v1.json'));
 const fixture = () => {
     const lesson = bundle().lessons.find(item => item.id === 'lesson-harmonic-timeline');
-    return {lesson,stage:lesson.stages[0],span:lesson.variations[0].sections[0].events[0]};
+    const section = lesson.variations[0].sections[0];
+    const [opening,closing] = section.events;
+    const span = {...opening,ticks:opening.ticks+closing.ticks,
+        harmonyChanges:[{offset:opening.ticks,chord:closing.chord,bass:closing.bass}]};
+    section.events = [span];
+    return {lesson,stage:lesson.stages[0],span};
 };
 
 test('all add9 inversions retain four ascending chord pitches', () => {
@@ -208,4 +213,40 @@ test('pedal data round-trips and invalid actions identify their span and row', (
     assert.throws(() => C.merge(base,C.inspect(document,base),false), /pedalActions\[0\].*within this span/);
     span.pedalActions[0] = {offset:1,action:'half'};
     assert.throws(() => C.merge(base,C.inspect(document,base),false), /pedalActions\[0\].*choose pedal down or pedal up/);
+});
+
+test('new chord drives its next rhythm strike while a timed bass holds across the change', () => {
+    const {lesson,stage,span} = fixture();
+    const section = lesson.variations[0].sections[0];
+    const rh = {id:'rh-flow',name:'Flow',hand:'RH',metre:'4/4',unit:'crotchet',bars:1,
+        notation:'1 2 3 4',sizes:[4],accents:[]};
+    const lh = {id:'lh-offbeats',name:'Offbeats',hand:'LH',metre:'4/4',unit:'quaver',bars:1,
+        notation:'. O . O . O . O',sizes:[],accents:[]};
+    const {harmonyChanges,...opening} = span;
+    section.events = [
+        {...opening,ticks:288,rh:rh.id,lh:lh.id,figures:[{id:'bass',hand:'LH',mode:'add',offset:0,ticks:384,notes:[0]}]},
+        {...opening,chord:{root:'C',quality:'maj7'},ticks:96,rh:rh.id,lh:lh.id,phase:'continue'}
+    ];
+    const score = M.resolve(stage,lesson,[rh,lh]);
+    assert.deepEqual(serial(score.harmonies.map(segment=>[segment.name,segment.start])),[['Cadd9',0],['Cmaj7',288]]);
+    const hits = M.hits(score);
+    assert.deepEqual(serial(hits.find(hit=>hit.hand==='rh' && hit.tick===288).notes),[71]);
+    assert.deepEqual(serial(hits.filter(hit=>hit.hand==='lh').map(hit=>[hit.tick,hit.end,hit.notes])),
+        [[0,384,[36]],[48,96,[48]],[144,192,[48]],[240,288,[48]],[336,384,[48]]]);
+    assert.equal(M.passage(score,288,384).playbackHits.find(hit=>hit.notes[0]===36).end,96);
+    const firstOnly = M.resolve({...stage,lastChord:1},lesson,[rh,lh]);
+    assert.equal(M.hits(firstOnly).find(hit=>hit.mode==='add').end,288);
+});
+
+test('an explicit rhythm hold carries across a compatible continuing chord', () => {
+    const {lesson,stage,span} = fixture();
+    const {harmonyChanges,...opening} = span;
+    const lh = {id:'lh-held',name:'Held bass',hand:'LH',metre:'4/4',unit:'crotchet',bars:1,
+        notation:'B – – –',sizes:[],accents:[]};
+    lesson.variations[0].sections[0].events = [
+        {...opening,ticks:192,lh:lh.id,carry:true},
+        {...opening,ticks:192,lh:lh.id,phase:'continue'}
+    ];
+    const holds = M.hits(M.resolve(stage,lesson,[lh])).filter(hit=>hit.hand==='lh');
+    assert.deepEqual(serial(holds.map(hit=>[hit.tick,hit.end])),[[0,384]]);
 });

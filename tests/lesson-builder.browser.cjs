@@ -26,6 +26,7 @@ async function run() {
             template.targetTempo = 120;
             variation.chart = {breaks:[3],endings:[{bar:4,number:1}]};
             const first = Music.copy(part.events[0]);
+            first.ticks = 384;
             first.harmonyChanges = [{offset:179,chord:{root:'C',quality:'maj7'}}];
             const fill = {...Music.copy(part.events[0]),chord:{root:'F',quality:''},ticks:384,
                 bass:'',bassOctave:2,custom:null,inversion:0,rh:'',lh:'',harmonyChanges:[],
@@ -173,7 +174,7 @@ async function run() {
         assert.equal(await page.locator('[data-chart-bar="1"]').evaluate(bar=>getComputedStyle(bar).backgroundColor),'rgb(227, 238, 229)');
         await action('builder-multi').click();
         assert.deepEqual(await chord.locator(':scope > details > summary').allTextContents(),[
-            'Accompaniment and voicing','Sustain pedal','Playing instructions','Chord changes during this accompaniment',
+            'Add chord','Accompaniment and voicing','Sustain pedal','Playing instructions',
             'Techniques and chord operations','Timed notes and fills','Add notes across selected bars…'
         ]);
         assert.equal(await chord.getByText('Advanced timed figures',{exact:true}).count(),0);
@@ -488,14 +489,6 @@ async function run() {
         await symbol.press('Enter');
         assert.equal(await symbol.inputValue(),'Cadd9');
         assert.equal(await symbol.getAttribute('aria-expanded'),'false');
-        await chord.getByText('Chord changes during this accompaniment',{exact:true}).click();
-        await action('harmony-add:7').click();
-        await chord.locator('[data-field=harmonyAmount]').fill('2');
-        const changePicker = chord.locator('[data-chord-picker=harmonySymbol]');
-        await changePicker.getByRole('combobox').fill('g/b');
-        await changePicker.getByRole('option',{name:'G/B',exact:true}).tap();
-        assert.match(await page.locator('[data-chart-bar="7"]').textContent(),/G\/B/);
-        assert.equal(await page.locator('#editorChartBody [data-chart-bar]').count(),8);
         await page.getByText('Lesson settings',{exact:true}).click();
         const defaultRhythm = page.locator('[data-lesson-rhythm="default:lh"]');
         const existingRhythm = await defaultRhythm.locator('option:not([data-create-rhythm])').nth(1).getAttribute('value');
@@ -550,17 +543,32 @@ async function run() {
         assert.ok((await customNotes.boundingBox()).y > (await voicing.boundingBox()).y);
         assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
         assert(await page.locator('#editorChartBody [data-chart-bar]').first().evaluate(el=>el.getBoundingClientRect().height >= 44));
+        const insertion = chord.locator('[data-add-chord]');
+        await insertion.locator('summary').click();
+        await insertion.getByRole('textbox',{name:'Starts at'}).fill('3');
+        await insertion.getByRole('textbox',{name:'New chord symbol'}).fill('G/B');
+        await action('event-insert:7').click();
+        assert.match(await page.locator('[data-chart-bar="7"]').textContent(),/G\/B/);
+        assert.equal(await page.locator('#editorChartBody [data-chart-bar]').count(),8);
+        const nextChord = page.locator('#partForm [data-event="8"]');
+        assert(await nextChord.getByText('Accompaniment and voicing',{exact:true}).isVisible());
+        assert(await nextChord.locator('[data-field=chord]').evaluate(input=>input===document.activeElement));
         await action('save-exit').click();
         await page.locator('.library-list').waitFor();
         assert(Date.now()-authoringStarted < 120000);
         const authored = (await stored()).music.lessons.find(lesson=>lesson.name==='Eight-bar chart');
         assert(authored.lh);
         const authoredEvents = authored.variations[0].sections[0].events;
-        assert.equal(authoredEvents.length,8);
+        assert.equal(authoredEvents.length,9);
         assert.equal(authoredEvents[7].lh,rhythmId);
         assert.deepEqual(authoredEvents[7].custom,[4,7,12,14]);
         assert.equal(authoredEvents[7].chord.quality,'add9');
-        assert.deepEqual(authoredEvents[7].harmonyChanges[0],{offset:192,chord:{root:'G',quality:''},bass:'B'});
+        assert.equal(authoredEvents[7].ticks,192);
+        assert.deepEqual(authoredEvents[8].chord,{root:'G',quality:''});
+        assert.equal(authoredEvents[8].bass,'B');
+        assert.equal(authoredEvents[8].phase,'continue');
+        assert.equal(authoredEvents[8].ticks,192);
+        assert(!authoredEvents.some(event=>event.harmonyChanges?.length));
         await open('Eight-bar chart');
         await page.locator('#lessonSettings summary').click();
         await page.getByRole('spinbutton',{name:'Target tempo (optional)',exact:true}).fill('90');

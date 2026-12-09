@@ -422,10 +422,10 @@
   "lessons": [
     {
       "id": "lesson-harmonic-timeline",
-      "name": "Held voicing through a chord change",
+      "name": "Two chords in one bar",
       "type": "structured",
       "category": "Chord fluency",
-      "instructions": "Play one held Cadd9 voicing, then follow the chart as the named harmony changes. Use block mode to hear each harmony separately.",
+      "instructions": "Play Cadd9 for beats 1 and 2, then Am7/E for beats 3 and 4. Listen for the change in harmony and bass.",
       "key": "C",
       "keys": [
         "C",
@@ -444,7 +444,7 @@
       "variations": [
         {
           "id": "held-voicing",
-          "name": "Held voicing",
+          "name": "Two chords",
           "rhAllowed": [],
           "lhAllowed": [],
           "sections": [
@@ -459,18 +459,19 @@
                   },
                   "octave": 4,
                   "inversion": 0,
-                  "ticks": 384,
-                  "phase": "restart",
-                  "harmonyChanges": [
-                    {
-                      "offset": 192,
-                      "chord": {
-                        "root": "A",
-                        "quality": "m7"
-                      },
-                      "bass": "E"
-                    }
-                  ]
+                  "ticks": 192,
+                  "phase": "restart"
+                },
+                {
+                  "chord": {
+                    "root": "A",
+                    "quality": "m7"
+                  },
+                  "octave": 4,
+                  "inversion": 0,
+                  "ticks": 192,
+                  "phase": "continue",
+                  "bass": "E"
                 }
               ]
             }
@@ -480,7 +481,7 @@
       "stages": [
         {
           "id": "follow-chart",
-          "name": "Follow the chart",
+          "name": "Play both changes",
           "key": "C",
           "tempo": 60,
           "count": 1,

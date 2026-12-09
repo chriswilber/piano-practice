@@ -5,6 +5,12 @@
 [Agreed principles](design/persistence-and-recovery.md). After immediate lesson builder priority, audit recovery, design local checkpoints and common status, abstract persistence, then evaluate optional cloud provider. Implementation not yet authorised; coordinate draft lifecycle with builder.
 
 
+## Release 81 — enter each chord the same way (9 December 2026)
+
+**Add chord** inserts a chord at a beat or subdivision inside the selected chord. Each entry drives the chart and authored playback and has its own accompaniment and voicing. A new chord continues a matching rhythm by default. Added timed notes can hold across a change within their section. Existing chart-only changes are still editable under **Legacy chart-only chord changes** on entries that contain them.
+
+The starter example now uses Cadd9 and Am7/E as two regular chord entries. The private *Life Before* rebuild represents the switch from quavers to semiquavers as two D entries and preserves the authored pitches, onsets, release times and technique fingering. Rebuilding *Imagine* on the physical device is the user acceptance test. Both packages validated. The 19 engine and content checks, Chromium Lesson Builder suite and contextual rhythm suite passed.
+
 ## Release 80 — clarify chord changes over accompaniment (8 December 2026)
 
 **Chord changes during this accompaniment** describes a change of harmony over a continuing authored accompaniment. The change updates the chart and block-chord playback. Authored playback still uses the opening chord and bass as its reference.
