@@ -188,54 +188,34 @@ async function run() {
         await page.locator('[data-chart-bar="2"]').click();
         assert.equal(await page.locator('[data-chart-bar="1"]').evaluate(bar=>getComputedStyle(bar).backgroundColor),'rgb(227, 238, 229)');
         await action('builder-multi').click();
-        assert.deepEqual(await chord.locator(':scope > details > summary').allTextContents(),[
-            'Accompaniment and voicing','Playing instructions',
-            'Techniques and chord operations','Timed notes and fills','Add notes across selected bars…'
-        ]);
-        assert.equal(await chord.getByText('Advanced timed figures',{exact:true}).count(),0);
-        await chord.getByText('Add notes across selected bars…',{exact:true}).click();
-        assert.equal(await chord.locator('[data-fill-editor][open]').count(),0);
-        const targetBars = chord.locator('[data-fill-targets]');
-        assert.equal(await targetBars.textContent(),'Target bars 2, 3');
-        const source = chord.locator('[data-fill-field=source] option').first();
-        assert.match(await source.textContent(),/^RH · 4 · A/);
-        await chord.locator('[data-fill-field=extra]').fill('A4');
-        await action('fill-review:2').click();
-        assert.match(await chord.locator('[data-fill-issue]').textContent(),/already plays.*bar 2/i);
-        assert.equal(await action('fill-apply:2').count(),0);
-        const selectBars = async indices => {
-            await page.locator('[data-chart-bar="'+indices[0]+'"]').click();
-            await action('builder-multi').click();
-            for (const index of indices.slice(1)) await page.locator('[data-chart-bar="'+index+'"]').click();
-            await action('builder-multi').click();
+        assert(await chord.locator('[data-fill-editor]').isHidden());
+        assert(await chord.locator('[data-chord-operations]').isHidden());
+        assert.equal(await page.getByText('Add notes across selected bars…',{exact:true}).count(),0);
+        const selectMusic = async kind => {
+            const panel = page.locator('#barAddChord');
+            if ((await panel.getAttribute('open')) === null) await panel.locator('summary').click();
+            await panel.locator('#barAddKind').selectOption(kind);
         };
-        await selectBars([1,3,2]);
-        assert.equal(await targetBars.textContent(),'Target bars 2, 3, 4');
-        await chord.locator('[data-fill-field=extra]').fill('F4');
-        await action('fill-review:2').click();
-        assert.match(await chord.locator('[data-fill-issue]').textContent(),/no matching fill onset in bar 4/i);
-        assert.equal(await action('fill-apply:2').count(),0);
-        await selectBars([1,2]);
-        assert.equal(await targetBars.textContent(),'Target bars 2, 3');
-        await chord.locator('[data-fill-field=extra]').fill('F4');
-        await action('fill-review:2').click();
-        assert.match(await chord.locator('[data-fill-review]').textContent(),/Bars 2, 3/);
-        const fillReview = chord.locator('[data-fill-review]');
-        const renderSpacing = () => fillReview.locator('.chart-guidance').first().evaluate(guide => {
-            const labels = [...guide.querySelectorAll('tr:last-child td:last-child .chart-text-strike')]
-                .map(strike=>strike.firstChild);
-            const [first,next] = labels.map(label => {
-                const range = document.createRange();
-                range.selectNodeContents(label);
-                return range.getBoundingClientRect();
-            });
-            return {first:labels[0].textContent,next:labels[1].textContent,gap:next.left-first.right};
-        });
-        const tablet = await renderSpacing();
-        assert.match(tablet.first,/^\([AF]{2}\)$/);
-        assert(tablet.next.length > 0 && tablet.gap > 0);
+        await selectMusic('notes');
+        assert(await chord.locator('[data-field=chord]').isHidden());
+        await page.locator('[data-chart-bar="2"]').click();
+        await chord.locator('[data-fill-editor] summary').click();
+        await action('fill-add:2').click();
+        const newFill = chord.getByRole('group',{name:'New timed note'});
+        await newFill.getByRole('textbox',{name:'Onset'}).fill('4');
+        await newFill.getByRole('textbox',{name:'Length'}).fill('.25');
+        await newFill.getByRole('textbox',{name:'Notes'}).fill('F4');
+        await newFill.getByRole('textbox',{name:'Notes'}).press('Tab');
+        await action('copy-music:notes:2:2').click();
+        await page.locator('[data-chart-bar="1"]').click();
+        await chord.locator('[data-fill-editor] summary').click();
+        await action('paste-music:notes:1').click();
+        assert.match(await page.locator('#studioMessage').textContent(),/Timed note pasted/);
+        assert.equal(await chord.getByRole('group',{name:'Timed note 3'}).getByRole('textbox',{name:'Notes'}).inputValue(),'F4');
+        await action('builder-multi').click();
+        await page.locator('[data-chart-bar="2"]').click();
+        await action('builder-multi').click();
         await page.setViewportSize({width:390,height:844});
-        assert((await renderSpacing()).gap > 0);
         assert(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth));
         await page.setViewportSize({width:768,height:1024});
         await page.evaluate(() => {
@@ -276,10 +256,6 @@ async function run() {
         await action('audition-bar').click();
         await expectBeatSpacing(1);
         await previewTempo.selectOption('target');
-        await action('fill-hear:2').click();
-        await page.waitForFunction(() => window.previewPitches.length > 0);
-        await stopPreview.click();
-        await action('fill-apply:2').click();
         assert.deepEqual(await stored(),stateBefore);
         await page.evaluate(() => { window.previewPitches.length = 0; });
         const chartBars = page.locator('#editorChartBody [data-chart-bar]');
@@ -396,14 +372,12 @@ async function run() {
         const midPlacement = page.locator('[data-event="1"]');
         const longPlacement = page.locator('[data-event="2"]');
         const showNotes = async event => {
+            await selectMusic('notes');
             if (!(await event.locator('[data-fill-editor]').evaluate(node=>node.open))) {
                 await event.getByText('Timed notes and fills',{exact:true}).click();
             }
         };
-        const acrossEmpty = firstPlacement.locator('[data-fill-across]');
-        await acrossEmpty.locator('summary').click();
-        await acrossEmpty.getByText('Add a timed note to this chord to use as the match.').waitFor();
-        assert(await acrossEmpty.getByRole('button',{name:'Review affected bars'}).isDisabled());
+        await selectMusic('notes');
         await showNotes(firstPlacement);
         assert(await firstPlacement.getByText('No timed notes yet',{exact:true}).isVisible());
         await action('fill-add:0').click();
@@ -416,8 +390,6 @@ async function run() {
         await newRow.getByRole('textbox',{name:'Notes'}).fill('A3');
         await newRow.getByRole('textbox',{name:'Notes'}).press('Tab');
 
-        assert(await acrossEmpty.getByRole('button',{name:'Review affected bars'}).isEnabled());
-        await acrossEmpty.locator('summary').click();
         const firstNote = firstPlacement.getByRole('group',{name:'Timed note 1',exact:true});
         await firstNote.getByRole('textbox',{name:'Notes'}).fill('A3 F4');
         await firstNote.getByRole('textbox',{name:'Notes'}).press('Tab');

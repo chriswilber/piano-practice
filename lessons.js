@@ -744,15 +744,12 @@ const Studio = (() => {
             ${field('length','Length','inputmode="decimal"')}
             ${field('notes','Notes','autocomplete="off" autocapitalize="characters"')}
             ${select('mode','Action',[['add','Add'],['replace','Replace']])}
-            <button type="button" class="alt" data-action="fill-remove:${index}:${key}" aria-label="Remove ${identifier.toLowerCase()}">Remove</button>
+            <div class="row">
+                <button type="button" class="alt" data-action="copy-music:notes:${index}:${key}" ${key === 'new' ? 'hidden' : ''}>Copy timed note</button>
+                <button type="button" class="alt" data-action="fill-remove:${index}:${key}" aria-label="Remove ${identifier.toLowerCase()}">Remove</button>
+            </div>
             <p data-timed-note-error class="chart-review" role="status" ${error ? '' : 'hidden'}>${esc(error)}</p>
         </div>`;
-    }
-
-    function figureChoices(event,item,{start,metre,withBar}) {
-        return (event.figures || []).map((figure,index) => [
-            index,figure.hand+' · '+M.onsetLabel(start+figure.offset,metre,withBar)+' · '+figurePitches(event,item,figure)
-        ]);
     }
 
     function refreshTimedNoteEditor(index) {
@@ -793,29 +790,6 @@ const Studio = (() => {
         host.querySelector('[data-action^="fill-add:"]').disabled = pending.has('new');
     }
 
-    function updateFillSources(panel) {
-        const item = editor.item;
-        const index = Number(panel.closest('[data-event]').dataset.event);
-        const source = panel.querySelector('[data-fill-field="source"]');
-        const review = panel.querySelector('[data-action^="fill-review:"]');
-        const unavailable = panel.querySelector('[data-fill-unavailable]');
-        let choices = [];
-        try {
-            const timing = timedNoteContext(index);
-            choices = figureChoices(cleanEvent(M.copy(timing.event),item),item,timing);
-            unavailable.textContent = 'Add a timed note to this chord to use as the match.';
-        } catch (error) {
-            unavailable.textContent = error.message;
-        }
-        source.innerHTML = options(choices,source.value);
-        source.disabled = review.disabled = !choices.length;
-        unavailable.hidden = Boolean(choices.length);
-    }
-
-    function fillTargetBars() {
-        return [...(editor.selectedBars?.size ? editor.selectedBars : [editor.chartBar || 0])].sort((a,b)=>a-b);
-    }
-
     function fillControls(index) {
         return `<details data-fill-editor><summary>Timed notes and fills</summary>
             <p data-timed-note-status class="chart-review" role="status"></p>
@@ -823,46 +797,12 @@ const Studio = (() => {
             <p data-timed-note-empty>No timed notes yet</p>
             <div data-timed-note-rows></div>
             ${button('Add timed notes','fill-add:'+index,true)}
+            ${pasteMusicButton('notes',index,'Paste timed note')}
         </details>`;
-    }
-
-    function addNotesAcrossBars(index) {
-        return `<details data-fill-across><summary>Add notes across selected bars…</summary>
-                <p><strong data-fill-targets aria-live="polite"></strong></p>
-                <p class="muted">Add notes alongside a matching timed note in each target bar. For example, add F3 to an existing right-hand A3.</p>
-                <div class="studio-grid">
-                    <label>Timed note to match<select data-fill-field="source" disabled></select></label>
-                    <label>Notes to add (e.g. F3)<input data-fill-field="extra"></label>
-                </div>
-                <p data-fill-unavailable class="muted" hidden></p>
-                <button type="button" class="alt" data-action="fill-review:${index}" disabled>Review affected bars</button>
-                <p data-fill-issue class="chart-review" role="status"></p>
-                <div data-fill-review aria-live="polite"></div>
-            </details>`;
-    }
-
-    function fillField(host,field) {
-        return host.querySelector('[data-fill-field="'+field+'"]').value.trim();
-    }
-
-    function refreshFillReview(control) {
-        const host = control.closest('[data-fill-across]');
-        host.querySelector('[data-fill-review]').replaceChildren();
-        host.querySelector('[data-fill-issue]').textContent = '';
-    }
-
-    function editDraftEvent(target,source) {
-        Object.assign(target,source);
-        if (!source.voicing) delete target.voicing;
-        for (const field of ['rawChord','rawInversion','rawPitches','rawLHVoicing','rawLHPitches','rawBassMode','rawBassNotes','rawBassRhythm','rawBassLength','rawHarmonyChanges','rawDurationUnit','rawDurationAmount','techniqueOffset']) delete target[field];
     }
 
     function figureForm(index) {
         return $('partForm')?.querySelector('[data-event="'+index+'"] [data-fill-editor]');
-    }
-
-    function fillAcrossForm(index) {
-        return $('partForm').querySelector('[data-event="'+index+'"] [data-fill-across]');
     }
 
     function refreshTimedNotes() {
@@ -908,7 +848,10 @@ const Studio = (() => {
             pending.delete(key);
             row.dataset.timedNote = figureIndex;
             row.setAttribute('aria-label','Timed note '+(figureIndex+1));
-            const remove = row.querySelector('button');
+            const copy = row.querySelector('[data-action^="copy-music:"]');
+            copy.dataset.action = 'copy-music:notes:'+index+':'+figureIndex;
+            copy.hidden = false;
+            const remove = row.querySelector('[data-action^="fill-remove:"]');
             remove.dataset.action = 'fill-remove:'+index+':'+figureIndex;
             remove.setAttribute('aria-label','Remove timed note '+(figureIndex+1));
             row.querySelector('[data-note-field="onset"]').value = M.onsetLabel(timing.start+offset,timing.metre,timing.withBar);
@@ -942,61 +885,65 @@ const Studio = (() => {
         updateEstimate();
     }
 
-    function reviewFill(index,command) {
+    let musicalClipboard;
+    const chordCopyFields = ['chord','bass','bassOctave','bassPart','octave','inversion','lhInversion',
+        'custom','voicing','lh','rh','phase','carry'];
+
+    function pasteMusicButton(kind,index,label) {
+        return `<button type="button" class="alt" data-action="paste-music:${kind}:${index}"
+            ${musicalClipboard?.kind === kind ? '' : 'disabled'}>${label}</button>`;
+    }
+
+    function copyMusic(kind,index,entry) {
         requireCompleteTimedNotes();
+        const {item} = editor;
+        const chord = cleanEvent(M.copy(timedNoteContext(index).event),item);
+        let value;
+        if (kind === 'chord') {
+            value = Object.fromEntries(chordCopyFields.filter(field => Object.hasOwn(chord,field))
+                .map(field => [field,chord[field]]));
+        } else if (kind === 'notes') {
+            const note = chord.figures[entry];
+            const base = figureBase(chord,item,note.hand);
+            value = {...note,notes:note.notes.map(pitch => pitch+base)};
+        } else value = chord.techniques[entry];
+        musicalClipboard = {kind,value};
+        for (const target of $('partForm').querySelectorAll('[data-action^="paste-music:"]'))
+            target.disabled = !target.dataset.action.startsWith('paste-music:'+kind+':');
+        msg({chord:'Chord copied.',technique:'Technique copied.',notes:'Timed note copied.'}[kind]);
+    }
+
+    function pasteMusic(kind,index) {
+        requireCompleteTimedNotes();
+        M.need(musicalClipboard?.kind === kind,'Copy a musical item of this type first.');
         const {item,variation,part} = editor;
-        const host = fillAcrossForm(index);
         const draft = cleanLesson(item);
-        const chart = editorChartModel();
-        const sections = draft.variations[variation].sections;
-        const events = sections.flatMap(section => section.events);
-        const sourceIndex = sections.slice(0,part).reduce((sum,section) => sum+section.events.length,0)+index;
-        const selected = fillField(host,'source');
-        const source = selected && events[sourceIndex].figures?.[Number(selected)];
-        M.need(source,'Choose a timed note to match.');
-        const onset = chart.score.events[sourceIndex].start + source.offset;
-        const barLength = chart.score.metre.bar;
-        const position = onset % barLength;
-        const pitches = fillField(host,'extra').split(/\s+/).filter(Boolean).map(note => M.parseNote(note,true));
-        M.need(pitches.length,'Enter at least one extra note.');
-        const bars = fillTargetBars();
-        const attacks = M.hits(chart.score);
-        const additions = bars.map(bar => {
-            const tick = bar*barLength + position;
-            const eventIndex = chart.score.events.findIndex(event => event.start <= tick && tick < event.end);
-            M.need(eventIndex >= 0,'The fill falls outside bar '+(bar+1)+'.');
-            const event = events[eventIndex];
-            const offset = tick-chart.score.events[eventIndex].start;
-            M.need(event.figures?.some(figure => figure.hand === source.hand && figure.offset === offset &&
-                figure.mode === source.mode && figure.ticks === source.ticks), 'No matching fill onset in bar '+(bar+1)+'.');
-            const base = figureBase(event,draft,source.hand);
-            const shift = chart.score.events[eventIndex].rhRoot-M.eventNotes(event,draft,draft.key).rhRoot;
-            M.need(new Set(pitches).size === pitches.length && pitches.every(pitch => !attacks.some(hit =>
-                hit.hand === source.hand.toLowerCase() && hit.tick <= tick && tick < hit.end && hit.notes.includes(pitch+shift))),
-                'An extra note is repeated or already plays at this onset in bar '+(bar+1)+'.');
-            const figure = {id:uid(),hand:source.hand,mode:'add',offset,ticks:source.ticks,notes:pitches.map(pitch=>pitch-base)};
-            event.figures.push(figure);
-            return eventIndex;
-        });
-        const updated = editorChartModel(draft);
-        if (command === 'fill-hear') {
-            return auditionDraft(updated,{first:bars[0],last:Math.min(bars.at(-1)+1,updated.measures.length-1)});
+        const events = draft.variations[variation].sections[part].events;
+        const chord = events[index];
+        const value = M.copy(musicalClipboard.value);
+        if (kind === 'chord') {
+            const updated = {...chord};
+            for (const field of chordCopyFields) delete updated[field];
+            Object.assign(updated,value);
+            for (const figure of updated.figures || []) {
+                const shift = figureBase(chord,item,figure.hand)-figureBase(updated,item,figure.hand);
+                figure.notes = figure.notes.map(pitch => pitch+shift);
+            }
+            events[index] = updated;
+        } else if (kind === 'technique') {
+            (chord.techniques ||= []).push({...value,id:uid()});
+        } else {
+            const base = figureBase(chord,item,value.hand);
+            (chord.figures ||= []).push({...value,id:uid(),notes:value.notes.map(pitch => pitch-base)});
         }
-        if (command === 'fill-review') {
-            ChordChart.prepareGuidance(updated);
-            host.querySelector('[data-fill-review]').innerHTML = `<p>Bars ${bars.map(bar=>bar+1).join(', ')} · beat
-                ${M.onsetLabel(position,chart.score.metre)} · ${source.hand} · ${esc(fillField(host,'extra'))}</p>
-                ${bars.map(bar => '<div class="chart-guidance">'+ChordChart.guidance(updated,bar)+'</div>').join('')}
-                ${button('Hear proposed passage','fill-hear:'+index,true)}
-                ${button('Apply to these bars','fill-apply:'+index)}`;
-            return;
-        }
-        const live = item.variations[variation].sections.flatMap(section => section.events);
-        for (const eventIndex of additions) editDraftEvent(live[eventIndex],events[eventIndex]);
-        const notesOpen = figureForm(index).open;
+        editorChartModel(draft);
+        const live = item.variations[variation].sections[part].events;
+        live[index] = events[index];
         draw();
-        figureForm(index).open = notesOpen;
-        fillAcrossForm(index).open = true;
+        const row = $('partForm').querySelector('[data-event="'+index+'"]');
+        const details = row.querySelector({chord:'[data-chord-accompaniment]',technique:'[data-chord-operations]',notes:'[data-fill-editor]'}[kind]);
+        details.open = true;
+        msg({chord:'Chord pasted into this span.',technique:'Technique pasted.',notes:'Timed note pasted.'}[kind]);
     }
 
     function usesFixedChordRange(item,variation,part) {
@@ -1282,9 +1229,9 @@ const Studio = (() => {
         return `<div id="partForm">
             <h3 id="builderBarHeading">Selected bar</h3>
             <p id="chordDurationSummary" class="muted"></p>
-            <details id="barAddChord"><summary>Add to this bar</summary>
+            <details id="barAddChord" ${editor.barAddKind && editor.barAddKind !== 'chord' ? 'open' : ''}><summary>Add to this bar</summary>
                 <label>What to add <select id="barAddKind">
-                    ${options([['chord','Chord'],['technique','Technique'],['notes','Timed notes or fill']],'chord')}
+                    ${options([['chord','Chord'],['technique','Technique'],['notes','Timed notes or fill']],editor.barAddKind || 'chord')}
                 </select></label>
                 <div data-bar-add-chord><div class="studio-grid">
                     <label>Starts at<input data-insert-onset placeholder="e.g. 4 or 4&"></label>
@@ -1303,7 +1250,7 @@ const Studio = (() => {
                 const bar = M.metres[item.metre].bar;
                 const unit = event.rawDurationUnit ?? event.durationUnit ?? (event.ticks % bar === 0 ? 'bars' : 'beats');
                 const amount = event.rawDurationAmount ?? event.durationAmount ?? event.ticks / (unit === 'bars' ? bar : unit === 'beats' ? M.units[item.beatUnit] : M.units[unit] || 1);
-                return `<fieldset data-event="${i}" hidden><legend data-event-label>Chord</legend><div class="studio-grid">
+                return `<fieldset data-event="${i}" hidden><legend data-event-label>Chord</legend><div data-music-editor="chord"><div class="studio-grid">
                     ${chordPicker('chord','Chord symbol',event.rawChord ?? (event.chord.root + event.chord.quality),'chord-options-'+i)}
                     </div><details data-chord-accompaniment><summary>Accompaniment and voicing</summary>
                     <div class="studio-grid">
@@ -1330,17 +1277,24 @@ const Studio = (() => {
                         ${button('Remove harmonic change','harmony-remove:'+i+':'+j,true)}
                     </div>`).join('')}
                     </details>` : ''}
-                    <details data-chord-operations><summary>Techniques and chord operations</summary>
-                    <div data-technique-octave></div>
-                    ${(event.techniques || []).map((a,j)=>`<p>${esc(M.get(current().techniques || [],a.technique)?.name || a.technique)} · tick ${a.offset} ${button('Remove technique','remove-technique:'+i+':'+j,true)}</p>`).join('')}
-                    ${input('techniqueOffset','Technique start (ticks from chord start)',event.techniqueOffset ?? 0,'number','min="0"')}
-                    ${button('Apply technique','apply-technique:'+i,true)}
+                    <details><summary>Chord operations</summary>
+                    ${button('Copy chord','copy-music:chord:'+i,true)}
+                    ${pasteMusicButton('chord',i,'Paste chord here')}
                     ${button('Play this chord','audition-chord:' + i,true)}
                     ${button('Move up','event-up:' + i,true)} ${button('Move down','event-down:' + i,true)}
                     ${button('Duplicate span','event-copy:' + i,true)} ${button('Remove span','event-remove:' + i,true)}
-                    </details>
-                    ${fillControls(i)}
-                    ${addNotesAcrossBars(i)}
+                    </details></div>
+                    <section data-music-editor="technique" hidden>
+                    <details data-chord-operations><summary>Techniques</summary>
+                    <div data-technique-octave></div>
+                    ${(event.techniques || []).map((a,j)=>`<p>${esc(M.get(current().techniques || [],a.technique)?.name || a.technique)} · tick ${a.offset}
+                        ${button('Copy technique','copy-music:technique:'+i+':'+j,true)}
+                        ${button('Remove technique','remove-technique:'+i+':'+j,true)}</p>`).join('')}
+                    ${input('techniqueOffset','Technique start (ticks from chord start)',event.techniqueOffset ?? 0,'number','min="0"')}
+                    ${button('Apply technique','apply-technique:'+i,true)}
+                    ${pasteMusicButton('technique',i,'Paste technique')}
+                    </details></section>
+                    <section data-music-editor="notes" hidden>${fillControls(i)}</section>
                     </fieldset>`;
             }).join('')}
             <details data-pedal-editor><summary>Sustain pedal</summary>
@@ -1447,17 +1401,20 @@ const Studio = (() => {
             if (event.target.id === 'practiceRhythmChoices' && event.target.isConnected) {
                 editor.practiceRhythmsOpen = event.target.open;
             }
-            if (event.target.matches('[data-fill-across][open]')) updateFillSources(event.target);
             if (event.target.matches('[data-fill-editor][open]')) {
                 refreshTimedNoteEditor(Number(event.target.closest('[data-event]').dataset.event));
             }
         },true);
+        if ($('barAddChord')) showBarAddFields(editor.barAddKind || 'chord');
         updateChordPreviews();
         updateChartEditor();
         refreshTimedNotes();
         host.onchange = event => {
             if (event.target.closest('#editorMusicalPreview, #studioPreview')) return;
-            if (event.target.id === 'barAddKind') return showBarAddFields(event.target.value);
+            if (event.target.id === 'barAddKind') {
+                editor.barAddKind = event.target.value;
+                return showBarAddFields(editor.barAddKind);
+            }
             if (event.target.id === 'builderPreviewTempo') {
                 editor.previewTempo = event.target.value;
                 return $('editorMusicalPreview').querySelector('[data-action="stop"]')?.click();
@@ -1474,7 +1431,6 @@ const Studio = (() => {
                 }
                 return;
             }
-            if (event.target.matches('[data-fill-field]')) return refreshFillReview(event.target);
             if (event.target.matches('[data-note-field]')) return changeTimedNote(event.target);
             if (event.target.matches('[data-pedal-field]')) return editPedalControl(event.target);
 
@@ -1516,7 +1472,6 @@ const Studio = (() => {
         };
         host.oninput = event => {
             if (event.target.closest('#editorMusicalPreview, #studioPreview')) return;
-            if (event.target.matches('[data-fill-field]')) return refreshFillReview(event.target);
             if (event.target.matches('[data-pedal-field=onset]')) return editPedalControl(event.target,false);
             if (event.target.matches('[data-chord-picker] input')) {
                 showChordChoices(event.target);
@@ -1752,10 +1707,6 @@ const Studio = (() => {
     function updateChartEditor(keepControls = false) {
         const host = $('editorChartBody');
         if (!host) return;
-        $('partForm')?.querySelectorAll('[data-fill-across]').forEach(panel => {
-            refreshFillReview(panel);
-            if (panel.open) updateFillSources(panel);
-        });
         const preview = $('editorMusicalPreview');
         if (preview?.querySelector('[data-action]')) {
             stopDemo();
@@ -1783,11 +1734,6 @@ const Studio = (() => {
         chart.variationIndex = editor.variation;
         editor.liveChart = chart;
         editor.chartBar = Math.min(editor.chartBar || 0,chart.measures.length-1);
-        const targets = fillTargetBars();
-        const targetText = 'Target '+(targets.length === 1 ? 'bar ' : 'bars ')+targets.map(i=>i+1).join(', ');
-        $('partForm')?.querySelectorAll('[data-fill-targets]').forEach(label => {
-            if (label.textContent !== targetText) label.textContent = targetText;
-        });
         const measure = chart.measures[editor.chartBar];
         const spans = [...new Set(measure.segments.map(segment => segment.harmony.spanIndex))];
         const choices = spans.map(index => {
@@ -1890,6 +1836,8 @@ const Studio = (() => {
 
     function showBarAddFields(kind) {
         const panel = $('barAddChord');
+        for (const fields of $('partForm').querySelectorAll('[data-music-editor]'))
+            fields.hidden = fields.dataset.musicEditor !== kind;
         panel.querySelector('[data-bar-add-chord]').hidden = kind !== 'chord';
         panel.querySelector('[data-bar-add-other]').hidden = kind === 'chord';
         for (const button of panel.querySelectorAll('[data-action^="bar-add-music:"]'))
@@ -2273,7 +2221,7 @@ const Studio = (() => {
     }
 
     function editAction(action) {
-        const [command,first,second] = action.split(':');
+        const [command,first,second,third] = action.split(':');
         const {kind,item} = editor;
         const i = Number(first);
         const returnView = kind === 'allowances' ? 'plans' : kind;
@@ -2302,16 +2250,8 @@ const Studio = (() => {
             row.querySelector('[data-field="techniqueOffset"]').focus();
             return;
         }
-        if (['fill-review','fill-hear','fill-apply'].includes(command)) {
-            const host = fillAcrossForm(i);
-            host.querySelector('[data-fill-issue]').textContent = '';
-            try { return reviewFill(i,command); }
-            catch (error) {
-                host.querySelector('[data-fill-review]').replaceChildren();
-                host.querySelector('[data-fill-issue]').textContent = error.message;
-                return;
-            }
-        }
+        if (command === 'copy-music') return copyMusic(first,Number(second),Number(third));
+        if (command === 'paste-music') return pasteMusic(first,Number(second));
         if (command === 'fill-add') return addTimedNote(i);
         if (command === 'fill-remove') return removeTimedNote(i,second);
         if (command === 'permit-rhythm') {
@@ -2625,7 +2565,7 @@ const Studio = (() => {
             const controls = activeEditor
                 ? [...$('studioFields').querySelectorAll('textarea,input:not([type=checkbox])')]
                     .map((control,index) => [index,control.value]) : draft.recoveryControls || [];
-            const controlLayout = kind === 'lessons' && activeEditor ? 'bar-add-kind-and-contextual-octave' : draft.controlLayout;
+            const controlLayout = kind === 'lessons' && activeEditor ? 'contextual-musical-editors' : draft.controlLayout;
             return [recoveryId,{kind,item,base,recoveryId,variation,part,area,chartBar,layoutDraft,pending,controls,controlLayout}];
         }));
     }
@@ -2649,7 +2589,7 @@ const Studio = (() => {
         }
         draw();
         // Earlier lesson layout checkpoints used input positions from inside each chord.
-        if (draft.kind === 'lessons' && draft.controlLayout !== 'bar-add-kind-and-contextual-octave') return;
+        if (draft.kind === 'lessons' && draft.controlLayout !== 'contextual-musical-editors') return;
         const inputs = $('studioFields').querySelectorAll('textarea,input:not([type=checkbox])');
         for (const [index,value] of controls) if (inputs[index]) inputs[index].value = value;
     }

@@ -11,14 +11,24 @@ async function run() {
         page.on('pageerror',error => errors.push(error.message));
         await page.goto(process.env.BUILDER_TEST_URL || 'http://localhost:8766');
         const name = 'Independent hand voicings';
-        await page.evaluate(() => {
+        await page.evaluate(async () => {
             const rhythm = (id,hand,unit,notation) => ({id,name:id,description:'',hand,metre:'4/4',
                 unit,notation,bars:1,sizes:[],accents:[],archived:false});
             const rhythms = [...data.music.rhythms,
                 rhythm('Offbeat notes','LH','quaver','. * . * . * . *'),
                 rhythm('Crotchet chords','RH','crotchet','* * * *'),
                 rhythm('Alternate LH notes','LH','crotchet','1 2 (1+2) .')];
-            commitData({...data,music:{...data.music,rhythms}});
+            const starter = await fetch('./content/studio-v1.json').then(response => response.json());
+            const example = starter.lessons.find(lesson => lesson.id === 'lesson-harmonic-timeline');
+            example.name = 'Technique clipboard fixture';
+            const [first,second] = example.variations[0].sections[0].events;
+            first.chord = second.chord = {root:'C',quality:''};
+            second.bass = '';
+            first.techniques = [{id:'source-technique',technique:'finger-test',hand:'RH',offset:24,ticks:24}];
+            const technique = {id:'finger-test',name:'Finger test',lesson:example.id,category:'',description:'',
+                instructions:'',purpose:'',ticks:24,qualities:[''],inversions:[0],hand:'RH',
+                notes:[{offset:0,ticks:24,interval:4,finger:2}]};
+            commitData({...data,music:{...data.music,rhythms,lessons:[example],techniques:[technique]}});
             go('Lesson library');
             window.attacks = [];
             PianoInstrument.prepare = async () => ({
@@ -26,6 +36,22 @@ async function run() {
             });
         });
         const action = name => page.locator('button[data-action="'+name+'"]:visible');
+        const menu = page.getByRole('button',{name:'More actions for Technique clipboard fixture',exact:true});
+        await menu.click();
+        await menu.locator('..').getByRole('menuitem',{name:'Edit',exact:true,includeHidden:true}).evaluate(button => button.click());
+        const picker = page.locator('#barAddChord');
+        await picker.locator('summary').click();
+        await picker.locator('#barAddKind').selectOption('technique');
+        await action('bar-add-music:technique').click();
+        await action('copy-music:technique:0:0').click();
+        await picker.locator('#barAddTarget').selectOption('1');
+        await action('bar-add-music:technique').click();
+        await action('paste-music:technique:1').click();
+        await action('save-exit').click();
+        const applications = await page.evaluate(() => data.music.lessons[0].variations[0].sections[0].events
+            .map(event => event.techniques[0]));
+        assert.notEqual(applications[0].id,applications[1].id);
+        assert.deepEqual({...applications[1],id:applications[0].id},applications[0]);
         await action('new').click();
         await page.getByRole('textbox',{name:'Lesson name',exact:true}).fill(name);
         await page.locator('#barAddChord summary').click();
@@ -34,6 +60,13 @@ async function run() {
         await action('event-insert').click();
         const chord = index => page.locator('#partForm [data-event="'+index+'"]');
         const field = (index,name) => chord(index).locator('[data-field='+name+']');
+        await chord(0).getByText('Chord operations',{exact:true}).click();
+        await action('copy-music:chord:0').click();
+        await chord(1).getByText('Chord operations',{exact:true}).click();
+        await action('paste-music:chord:1').click();
+        assert.equal(await field(1,'chord').inputValue(),'C');
+        assert.equal(await field(1,'amount').inputValue(),'1');
+
         async function voice(index,symbol,left,right,lhRhythm,rhRhythm) {
             const accompaniment = chord(index).locator('[data-chord-accompaniment]');
             if ((await accompaniment.getAttribute('open')) === null) await accompaniment.locator('summary').click();
@@ -63,6 +96,7 @@ async function run() {
         await action('bar-add-music:technique').click();
         assert(await chord(0).locator('[data-chord-operations][open]').isVisible());
         assert(await chord(0).locator('[data-technique-octave] [data-field=octave]').isVisible());
+        await addMusic.getByRole('combobox',{name:'What to add'}).selectOption('chord');
         await field(0,'bassMode').selectOption('custom');
         await field(0,'bassNotes').fill('C2');
         await field(0,'bassRhythm').selectOption('@block');
