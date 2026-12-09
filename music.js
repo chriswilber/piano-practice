@@ -451,11 +451,18 @@ const Music = (() => {
                     hand === 'lh' && event.bassPart?.followHand && !notes.explicitLH ? '' : event[hand] || (hand === 'lh' && event.bassPart ? '' : inherited);
                 const rhythmId = stage.mode === 'block' ? '' : assigned;
                 const rhythm = rhythmId && rhythmId !== '@block' ? get(rhythms,rhythmId) : null;
-                need(!rhythmId || rhythmId === '@block' || rhythm, 'Missing rhythm: ' + rhythmId);
-                compatible(rhythm,hand.toUpperCase(),lesson.metre,lane === 'bass' ?
-                    {lh:notes.bassNotes,explicitLH:event.bassPart.notes !== undefined} : notes,event.chord.quality);
-                need(lane !== 'bass' || !rhythm || !event.bassPart.ticks,
-                    'Choose Play bass notes once to enter a bass hold.');
+                try {
+                    need(!rhythmId || rhythmId === '@block' || rhythm, 'Missing rhythm: ' + rhythmId);
+                    compatible(rhythm,hand.toUpperCase(),lesson.metre,lane === 'bass' ?
+                        {lh:notes.bassNotes,explicitLH:event.bassPart.notes !== undefined} : notes,event.chord.quality);
+                    need(lane !== 'bass' || !rhythm || !event.bassPart.ticks,
+                        'Choose Play bass notes once to enter a bass hold.');
+                } catch (error) {
+                    const bar = Math.floor(sourceStart/metre.bar)+1;
+                    const beat = onsetLabel(sourceStart%metre.bar,metre);
+                    const role = lane === 'bass' ? 'bass' : hand === 'rh' ? 'right hand' : 'left hand';
+                    throw Error(`Bar ${bar}, beat ${beat} · ${notes.name} · ${role}: ${error.message}`);
+                }
                 patterns[lane] = rhythm;
             }
             const applied = stage.mode === 'block' ? {figures:[],windows:[]} : techniqueFigures(event,notes,lesson.techniqueDefinitions);

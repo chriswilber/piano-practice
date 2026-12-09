@@ -126,7 +126,7 @@ async function run() {
         assert.equal(await page.evaluate(() => scrollY),beforeChange);
         await permittedLeft.selectOption(originalAllowed);
         await action('builder-area:music').click();
-        const openingChord = page.locator('#partForm [data-event]:visible');
+        const openingChord = page.locator('#partForm [data-event="0"]');
         const preview = openingChord.locator('[data-chord-preview]');
         const fields = openingChord.locator('[data-chord-accompaniment]');
         const issue = openingChord.locator('[data-chord-error]');
@@ -169,7 +169,16 @@ async function run() {
         await chord.locator('[data-field=chord]').press('Tab');
         assert.match(await page.locator('#builderChartError').textContent(),/Unsupported chord/);
         assert.equal(await page.locator('#editorChartBody [data-chart-bar]').count(),4);
+        await page.locator('#editorChartBody [data-chart-bar="2"]').click();
+        assert.equal(await page.locator('#builderBarHeading').textContent(),'Bar 3');
+        assert.equal(await chord.locator('[data-field=chord]').inputValue(),'F');
+        await action('builder-bar:delete').click();
+        assert.equal(await page.locator('#editorChartBody [data-chart-bar]').count(),3);
+        assert.match(await page.locator('#builderChartError').textContent(),/Unsupported chord/);
+        await page.locator('#editorChartBody [data-chart-bar="1"]').click();
+        assert.equal(await chord.locator('[data-field=chord]').inputValue(),'%');
         await chord.locator('[data-field=chord]').fill('F');
+        assert.equal(await page.locator('#builderChartError').textContent(),'');
         await action('cancel').click();
         assert.deepEqual(await stored(),stateBefore);
 

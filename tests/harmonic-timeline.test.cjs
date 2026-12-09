@@ -313,3 +313,12 @@ test('each hand selects pitches independently while a fingered bass and one peda
     next.voicing.rh = [];
     assert.deepEqual(serial(M.hits(M.resolve(stage,lesson,rhythms)).filter(hit => hit.tick >= 384 && hit.hand === 'rh')),[]);
 });
+
+test('rhythm validation identifies the arrangement bar, beat and part', () => {
+    const {lesson,stage,span} = fixture();
+    span.rh = 'three-notes-only';
+    const rhythm = {id:span.rh,name:'Three notes only',hand:'RH',metre:'4/4',unit:'crotchet',
+        bars:1,notation:'* * * *',accents:[],sizes:[3]};
+    assert.throws(() => M.resolve(stage,lesson,[rhythm]),
+        /Bar 1, beat 1 · Cadd9 · right hand: Three notes only: incompatible voicing size/);
+});

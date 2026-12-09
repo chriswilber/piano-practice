@@ -5,6 +5,10 @@
 [Agreed principles](design/persistence-and-recovery.md). After immediate lesson builder priority, audit recovery, design local checkpoints and common status, abstract persistence, then evaluate optional cloud provider. Implementation not yet authorised; coordinate draft lifecycle with builder.
 
 
+## Release 90 — keep draft bars editable during a validation error (9 December 2026)
+
+The chart editor uses draft durations to navigate and edit bars while a musical validation error blocks preview. A last valid chart can remain visible while the editor shows the selected draft bar. Rhythm errors identify the bar, beat, chord and part.
+
 ## Release 89 — separate musical editors and copy individual items (9 December 2026)
 
 Choose Chord, Technique, or Timed notes or fill in **Add to this bar** to show the relevant editor for the selected bar. Copy and paste a single chord, applied technique or timed note. A chord paste uses the destination span’s existing timing and keeps its techniques and timed notes. Technique and timed-note pastes preserve their offset from the chord start and get a fresh identity. The timed-note pitches retain their octaves when pasted onto another harmony.
