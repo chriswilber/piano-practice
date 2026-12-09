@@ -369,7 +369,15 @@ const ChordChart = (() => {
                     }
                     const labels=[...new Set([tick,...attacks.map(g=>g.tick)])].sort((a,b)=>a-b);
                     const subdivision=t=>{const part=(t%score.metre.beat)/score.metre.beat;return part===0?beatLabel(t,score.metre):part===.25?'e':part===.5?'&':part===.75?'a':part===1/3?'la':part===2/3?'li':String(Math.round(part*1000)/1000);};
-                    body='<div class="chart-compact-figure" style="width:'+width+'em">'+lanes.map(l=>'<div class="chart-text-lane">'+l.items.join('')+'</div>').join('')+'<div class="chart-text-labels">'+labels.map(t=>'<span style="left:'+percent(t)+'%">'+esc(subdivision(t))+'</span>').join('')+'</div></div>'+hintLine;
+                    if (width > 10 && !relevant.some(held)) {
+                        body = '<div class="chart-wrapped-strikes">'+attacks.map(group =>
+                            '<span class="chart-wrapped-strike"><span class="chart-group" '+attrs(group)+'>'+
+                            esc(group.notes.length > 1 ? '('+displayNotes(group).join('')+')' : displayNotes(group)[0])+
+                            '</span><span class="chart-subdivision-label">'+esc(subdivision(group.tick))+'</span></span>'
+                        ).join('')+'</div>'+hintLine;
+                    } else {
+                        body='<div class="chart-compact-figure" style="width:'+width+'em">'+lanes.map(l=>'<div class="chart-text-lane">'+l.items.join('')+'</div>').join('')+'<div class="chart-text-labels">'+labels.map(t=>'<span style="left:'+percent(t)+'%">'+esc(subdivision(t))+'</span>').join('')+'</div></div>'+hintLine;
+                    }
                 } else {
                     body=attacks.map(g=>'<span class="chart-group" '+attrs(g)+'>'+ esc(g.notes.length>1?'('+displayNotes(g).join('')+')':displayNotes(g)[0])+'</span>').join(' ')||'<span title="'+(groups.length?'Previous note continues':'No new strike')+'">–</span>';
                 }

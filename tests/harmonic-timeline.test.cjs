@@ -392,7 +392,8 @@ test('a movable fill extends a section independently of its last chord', () => {
     assert.equal(M.hits(score).find(hit => hit.bassPart).end,384);
     const chart = Chart.make(score,variation,lesson.key);
     Chart.prepareGuidance(chart);
-    assert.match(Chart.guidance(chart,0),/\(F₃A₃\).*B♭₃.*B₃/s);
+    const guidance = Chart.guidance(chart,0);
+    assert.match(guidance,/chart-wrapped-strikes.*\(F₃A₃\).*B♭₃.*data-from="336" data-to="384">B₃<\/span><span class="chart-subdivision-label">&(?:amp;)?<\/span>/s);
     assert.deepEqual(serial(M.passage(score,288,384).playbackHits.filter(hit => hit.mode === 'add').map(hit => [hit.tick,hit.notes])),
         [[0,[53,57]],[24,[58]],[48,[59]]]);
     section.fills[0].offset = 312;
