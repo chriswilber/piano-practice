@@ -1329,6 +1329,7 @@ const Studio = (() => {
                 <input data-field="${pitchesField}" aria-label="${left ? 'Left-hand notes with octaves' : 'Custom notes with octaves'}"
                     value="${esc((left ? event.rawLHPitches : event.rawPitches) ?? text)}" placeholder="${left ? 'C3 G3' : 'E4 D5'}">
             </label>
+            <div data-voicing-octave hidden></div>
             ${lessonRhythmSelect(hand,(left ? 'Left' : 'Right')+'-hand rhythm','event-'+index)}
         </div>`;
     }
@@ -1394,9 +1395,6 @@ const Studio = (() => {
                     <div class="studio-grid">
                     ${hands.map(hand => handVoicingControls(event,item,hand,i)).join('')}
                     </div>${bassPartControls(event,item)}<div class="studio-grid voicing-grid">
-                    <div data-voicing-octave>
-                        ${input('octave','Voicing root octave',event.octave,'number','min="0" max="8"')}
-                    </div>
                     ${input('amount','Chord duration',amount,'number','min=".001" step="any"')}
                     ${sel('unit','Duration unit',durations,unit)}
                     ${sel('phase','Rhythm phase',[['restart','Restart at span start'],['continue','Continue active pattern']],event.phase)}
@@ -1424,7 +1422,9 @@ const Studio = (() => {
                     </details></div>
                     <section data-music-editor="technique" hidden>
                     <details data-chord-operations><summary>Techniques</summary>
-                    <div data-technique-octave></div>
+                    <div data-technique-octave>
+                        ${input('octave','Technique and timed-note reference octave',event.octave,'number','min="0" max="8"')}
+                    </div>
                     ${(event.techniques || []).map((a,j)=>`<p>${esc(M.get(current().techniques || [],a.technique)?.name || a.technique)} · tick ${a.offset}
                         ${button('Copy technique','copy-music:technique:'+i+':'+j,true)}
                         ${button('Remove technique','remove-technique:'+i+':'+j,true)}</p>`).join('')}
@@ -2234,21 +2234,21 @@ const Studio = (() => {
         const lastValid = editor.chordSummaries ||= new WeakMap();
         for (const row of host.querySelectorAll('[data-event]')) {
             const draft = events[Number(row.dataset.event)];
-            const handControls = [...row.querySelectorAll('[data-hand-voicing]')];
-            const modes = handControls.map(hand => {
+            const octave = row.querySelector('[data-field="octave"]').closest('label');
+            const techniqueOctave = row.querySelector('[data-technique-octave]');
+            const generatedSlots = [...row.querySelectorAll('[data-hand-voicing]')].flatMap(hand => {
                 const mode = hand.querySelector('[data-field]').value;
                 hand.querySelector('[data-explicit-pitches]').hidden = mode !== 'custom';
-                return mode;
+                return mode === 'custom' || mode === 'rest' ? [] : [hand.querySelector('[data-voicing-octave]')];
             });
-            const generated = modes.some(mode => mode !== 'custom' && mode !== 'rest');
-            const octave = row.querySelector('[data-field="octave"]').closest('label');
-            const voicingOctave = row.querySelector('[data-voicing-octave]');
-            const techniqueOctave = row.querySelector('[data-technique-octave]');
-            const destination = generated ? voicingOctave : techniqueOctave;
-            if (octave.parentElement !== destination) destination.append(octave);
-            octave.firstChild.textContent = generated ? 'Voicing root octave' : 'Technique and timed-note reference octave';
-            voicingOctave.hidden = !generated;
-            techniqueOctave.hidden = generated;
+            const destination = generatedSlots[0] ?? techniqueOctave;
+            if (octave.parentElement !== destination) {
+                octave.parentElement.hidden = true;
+                destination.append(octave);
+            }
+            octave.firstChild.textContent = generatedSlots.length === 2 ? 'Shared voicing root octave' :
+                generatedSlots.length === 1 ? 'Voicing root octave' : 'Technique and timed-note reference octave';
+            destination.hidden = false;
             const bass = row.querySelector('[data-bass-part]');
             const mode = bass.querySelector('[data-field="bassMode"]').value;
             bass.querySelector('[data-bass-preset]').hidden = mode !== 'preset';
