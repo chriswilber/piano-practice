@@ -1020,6 +1020,45 @@ const Studio = (() => {
         row.scrollIntoView({block:'start'});
     }
 
+    function moveChordStart(index,control) {
+        requireCompleteTimedNotes();
+        const {item,chartBar = 0} = editor;
+        const {start,end,metre,arrangementRemaining} = timedNoteContext(index);
+        const events = item.variations[editor.variation].sections[editor.part].events;
+        const barStart = chartBar*metre.bar;
+        const tick = barStart+timedNoteOnset(control.value.trim(),
+            {start:barStart,end:barStart+metre.bar,metre,withBar:false});
+        const previous = events[index-1];
+        M.need(previous && start >= barStart && start < barStart+metre.bar,
+            'Select the bar where this chord starts.');
+        if (tick === start) return;
+        const previousStart = start-draftDuration(previous,item).ticks;
+        M.need(tick > previousStart && tick < end,
+            'Choose an onset after the preceding chord starts and before this chord ends.');
+        const resized = [previous,events[index]].map((chord,position) => {
+            const event = cleanEvent(M.copy(chord),item);
+            event.ticks = position ? end-tick : tick-previousStart;
+            delete event.durationAmount;
+            delete event.durationUnit;
+            M.need(!(event.figures || []).some(figure => figure.offset >= event.ticks ||
+                (figure.mode === 'replace' && figure.offset+figure.ticks > event.ticks)) &&
+                !(event.techniques || []).some(technique => technique.offset+technique.ticks > event.ticks) &&
+                !(event.chartHints || []).some(hint => (hint.offset ?? 0) >= event.ticks),
+                'That onset would cut off a fill, technique or chart hint. Adjust it before moving the chord.');
+            M.harmonyChanges(event);
+            if (position) {
+                const remaining = arrangementRemaining+start-tick;
+                M.need((event.bassPart?.ticks ?? 0) <= remaining &&
+                    !(event.figures || []).some(figure => figure.offset+figure.ticks > remaining),
+                    'That onset would move a held bass or timed note past the end of the arrangement.');
+            }
+            return event;
+        });
+        events.splice(index-1,2,...resized);
+        draw();
+        $('partForm').querySelector('[data-event="'+index+'"] [data-chord-onset]').focus({preventScroll:true});
+    }
+
     function changeBar(operation) {
         const {item,part:section} = editor;
         const variation = item.variations[editor.variation];
@@ -1257,7 +1296,11 @@ const Studio = (() => {
                 const amount = event.rawDurationAmount ?? event.durationAmount ?? event.ticks / (unit === 'bars' ? bar : unit === 'beats' ? M.units[item.beatUnit] : M.units[unit] || 1);
                 return `<fieldset data-event="${i}" hidden><legend data-event-label>Chord</legend><div data-music-editor="chord"><div class="studio-grid">
                     ${chordPicker('chord','Chord symbol',event.rawChord ?? (event.chord.root + event.chord.quality),'chord-options-'+i)}
-                    </div><details data-chord-accompaniment><summary>Accompaniment and voicing</summary>
+                    </div>${i > 0 ? `<div data-chord-timing hidden>
+                        <div class="row"><label>Starts at<input data-chord-onset></label>
+                        ${button('Move chord start','event-onset:'+i,true)}</div>
+                        <p data-onset-issue class="chart-review" role="status"></p>
+                    </div>` : ''}<details data-chord-accompaniment><summary>Accompaniment and voicing</summary>
                     <div class="studio-grid">
                     ${hands.map(hand => handVoicingControls(event,item,hand,i)).join('')}
                     </div>${bassPartControls(event,item)}<div class="studio-grid voicing-grid">
@@ -1865,6 +1908,12 @@ const Studio = (() => {
             if (event && measure && !row.hidden) {
                 row.querySelector('[data-event-label]').textContent = event.name + ' · beat ' +
                     beatText(1 + (Math.max(event.start,measure.start)-measure.start)/chart.score.metre.beat);
+            }
+            const timing = row.querySelector('[data-chord-timing]');
+            if (timing) {
+                timing.hidden = !event || event.start < measure.start || event.start >= measure.end;
+                if (!timing.hidden && document.activeElement !== timing.querySelector('input'))
+                    timing.querySelector('input').value = M.onsetLabel(event.start-measure.start,chart.score.metre);
             }
             if (!row.hidden) choices.push([row.dataset.event,row.querySelector('[data-event-label]').textContent]);
         }
@@ -2528,6 +2577,13 @@ const Studio = (() => {
                 editor.chartBar = 0;
                 editor.selectedBars = new Set();
                 for (const stage of item.stages) if (stage.variation === variation.id && stage.section === part.id) stage.section = '';
+            }
+            if (command === 'event-onset') {
+                const row = $('partForm').querySelector('[data-event="'+i+'"]');
+                const issue = row.querySelector('[data-onset-issue]');
+                issue.textContent = '';
+                try { return moveChordStart(i,row.querySelector('[data-chord-onset]')); }
+                catch (error) { issue.textContent = error.message; return; }
             }
             if (command === 'event-insert') {
                 const panel = $('barAddChord');

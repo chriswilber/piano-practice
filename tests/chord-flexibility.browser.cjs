@@ -55,10 +55,16 @@ async function run() {
         await action('new').click();
         await page.getByRole('textbox',{name:'Lesson name',exact:true}).fill(name);
         await page.locator('#barAddChord summary').click();
-        await page.locator('[data-insert-onset]').fill('4');
+        await page.locator('[data-insert-onset]').fill('3');
         await page.locator('[data-field=insertSymbol]').fill('Cmaj7');
         await action('event-insert').click();
         const chord = index => page.locator('#partForm [data-event="'+index+'"]');
+        const onset = chord(1).locator('[data-chord-onset]');
+        assert.equal(await onset.inputValue(),'3');
+        await onset.fill('4');
+        await action('event-onset:1').click();
+        assert.equal(await onset.inputValue(),'4');
+        assert.match(await chord(1).locator('legend').textContent(),/beat 4/);
         const field = (index,name) => chord(index).locator('[data-field='+name+']');
         await chord(0).getByText('Chord operations',{exact:true}).click();
         await action('copy-music:chord:0').click();
