@@ -958,22 +958,30 @@ const Studio = (() => {
             (!stage.section || stage.section === part.id) && (stage.firstChord || stage.lastChord));
     }
 
-    function insertChord(index) {
+    function insertChord(panel) {
         requireCompleteTimedNotes();
         const {item,variation,part,chartBar = 0} = editor;
-        const timing = timedNoteContext(index);
-        const {metre} = timing;
-        const panel = $('partForm').querySelector('[data-event="'+index+'"] [data-add-chord]');
-        const input = panel.querySelector('[data-insert-onset]').value.trim();
-        const offset = timedNoteOnset(input.includes(':') ? input : (chartBar+1)+':'+input,timing);
-        M.need(offset > 0,'Choose a later beat inside this chord to insert a new chord.');
-        const entry = cleanEvent(M.copy(timing.event),item);
-        M.need(!entry.harmonyChanges?.length,'Remove the legacy chart-only chord changes from this entry before inserting a chord.');
+        const metre = M.metres[item.metre];
+        const barStart = chartBar*metre.bar;
+        const onset = timedNoteOnset(panel.querySelector('[data-insert-onset]').value.trim(),
+            {start:barStart,end:barStart+metre.bar,metre,withBar:false});
+        const tick = barStart+onset;
         const arrangement = item.variations[variation];
         const section = arrangement.sections[part];
+        let start = timedNoteContext(0).start;
+        const index = section.events.findIndex(event => {
+            const end = start+draftDuration(event,item).ticks;
+            if (start <= tick && tick < end) return true;
+            start = end;
+            return false;
+        });
+        M.need(index >= 0,'Choose a beat inside a chord in this section.');
+        const offset = tick-start;
+        M.need(offset > 0,'A chord already starts there. Edit its chord symbol below.');
+        const entry = cleanEvent(M.copy(section.events[index]),item);
         M.need(!usesFixedChordRange(item,arrangement,section),
             'A practice stage uses a fixed chord range. Review its range before inserting chords.');
-        const {chord,bass} = M.parseChordSymbol(panel.querySelector('[data-insert-symbol]').value);
+        const {chord,bass} = M.parseChordSymbol(panel.querySelector('[data-field="insertSymbol"]').value);
         const before = {...entry,ticks:offset};
         const after = {...entry,chord,bass,ticks:entry.ticks-offset,custom:null,inversion:0,phase:'continue'};
         for (const target of [before,after]) {
@@ -990,18 +998,26 @@ const Studio = (() => {
             after[field] = entry[field].filter(row => (row.offset ?? 0) >= offset)
                 .map(row => ({...row,offset:row.offset-offset}));
         }
+        if (entry.harmonyChanges?.length) {
+            before.harmonyChanges = entry.harmonyChanges.filter(change => change.offset < offset);
+            after.harmonyChanges = entry.harmonyChanges.filter(change => change.offset > offset)
+                .map(change => ({...change,offset:change.offset-offset}));
+        }
         for (const figure of after.figures || []) {
             const shift = figureBase(entry,item,figure.hand)-figureBase(after,item,figure.hand);
             figure.notes = figure.notes.map(pitch => pitch+shift);
         }
         // Let the author adjust a rhythm or voicing that needs attention on the new chord.
         section.events.splice(index,1,before,after);
-        editor.chartBar = Math.floor((timing.start+offset)/metre.bar);
         editor.selectedBars = new Set();
         draw();
         const row = $('partForm').querySelector('[data-event="'+(index+1)+'"]');
         row.hidden = false;
+        if (!editor.chartValid) row.querySelector('[data-event-label]').textContent =
+            chord.root+chord.quality+(bass ? '/'+bass : '')+' · beat '+M.onsetLabel(onset,metre);
+        row.querySelector('[data-chord-accompaniment]').open = true;
         row.querySelector('[data-field="chord"]').focus({preventScroll:true});
+        row.scrollIntoView({block:'start'});
     }
 
     function changeBar(operation) {
@@ -1102,6 +1118,7 @@ const Studio = (() => {
         control.value = option.dataset.chordChoice;
         closeChordChoices(picker);
         control.focus({preventScroll:true});
+        if (control.dataset.field === 'insertSymbol') return;
         readLessonControl(control);
         updateEstimate();
         refreshTimedNotes();
@@ -1132,9 +1149,11 @@ const Studio = (() => {
             if (option) chooseChord(option);
             else {
                 closeChordChoices(picker);
-                readLessonControl(control);
-                updateEstimate();
-                refreshTimedNotes();
+                if (control.dataset.field !== 'insertSymbol') {
+                    readLessonControl(control);
+                    updateEstimate();
+                    refreshTimedNotes();
+                }
             }
         } else return false;
         event.preventDefault();
@@ -1147,6 +1166,14 @@ const Studio = (() => {
         return `<div id="partForm">
             <h3 id="builderBarHeading">Selected bar</h3>
             <p id="chordDurationSummary" class="muted"></p>
+            <details id="barAddChord"><summary>Add chord to this bar</summary>
+                <div class="studio-grid">
+                    <label>Starts at<input data-insert-onset placeholder="e.g. 4 or 4&"></label>
+                    ${chordPicker('insertSymbol','New chord symbol','','insert-chord-options')}
+                </div>
+                ${button('Insert chord','event-insert',true)}
+                <p data-insert-issue class="chart-review" role="status"></p>
+            </details>
             ${part.events.map((event,i) => {
                 const bar = M.metres[item.metre].bar;
                 const unit = event.rawDurationUnit ?? event.durationUnit ?? (event.ticks % bar === 0 ? 'bars' : 'beats');
@@ -1156,14 +1183,7 @@ const Studio = (() => {
                 const voicing = event.rawInversion ?? (event.custom ? 'custom' : event.inversion);
                 return `<fieldset data-event="${i}" hidden><legend data-event-label>Chord</legend><div class="studio-grid">
                     ${chordPicker('chord','Chord symbol',event.rawChord ?? (event.chord.root + event.chord.quality),'chord-options-'+i)}
-                    </div><details data-add-chord><summary>Add chord</summary>
-                        <div class="studio-grid">
-                            <label>Starts at<input data-insert-onset placeholder="e.g. 4 or 2:1"></label>
-                            <label>New chord symbol<input data-insert-symbol placeholder="e.g. Cmaj7"></label>
-                        </div>
-                        <p class="muted">Enter the beat in the selected bar. The new chord takes over from that beat and carries on with the rhythm.</p>
-                        ${button('Insert chord','event-insert:'+i,true)}
-                    </details><details><summary>Accompaniment and voicing</summary><div class="studio-grid voicing-grid">
+                    </div><details data-chord-accompaniment><summary>Accompaniment and voicing</summary><div class="studio-grid voicing-grid">
                     ${input('bass','Bass note (blank uses chord root)',event.bass)}
                     ${input('bassOctave','Bass octave (blank uses lesson default)',event.bassOctave ?? '','number','min="0" max="6" step="1"')}
                     <div class="right-hand-voicing">
@@ -1335,7 +1355,7 @@ const Studio = (() => {
             if (event.target.matches('[data-pedal-field=action]')) return editPedalControl(event.target);
 
             if (event.target.matches('[data-lesson-rhythm]')) return changeLessonRhythm(event.target);
-            if (!event.target.dataset.field) return;
+            if (!event.target.dataset.field || event.target.dataset.field === 'insertSymbol') return;
             const previousMetre = item.metre;
             const previousType = item.type;
             if (kind === 'lessons') readLessonControl(event.target);
@@ -1373,6 +1393,7 @@ const Studio = (() => {
             if (event.target.matches('[data-pedal-field=onset]')) return editPedalControl(event.target);
             if (event.target.matches('[data-chord-picker] input')) {
                 showChordChoices(event.target);
+                if (event.target.dataset.field === 'insertSymbol') return;
                 // Incomplete text can still filter suggestions. Validate it when the field is left.
                 try { M.parseChordSymbol(event.target.value); } catch { return; }
             }
@@ -2256,7 +2277,13 @@ const Studio = (() => {
                 editor.selectedBars = new Set();
                 for (const stage of item.stages) if (stage.variation === variation.id && stage.section === part.id) stage.section = '';
             }
-            if (command === 'event-insert') return insertChord(i);
+            if (command === 'event-insert') {
+                const panel = $('barAddChord');
+                const issue = panel.querySelector('[data-insert-issue]');
+                issue.textContent = '';
+                try { return insertChord(panel); }
+                catch (error) { issue.textContent = error.message; return; }
+            }
             if (command === 'add-event') {
                 part.events.push(newEvent(item));
                 editor.chartBar = barForSection(variation,editor.part,item,part.events.length-1);
@@ -2341,10 +2368,12 @@ const Studio = (() => {
                     }
                 }
             }
-            const controls = draft === editor && editing()
+            const activeEditor = draft === editor && editing();
+            const controls = activeEditor
                 ? [...$('studioFields').querySelectorAll('textarea,input:not([type=checkbox])')]
                     .map((control,index) => [index,control.value]) : draft.recoveryControls || [];
-            return [recoveryId,{kind,item,base,recoveryId,variation,part,area,chartBar,layoutDraft,pending,controls}];
+            const controlLayout = kind === 'lessons' && activeEditor ? 'bar-chord-entry' : draft.controlLayout;
+            return [recoveryId,{kind,item,base,recoveryId,variation,part,area,chartBar,layoutDraft,pending,controls,controlLayout}];
         }));
     }
 
@@ -2365,6 +2394,8 @@ const Studio = (() => {
             editor.pendingTimedNotes.set(editor.item.variations[v].sections[p].events[e],new Map(notes));
         }
         draw();
+        // Earlier lesson layout checkpoints used input positions from inside each chord.
+        if (draft.kind === 'lessons' && draft.controlLayout !== 'bar-chord-entry') return;
         const inputs = $('studioFields').querySelectorAll('textarea,input:not([type=checkbox])');
         for (const [index,value] of controls) if (inputs[index]) inputs[index].value = value;
     }

@@ -76,6 +76,21 @@ async function run() {
         assert.deepEqual(await stored(),stateBefore,'opening and saving stored lessons must preserve the full snapshot');
 
         await open('Test fill and held bass');
+        const addBarChord = page.locator('#barAddChord');
+        await addBarChord.locator('summary').click();
+        const beat = addBarChord.getByRole('textbox',{name:'Starts at'});
+        await beat.fill('1');
+        const newBarSymbol = addBarChord.getByRole('combobox',{name:'New chord symbol'});
+        await newBarSymbol.fill('Cmaj7');
+        await action('event-insert').click();
+        assert.match(await addBarChord.locator('[data-insert-issue]').textContent(),/already starts there/);
+        await beat.fill('2+83t');
+        await action('event-insert').click();
+        assert.equal(await page.locator('#partForm [data-event]:visible').count(),2);
+        assert.equal(await page.getByText('Legacy chart-only chord changes',{exact:true}).count(),0);
+        assert.deepEqual(await stored(),stateBefore);
+        await action('cancel').click();
+        await open('Test fill and held bass');
         const helpButton = page.getByRole('button',{name:'Which tool should I use?'});
         const help = page.getByRole('dialog',{name:'Which tool should I use?'});
         await helpButton.click();
@@ -174,7 +189,7 @@ async function run() {
         assert.equal(await page.locator('[data-chart-bar="1"]').evaluate(bar=>getComputedStyle(bar).backgroundColor),'rgb(227, 238, 229)');
         await action('builder-multi').click();
         assert.deepEqual(await chord.locator(':scope > details > summary').allTextContents(),[
-            'Add chord','Accompaniment and voicing','Sustain pedal','Playing instructions',
+            'Accompaniment and voicing','Sustain pedal','Playing instructions',
             'Techniques and chord operations','Timed notes and fills','Add notes across selected bars…'
         ]);
         assert.equal(await chord.getByText('Advanced timed figures',{exact:true}).count(),0);
@@ -543,16 +558,23 @@ async function run() {
         assert.ok((await customNotes.boundingBox()).y > (await voicing.boundingBox()).y);
         assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
         assert(await page.locator('#editorChartBody [data-chart-bar]').first().evaluate(el=>el.getBoundingClientRect().height >= 44));
-        const insertion = chord.locator('[data-add-chord]');
+        const insertion = page.locator('#barAddChord');
+        assert.equal(await insertion.locator('xpath=ancestor::fieldset').count(),0);
         await insertion.locator('summary').click();
         await insertion.getByRole('textbox',{name:'Starts at'}).fill('3');
-        await insertion.getByRole('textbox',{name:'New chord symbol'}).fill('G/B');
-        await action('event-insert:7').click();
+        const newSymbol = insertion.getByRole('combobox',{name:'New chord symbol'});
+        await newSymbol.fill('G/');
+        await insertion.getByRole('option',{name:'G/B',exact:true}).tap();
+        assert.equal(await newSymbol.inputValue(),'G/B');
+        await action('event-insert').click();
         assert.match(await page.locator('[data-chart-bar="7"]').textContent(),/G\/B/);
         assert.equal(await page.locator('#editorChartBody [data-chart-bar]').count(),8);
         const nextChord = page.locator('#partForm [data-event="8"]');
-        assert(await nextChord.getByText('Accompaniment and voicing',{exact:true}).isVisible());
+        assert.equal(await page.locator('#partForm [data-chord-accompaniment]:visible').count(),2);
+        assert.equal(await nextChord.locator('[data-event-label]').textContent(),'G/B · beat 3');
+        assert(await nextChord.locator('[data-chord-accompaniment][open]').isVisible());
         assert(await nextChord.locator('[data-field=chord]').evaluate(input=>input===document.activeElement));
+        await nextChord.getByRole('combobox',{name:'Right-hand voicing'}).selectOption('1');
         await action('save-exit').click();
         await page.locator('.library-list').waitFor();
         assert(Date.now()-authoringStarted < 120000);
@@ -566,6 +588,7 @@ async function run() {
         assert.equal(authoredEvents[7].ticks,192);
         assert.deepEqual(authoredEvents[8].chord,{root:'G',quality:''});
         assert.equal(authoredEvents[8].bass,'B');
+        assert.equal(authoredEvents[8].inversion,1);
         assert.equal(authoredEvents[8].phase,'continue');
         assert.equal(authoredEvents[8].ticks,192);
         assert(!authoredEvents.some(event=>event.harmonyChanges?.length));

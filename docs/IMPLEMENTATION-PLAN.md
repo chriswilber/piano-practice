@@ -5,6 +5,10 @@
 [Agreed principles](design/persistence-and-recovery.md). After immediate lesson builder priority, audit recovery, design local checkpoints and common status, abstract persistence, then evaluate optional cloud provider. Implementation not yet authorised; coordinate draft lifecycle with builder.
 
 
+## Release 82 — add chords at bar level (9 December 2026)
+
+**Add chord to this bar** sits above the individual chord editors and uses the same symbol picker as those editors. Inserting opens the new chord’s own accompaniment and voicing settings. Inserting on the beat of an older chart-only change turns that point into a regular chord entry. Other chart-only changes keep their original positions.
+
 ## Release 81 — enter each chord the same way (9 December 2026)
 
 **Add chord** inserts a chord at a beat or subdivision inside the selected chord. Each entry drives the chart and authored playback and has its own accompaniment and voicing. A new chord continues a matching rhythm by default. Added timed notes can hold across a change within their section. Existing chart-only changes are still editable under **Legacy chart-only chord changes** on entries that contain them.
