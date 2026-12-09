@@ -5,6 +5,10 @@
 [Agreed principles](design/persistence-and-recovery.md). After immediate lesson builder priority, audit recovery, design local checkpoints and common status, abstract persistence, then evaluate optional cloud provider. Implementation not yet authorised; coordinate draft lifecycle with builder.
 
 
+## Release 86 — group bar authoring controls (9 December 2026)
+
+**Add to this bar** groups chord insertion with shortcuts to techniques and timed notes or fills. Chord details follow in onset order, then the bar’s sustain pedal. **Add bar at end of section** adds one bar’s duration with an editable starter chord in the lesson key.
+
 ## Release 85 — preserve bar selection when editing pedal onsets (9 December 2026)
 
 Clicking another bar after editing a pedal onset selects the target bar directly. The editor refreshes the chart when an onset changes and keeps the chart controls in place when the completed edit already matches the draft.

@@ -49,8 +49,12 @@ async function run() {
         await voice(1,'Cmaj7','C3','E3 G3 B3','Offbeat notes','Crotchet chords');
         await chord(0).locator('summary').filter({hasText:'Playing instructions'}).click();
         await field(0,'instructions').fill('D4 may be omitted on beats 2 and 3 if the pedal carries it.');
-        await chord(0).locator('[data-fill-editor] summary').click();
-        await action('fill-add:0').click();
+        const addMusic = page.locator('#barAddChord');
+        await addMusic.locator('summary').click();
+        assert.deepEqual(await addMusic.locator('#barAddTarget option').allTextContents(),['Cadd9 · beat 1','Cmaj7 · beat 4']);
+        await action('bar-add-music:technique').click();
+        assert(await chord(0).locator('[data-chord-operations][open]').isVisible());
+        await action('bar-add-music:notes').click();
         const timed = chord(0).locator('[data-timed-note="new"]');
         await timed.locator('[data-note-field=hand]').selectOption('LH');
         for (const [field,value] of [['onset','1'],['length','4'],['notes','C2']]) {
@@ -60,7 +64,7 @@ async function run() {
         const pedal = page.locator('[data-pedal-editor]');
         await pedal.locator('summary').click();
         await action('pedal-add').click();
-        await action('add-event').click();
+        await page.getByRole('button',{name:'Add bar at end of section'}).click();
         await voice(2,'F','F3 A3','C4 F4','Alternate LH notes','Crotchet chords');
         if (!(await pedal.locator('#barPedalRows').isVisible())) await pedal.locator('summary').click();
         await action('pedal-add').click();

@@ -1260,17 +1260,18 @@ const Studio = (() => {
         return `<div id="partForm">
             <h3 id="builderBarHeading">Selected bar</h3>
             <p id="chordDurationSummary" class="muted"></p>
-            <details id="barAddChord"><summary>Add chord to this bar</summary>
+            <details id="barAddChord"><summary>Add to this bar</summary>
                 <div class="studio-grid">
                     <label>Starts at<input data-insert-onset placeholder="e.g. 4 or 4&"></label>
                     ${chordPicker('insertSymbol','New chord symbol','','insert-chord-options')}
                 </div>
                 ${button('Insert chord','event-insert',true)}
                 <p data-insert-issue class="chart-review" role="status"></p>
-            </details>
-            <details data-pedal-editor><summary>Sustain pedal</summary>
-                <p>Enter a beat or subdivision, such as 1, 4&amp; or 1+5t. The pedal stays down or up until the next action.</p>
-                <div id="barPedalRows"></div>
+                <div class="row">
+                    <label data-add-target>Chord for technique or timed notes <select id="barAddTarget"></select></label>
+                    ${button('Add technique','bar-add-music:technique',true)}
+                    ${button('Add timed notes or fill','bar-add-music:notes',true)}
+                </div>
             </details>
             ${part.events.map((event,i) => {
                 const bar = M.metres[item.metre].bar;
@@ -1301,7 +1302,7 @@ const Studio = (() => {
                         ${button('Remove harmonic change','harmony-remove:'+i+':'+j,true)}
                     </div>`).join('')}
                     </details>` : ''}
-                    <details><summary>Techniques and chord operations</summary>
+                    <details data-chord-operations><summary>Techniques and chord operations</summary>
                     ${(event.techniques || []).map((a,j)=>`<p>${esc(M.get(current().techniques || [],a.technique)?.name || a.technique)} · tick ${a.offset} ${button('Remove technique','remove-technique:'+i+':'+j,true)}</p>`).join('')}
                     ${input('techniqueOffset','Technique start (ticks from chord start)',event.techniqueOffset ?? 0,'number','min="0"')}
                     ${button('Apply technique','apply-technique:'+i,true)}
@@ -1313,7 +1314,11 @@ const Studio = (() => {
                     ${addNotesAcrossBars(i)}
                     </fieldset>`;
             }).join('')}
-            ${button('Add chord at end of section','add-event',true)}
+            <details data-pedal-editor><summary>Sustain pedal</summary>
+                <p>Enter a beat or subdivision, such as 1, 4&amp; or 1+5t. The pedal stays down or up until the next action.</p>
+                <div id="barPedalRows"></div>
+            </details>
+            ${button('Add bar at end of section','add-event',true)}
             </div>`;
     }
 
@@ -1827,6 +1832,7 @@ const Studio = (() => {
         }
         const sections = editor.item.variations[editor.variation].sections;
         const first = sections.slice(0,editor.part).reduce((sum,part)=>sum+part.events.length,0);
+        const choices = [];
         for (const row of $('partForm').querySelectorAll('[data-event]')) {
             const event = chart?.score.events[first+Number(row.dataset.event)];
             row.hidden = Boolean(measure && event && (event.end <= measure.start || event.start >= measure.end));
@@ -1834,7 +1840,16 @@ const Studio = (() => {
                 row.querySelector('[data-event-label]').textContent = event.name + ' · beat ' +
                     beatText(1 + (Math.max(event.start,measure.start)-measure.start)/chart.score.metre.beat);
             }
+            if (!row.hidden) choices.push([row.dataset.event,row.querySelector('[data-event-label]').textContent]);
         }
+        const target = $('barAddTarget');
+        if (JSON.stringify(choices) !== target.dataset.choices) {
+            target.innerHTML = options(choices,target.value);
+            target.dataset.choices = JSON.stringify(choices);
+        }
+        target.closest('[data-add-target]').hidden = choices.length < 2;
+        for (const button of $('barAddChord').querySelectorAll('[data-action^="bar-add-music:"]'))
+            button.disabled = !choices.length;
     }
 
     function editHintField(control) {
@@ -2186,6 +2201,18 @@ const Studio = (() => {
             return updateChartEditor();
         }
         if (command === 'builder-bar') return changeBar(first);
+        if (command === 'bar-add-music') {
+            const target = $('barAddTarget').value;
+            const row = $('partForm').querySelector('[data-event="'+target+'"]');
+            M.need(row && !row.hidden,'Select a chord in this bar.');
+            if (first === 'notes') {
+                row.querySelector('[data-fill-editor]').open = true;
+                return addTimedNote(Number(target));
+            }
+            row.querySelector('[data-chord-operations]').open = true;
+            row.querySelector('[data-field="techniqueOffset"]').focus();
+            return;
+        }
         if (['fill-review','fill-hear','fill-apply'].includes(command)) {
             const host = fillAcrossForm(i);
             host.querySelector('[data-fill-issue]').textContent = '';
