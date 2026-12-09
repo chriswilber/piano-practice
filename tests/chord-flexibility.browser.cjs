@@ -177,7 +177,7 @@ async function run() {
         assert.equal(await page.locator('#fillSlots input').nth(2).inputValue(),'B3');
         assert.equal(await page.locator('#fillSlots input').last().inputValue(),'–');
         assert(await action('apply-bar-fill').isHidden());
-        await page.locator('#fillSlots input').first().fill('F3 A3');
+        await page.locator('#fillSlots input').first().fill('(F3A3)');
         await page.locator('#fillStart').fill('3&');
         await page.locator('#fillStart').press('Tab');
         assert.match(await fillSummary.textContent(),/Beat 3&/);

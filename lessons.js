@@ -639,7 +639,7 @@ const Studio = (() => {
                 <label>Subdivision<select id="fillUnit">${options(unitPairs,'semiquaver')}</select></label>
                 <label>Number of positions<input id="fillCount" type="number" min="1" max="64" step="1" value="4"></label>
             </div>
-            <p class="muted">Use spaces between notes. For example, F3 A3 plays both together. Leave a position blank for a rest, or enter – to hold the preceding notes.</p>
+            <p class="muted">Use spaces or parentheses for notes played together, e.g. F3 A3 or (F3A3). Leave a position blank for a rest, or enter – to hold the preceding notes.</p>
             <div id="fillSlots" class="studio-grid"></div>
             ${button('Add fill','apply-bar-fill',true)}
             <p id="fillIssue" role="status" class="chart-review"></p>
@@ -674,6 +674,17 @@ const Studio = (() => {
             M.pitchName(pitch,item.key)+(Math.floor(pitch/12)-1)).join(' ')) || []);
     }
 
+    function parseFillPosition(value) {
+        const text = value.trim();
+        if (/^[-–—]$/.test(text)) return 'hold';
+        if (!text.startsWith('(')) return text.split(/\s+/).filter(Boolean);
+        const group = /^\(([^()]+)\)$/.exec(text);
+        const compact = group?.[1].replace(/\s+/g,'');
+        const notes = compact?.match(/[A-Ga-g][#♯b♭]?-?\d+/g);
+        M.need(notes?.length && notes.join('') === compact,'Enter bracketed notes with octaves, e.g. (F3A3).');
+        return notes;
+    }
+
     function applyBarFill() {
         const {item,variation,part,chartBar = 0} = editor;
         const sections = item.variations[variation].sections;
@@ -687,10 +698,7 @@ const Studio = (() => {
         const fields = [...$('fillSlots').querySelectorAll('input')];
         M.need(M.integer(count,1,64) && fields.length === count,'Choose 1–64 positions.');
         const fill = {offset:tick-sectionStart,hand:$('fillHand').value,unit:$('fillUnit').value,
-            slots:fields.map(field => {
-                const text = field.value.trim();
-                return /^[-–—]$/.test(text) ? 'hold' : text.split(/\s+/).filter(Boolean);
-            })};
+            slots:fields.map(field => parseFillPosition(field.value))};
         M.need(fill.slots.some(notes => Array.isArray(notes) && notes.length), 'Enter a note in at least one position.');
         M.need(!sections[part+1] || tick < sectionStart+draftSectionTicks(section,item),'Choose a start within this section.');
         for (const key of item.keys) {
