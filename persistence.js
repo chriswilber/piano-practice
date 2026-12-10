@@ -266,14 +266,80 @@ const Persistence = (() => {
 
     function sync(interactive = false) {
         if (!ready || !DropboxStorage.account()) return;
-        if (syncing) { syncAgain = true; return syncing; }
+        if (syncing) {
+            syncAgain = Boolean(syncAgain || interactive);
+            return syncing;
+        }
         syncing = syncNow(interactive).catch(cloudFailure).finally(() => {
             syncing = null;
             refresh();
-            if (syncAgain) { syncAgain = false; sync(); }
+            if (syncAgain !== undefined) {
+                const nextInteractive = syncAgain;
+                syncAgain = undefined;
+                sync(nextInteractive);
+            }
         });
         refresh();
         return syncing;
+    }
+
+    function reviewFirstConnection(plan,local,remote) {
+        const dialog = document.createElement('dialog');
+        dialog.className = 'dropbox-review';
+        dialog.setAttribute('aria-labelledby','dropboxReviewTitle');
+        const summary = Object.entries(plan.summary).filter(([,count]) => Object.values(count).some(Boolean));
+        dialog.innerHTML = `<form method="dialog">
+            <h2 id="dropboxReviewTitle">Review first Dropbox sync</h2>
+            <p>Work found on either side will be included. Identical entries appear once.</p>
+            <table><thead><tr><th scope="col">Content</th><th scope="col">Device only</th>
+                <th scope="col">Dropbox only</th><th scope="col">Identical</th><th scope="col">Conflicts</th></tr></thead>
+                <tbody>${summary.map(([kind,count]) => `<tr><th scope="row">${esc(kind)}</th>
+                    <td>${count.device}</td><td>${count.dropbox}</td><td>${count.same}</td><td>${count.conflicts}</td></tr>`).join('')}</tbody></table>
+            <div data-conflicts></div>
+            <p role="alert"></p>
+            <div class="row"><button type="submit">Apply and sync</button>
+                <button type="button" class="alt" data-cancel>Cancel</button></div>
+            <div class="row"><button type="button" class="alt" data-device-backup>Export device copy</button>
+                <button type="button" class="alt" data-dropbox-backup>Export Dropbox copy</button></div>
+        </form>`;
+
+        const fields = plan.conflicts.map(({label,onDevice,inDropbox}) => {
+            const field = document.createElement('fieldset');
+            field.innerHTML = `<legend>${esc(label)}</legend><label>Version to keep
+                <select required><option value="">Choose a version</option>
+                    <option value="device">This device</option><option value="dropbox">Dropbox</option></select></label>`;
+            for (const [side,item] of [['This device',onDevice],['Dropbox',inDropbox]]) {
+                const details = document.createElement('details');
+                const heading = document.createElement('summary');
+                heading.textContent = side;
+                const values = document.createElement('pre');
+                values.textContent = JSON.stringify(item,(key,value) =>
+                    typeof value === 'string' && value.startsWith('data:') ? '[Recording]' : value,2);
+                details.append(heading,values);
+                field.append(details);
+            }
+            dialog.querySelector('[data-conflicts]').append(field);
+            return field.querySelector('select');
+        });
+
+        dialog.querySelector('[data-cancel]').onclick = () => dialog.close();
+        dialog.querySelector('[data-device-backup]').onclick = () => download('piano-device-backup.json',serial(local),'application/json');
+        dialog.querySelector('[data-dropbox-backup]').onclick = () => download('piano-dropbox-backup.json',serial(remote),'application/json');
+        return new Promise(resolve => {
+            let snapshot;
+            dialog.querySelector('form').onsubmit = event => {
+                event.preventDefault();
+                try {
+                    snapshot = plan.resolve(fields.map(field => field.value));
+                    dialog.close();
+                } catch (error) {
+                    dialog.querySelector('[role="alert"]').textContent = error.message;
+                }
+            };
+            dialog.onclose = () => { dialog.remove(); resolve(snapshot); };
+            document.body.append(dialog);
+            dialog.showModal();
+        });
     }
 
     async function syncNow(interactive) {
@@ -311,8 +377,34 @@ const Persistence = (() => {
             pending = Math.max(0,pending-atStart);
         } else {
             const clean = meta.commitId === id || !local.persistenceCommitId && !local.history.length &&
-                ['lessons','plans','rhythms','techniques'].every(kind => !(local.music[kind] || []).some(item => item.id !== 'lh-silence'));
-            if (!clean && !interactive) throw Error('Dropbox and this device contain different saved work. Check Dropbox to review.');
+                ['lessons','plans','rhythms','techniques'].every(kind => !(local.music[kind] || []).some(item => item.id !== 'lh-silence')) &&
+                Object.entries(Music.allowances).every(([name,value]) => (local.music.allowances?.[name] ?? value) === value);
+            if (!clean && !interactive) throw Error(meta.rev
+                ? 'Dropbox and this device contain different saved work. Check Dropbox to review.'
+                : 'This device and Dropbox both have saved work. Check Dropbox to review the first sync.');
+            if (!clean && !meta.rev) {
+                if (Object.keys(read()).length) throw Error('Finish or discard open work before reviewing the first Dropbox sync.');
+                const plan = ContentLibrary.reconcileFirstConnection(local,remote.snapshot);
+                const snapshot = await reviewFirstConnection(plan,local,remote.snapshot);
+                if (!snapshot || DropboxStorage.account() !== account) return;
+                const checkLocal = () => {
+                    if (storage.getItem(dataKey) !== raw || Object.keys(read()).length) {
+                        throw Error('Work on this device changed. Check Dropbox to review again.');
+                    }
+                };
+                checkLocal();
+                const mergedId = crypto.randomUUID();
+                const rev = await DropboxStorage.write(snapshot,mergedId,remote.rev);
+                if (DropboxStorage.account() !== account) return;
+                // A save during the upload stays local for a fresh review.
+                checkLocal();
+                const incoming = {...snapshot,persistenceCommitId:mergedId,persistencePending:0,
+                    persistenceRetired:local.persistenceRetired || []};
+                loaded(applyRemote(incoming),0);
+                remember(rev,mergedId,0);
+                cloudError = '';
+                return;
+            }
             if (!clean) {
                 if (Object.values(read()).length) throw Error('Finish or discard open work before resolving this Dropbox conflict.');
                 if (confirm('Load the Dropbox library on this device? A copy of this device’s library will be exported first.')) {

@@ -61,3 +61,13 @@ Compare the selected file's revision with the last shared revision known to this
 - If neither has changed, report that there is nothing to export.
 
 Local **Save**, **Save & exit** and recovery checkpoints continue to work independently of the file picker. The file-based workflow requires no provider API key or developer account from the user. Existing Dropbox functionality and Backup/Restore remain available.
+
+## First Dropbox sync on a device with saved work
+
+Release 111 adds a review for a device with saved work connecting to an existing Dropbox library for the first time. Open **Settings → Check Dropbox** to inspect how the two libraries will be combined.
+
+The review includes lessons, rhythms, practice plans, techniques and practice sessions, including their recordings. Entries found on only one side are retained because a first connection has no shared history of deletions. Identical entries are included once. When an ID has different versions, the user chooses a version for that entry. Independent changes to learning allowances are combined, with a choice when both sides changed the same allowance differently from its default. The review offers both source snapshots as exports.
+
+Apply validates the combined library and submits it against the Dropbox revision that was reviewed. A change to that revision requires a fresh review. The device library is updated after Dropbox acknowledges the write and only if the device library is still the one reviewed. Cancelling leaves both libraries in place.
+
+Acceptance: create a history entry with a recording on an unconnected device, edit a lesson on the connected device, then review and apply the first sync. Both changes should be present on the newly connected device and in Dropbox. A second test should change the same lesson on both devices and verify the version choice, cancellation and rejection of a stale Dropbox revision.

@@ -93,3 +93,37 @@ test('converted broken-chord rhythms hold independent notes until the chord chan
     assert(hits.some(hit => hit.hand === 'rh' && hit.tick === 48 && hit.end === 384));
     assert(hits.some(hit => hit.hand === 'lh' && hit.tick === 192 && hit.end === 384));
 });
+
+test('first Dropbox sync keeps independent lessons, sessions and recordings and deduplicates copies', () => {
+    const device = ContentLibrary.prepare(null);
+    const dropbox = ContentLibrary.prepare(null);
+    const lesson = element(starter(),'lessons','lesson-ballad');
+    dropbox.music = ContentLibrary.merge(dropbox.music,ContentLibrary.inspect(starter(),dropbox.music));
+    device.history = [{id:'ipad',title:'At the piano',sections:[{duration:1}],notes:['Quietly'],ratings:[],
+        sectionAudio:['data:audio/wav;base64,UklGRg==']}];
+    dropbox.history = structuredClone(device.history);
+    dropbox.history.push({id:'laptop',title:'Earlier',sections:[{duration:1}],notes:[],ratings:[]});
+    device.history.push({id:'new',title:'Later',sections:[{duration:1}],notes:[],ratings:[],
+        sectionAudio:['data:audio/wav;base64,TkVX']});
+    const plan = ContentLibrary.reconcileFirstConnection(device,dropbox);
+    assert.equal(plan.conflicts.length,0);
+    const merged = plan.resolve([]);
+    assert.equal(element(merged.music,'lessons',lesson.id).name,lesson.name);
+    assert.equal(merged.history.length,3);
+    assert.equal(merged.history.find(session => session.id === 'new').sectionAudio[0],'data:audio/wav;base64,TkVX');
+    assert.equal(plan.summary['practice sessions'].same,1);
+});
+
+test('first Dropbox sync requires a choice for two versions of the same lesson', () => {
+    const device = ContentLibrary.prepare(null);
+    device.music = ContentLibrary.merge(device.music,ContentLibrary.inspect(starter(),device.music));
+    const dropbox = structuredClone(device);
+    const lesson = element(device.music,'lessons','lesson-ballad');
+    lesson.name = 'Device version';
+    element(dropbox.music,'lessons',lesson.id).name = 'Dropbox version';
+    const plan = ContentLibrary.reconcileFirstConnection(device,dropbox);
+    assert.equal(plan.conflicts.length,1);
+    assert.throws(() => plan.resolve([]),/Choose a version/);
+    assert.equal(element(plan.resolve(['device']).music,'lessons',lesson.id).name,'Device version');
+    assert.equal(element(plan.resolve(['dropbox']).music,'lessons',lesson.id).name,'Dropbox version');
+});

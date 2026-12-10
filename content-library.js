@@ -149,5 +149,81 @@ const ContentLibrary = (() => {
         return snapshot ? migrate(snapshot) : {schemaVersion,history:[],currentPlanId:'',music:emptyState()};
     }
 
-    return {inspect,merge,prepare};
+    function reconcileFirstConnection(deviceBackup,dropboxBackup) {
+        const device = prepare(deviceBackup);
+        const dropbox = prepare(dropboxBackup);
+        const deviceMusic = upgradeState(device.music);
+        const dropboxMusic = upgradeState(dropbox.music);
+        const conflicts = [];
+        const summary = {};
+        const choices = new Map();
+
+        function choose(label,onDevice,inDropbox) {
+            const index = conflicts.length;
+            conflicts.push({label,onDevice,inDropbox});
+            return () => {
+                M.need(choices.has(index),'Choose a version for '+label+'.');
+                return choices.get(index) === 'device' ? onDevice : inDropbox;
+            };
+        }
+
+        function combine(kind,deviceItems,dropboxItems) {
+            const identities = items => {
+                const ids = new Map();
+                for (const item of items) {
+                    if (!item.id) continue;
+                    M.need(!ids.has(item.id),'Duplicate ID in '+kind+'. Export both libraries before proceeding.');
+                    ids.set(item.id,item);
+                }
+                return ids;
+            };
+            const deviceIds = identities(deviceItems);
+            const dropboxIds = identities(dropboxItems);
+            const count = summary[kind] = {device:0,dropbox:0,same:0,conflicts:0};
+            const entries = dropboxItems.map(item => {
+                const other = item.id ? deviceIds.get(item.id) : deviceItems.find(entry => !entry.id && same(entry,item));
+                if (!other) { count.dropbox++; return () => item; }
+                if (same(other,item)) { count.same++; return () => item; }
+                count.conflicts++;
+                return choose(kind+' · '+(item.name || item.title || item.id),other,item);
+            });
+            for (const item of deviceItems) {
+                if (item.id ? dropboxIds.has(item.id) : dropboxItems.some(entry => !entry.id && same(entry,item))) continue;
+                count.device++;
+                entries.push(() => item);
+            }
+            return () => entries.map(entry => entry());
+        }
+
+        const library = Object.fromEntries(kinds.map(kind =>
+            [kind,combine(kind,deviceMusic[kind],dropboxMusic[kind])]));
+        const history = combine('practice sessions',device.history,dropbox.history);
+        const allowances = Object.entries(M.allowances).map(([name,defaultValue]) => {
+            const a = deviceMusic.allowances?.[name] ?? defaultValue;
+            const b = dropboxMusic.allowances?.[name] ?? defaultValue;
+            const value = a === b || b === defaultValue ? () => a : a === defaultValue ? () => b :
+                choose('Learning allowances · '+name,a,b);
+            return [name,value];
+        });
+
+        function resolve(selections) {
+            choices.clear();
+            selections.forEach((side,index) => {
+                if (side === 'device' || side === 'dropbox') choices.set(index,side);
+            });
+            const music = {...dropboxMusic, ...Object.fromEntries(kinds.map(kind => [kind,library[kind]()]))};
+            music.allowances = Object.fromEntries(allowances.map(([name,value]) => [name,value()]));
+            const currentPlanId = [device.currentPlanId,dropbox.currentPlanId]
+                .find(id => M.get(music.plans,id)) || '';
+            // History views display newest entries first by reversing storage order.
+            const sessions = history().sort((a,b) =>
+                (a.started || Date.parse(a.date) || 0)-(b.started || Date.parse(b.date) || 0));
+            M.validateState(music);
+            return {schemaVersion,music,history:sessions,currentPlanId};
+        }
+
+        return {summary,conflicts,resolve};
+    }
+
+    return {inspect,merge,prepare,reconcileFirstConnection};
 })();

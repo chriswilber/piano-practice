@@ -70,6 +70,53 @@ async function run() {
         await page.getByRole('button',{name:'End session',exact:true}).click();
         await page.getByRole('button',{name:'Discard session',exact:true}).click();
 
+        const first = await page.evaluate(async () => {
+            DropboxStorage.account = () => 'first-connection';
+            const lesson = structuredClone(data.music.lessons[0]);
+            lesson.name = 'Laptop lesson edit';
+            const snapshot = {...ContentLibrary.prepare(null),music:{...data.music,lessons:[lesson]}};
+            window.firstConnection = {
+                remote:{snapshot,commitId:'laptop',rev:'before'},
+                writes:0
+            };
+            DropboxStorage.read = async () => structuredClone(window.firstConnection.remote);
+            DropboxStorage.write = async (snapshot,commitId,expectedRevision) => {
+                if (expectedRevision !== window.firstConnection.remote.rev) throw Error('Wrong Dropbox revision');
+                window.firstConnection.writes++;
+                window.firstConnection.remote = {snapshot,commitId,rev:'after'};
+                return 'after';
+            };
+            commitData({...data,history:[{id:'ipad',title:'iPad session',sections:[{duration:1}],
+                notes:['Practise again'],ratings:[],sectionAudio:['data:audio/wav;base64,UklGRg==']}]});
+            await Persistence.sync();
+            return window.firstConnection.writes;
+        });
+        assert.equal(first,0);
+        const beginReview = () => page.evaluate(() => { Persistence.sync(true); });
+        await beginReview();
+        const review = page.getByRole('dialog',{name:'Review first Dropbox sync'});
+        await review.getByRole('button',{name:'Cancel',exact:true}).click();
+        await review.waitFor({state:'detached'});
+        assert.equal(await page.evaluate(() => window.firstConnection.writes),0);
+        await beginReview();
+        await review.getByRole('combobox',{name:'Version to keep'}).selectOption('dropbox');
+        await page.evaluate(() => { window.firstConnection.remote.rev = 'changed-during-review'; });
+        await review.getByRole('button',{name:'Apply and sync'}).click();
+        await page.waitForFunction(() => document.querySelector('[data-persistence-message]').textContent.includes('Wrong Dropbox revision'));
+        assert.equal(await page.evaluate(() => window.firstConnection.writes),0);
+        assert.equal(await page.evaluate(() => data.music.lessons[0].name),'Practice recovery');
+
+        await beginReview();
+        await review.getByRole('combobox',{name:'Version to keep'}).selectOption('dropbox');
+        await review.getByRole('button',{name:'Apply and sync'}).click();
+        await page.waitForFunction(() => data.music.lessons[0].name === 'Laptop lesson edit');
+        const reconciled = await page.evaluate(() => ({
+            local:data.history[0].sectionAudio[0],
+            remote:window.firstConnection.remote.snapshot.history[0].sectionAudio[0],
+            writes:window.firstConnection.writes
+        }));
+        assert.deepEqual(reconciled,{local:'data:audio/wav;base64,UklGRg==',remote:'data:audio/wav;base64,UklGRg==',writes:1});
+
         // Mock the provider boundary. First save creates the remote file,
         // subsequent writes must use the observed revision.
         const sync = await page.evaluate(async () => {
