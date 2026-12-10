@@ -124,7 +124,8 @@ const Music = (() => {
     function spanTicks(event, duration = event.ticks) {
         const gap = event.gapAfter ?? 0;
         need(integer(gap,0,98304),'Enter a valid gap after the chord.');
-        return duration+gap;
+        // A duration edit can use the gap before it pushes the following music later.
+        return gap ? Math.max(event.ticks+gap,duration) : duration;
     }
 
     function sectionTicks(section, duration = event => event.ticks) {

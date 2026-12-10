@@ -1099,7 +1099,7 @@ const Studio = (() => {
         const index = section.events.findIndex(event => {
             const end = start+draftDuration(event,item).ticks;
             if (start <= tick && tick < end) return true;
-            start = end+(event.gapAfter ?? 0);
+            start += M.spanTicks(event,end-start);
             return false;
         });
         M.need(index >= 0,'Choose a beat inside a chord in this section.');
@@ -1210,18 +1210,38 @@ const Studio = (() => {
                 'This bar crosses a chord or section boundary. Use the chord operations for this passage.');
             const events = part.events.slice(startIndex,endIndex+1);
             const gap = to-spans[endIndex].end;
-            if (gap && events.at(-1).gapAfter !== gap) events[events.length-1] = {...events.at(-1),gapAfter:gap};
+            if (gap && events.at(-1).gapAfter !== gap) {
+                const last = {...events.at(-1)};
+                applyDraftDuration(last,item);
+                last.gapAfter = gap;
+                events[events.length-1] = last;
+            }
             return {from:startIndex,to:endIndex+1,events};
         }
-        const selected = range(start,end);
-        const {from,to} = selected;
+        const last = spans.at(-1);
+        const deletingTail = operation === 'delete' && section === variation.sections.length-1 &&
+            start < sectionEnd && end >= sectionEnd && last.end <= start &&
+            part.events.at(-1).gapAfter > 0 &&
+            sectionStart+M.sectionTicks({...part,events:[]}) <= start &&
+            !part.pedalActions?.some(action => sectionStart+action.offset >= start);
+        const selected = deletingTail ? null : range(start,end);
         const barOffset = start-sectionStart;
         const barTicks = end-start;
         const moving = operation === 'earlier' || operation === 'later';
         const destination = operation === 'earlier' ? index-1 : index+1;
         M.need(!usesFixedChordRange(item,variation,part),
             'A practice stage uses a fixed chord range in this passage. Review its range before moving, adding or deleting bars.');
-        if (operation === 'delete') {
+        if (deletingTail) {
+            const {score:playback} = editorChartModel();
+            M.need(!M.hits(playback).some(hit => hit.end > start),'A held note extends into this bar.');
+            if (!confirm('Remove the empty end of bar '+(index+1)+'?')) return;
+            const event = part.events.at(-1);
+            applyDraftDuration(event,item);
+            const remaining = start-last.end;
+            if (remaining) event.gapAfter = remaining;
+            else delete event.gapAfter;
+        } else if (operation === 'delete') {
+            const {from,to} = selected;
             M.need(to-from < part.events.length,'Keep at least one bar in this section.');
             if (!confirm('Delete bar '+(index+1)+' and its music?')) return;
             part.events.splice(from,to-from);
@@ -1231,7 +1251,7 @@ const Studio = (() => {
             part.events.splice(earlier.from,later.to-earlier.from,...later.events,...earlier.events);
         } else {
             const added = operation === 'copy' ? M.copy(selected.events) : [newEvent(item)];
-            part.events.splice(from,to-from,...selected.events,...added);
+            part.events.splice(selected.from,selected.to-selected.from,...selected.events,...added);
         }
         for (const field of ['pedalActions','fills']) {
             if (!part[field]) continue;
@@ -2222,6 +2242,17 @@ const Studio = (() => {
         return {durationUnit,durationAmount,ticks:M.durationTicks(durationAmount,durationUnit,item)};
     }
 
+    function applyDraftDuration(event,item) {
+        if (event.rawDurationAmount === undefined && event.rawDurationUnit === undefined) return;
+        const duration = draftDuration(event,item);
+        const gap = M.spanTicks(event,duration.ticks)-duration.ticks;
+        Object.assign(event,duration);
+        if (gap) event.gapAfter = gap;
+        else delete event.gapAfter;
+        delete event.rawDurationAmount;
+        delete event.rawDurationUnit;
+    }
+
     function cleanEvent(event,item) {
         if (event.rawChord !== undefined) Object.assign(event,M.parseChordSymbol(event.rawChord,event.bass));
         const pitchList = text => text.trim().split(/\s+/).filter(Boolean)
@@ -2281,7 +2312,7 @@ const Studio = (() => {
             }
         }
         if (event.voicing && !Object.keys(event.voicing).length) delete event.voicing;
-        if (event.rawDurationAmount !== undefined || event.rawDurationUnit !== undefined) Object.assign(event,draftDuration(event,item));
+        applyDraftDuration(event,item);
         if (event.rawHarmonyChanges) {
             event.harmonyChanges = event.rawHarmonyChanges.map(({amount,unit,symbol,original},index) => {
                 try { return {...original,offset:M.durationTicks(Number(amount),unit,item),...M.parseChordSymbol(symbol)}; }
@@ -2292,7 +2323,7 @@ const Studio = (() => {
         M.need(!event.pedalActions?.some(entry => entry.onset !== undefined),
             'Enter a valid pedal onset within the span.');
         M.pedalActions(event);
-        for (const field of ['rawChord','rawInversion','rawPitches','rawLHVoicing','rawLHPitches','rawBassMode','rawBassNotes','rawBassRhythm','rawBassLength','rawHarmonyChanges','rawDurationUnit','rawDurationAmount','techniqueOffset']) delete event[field];
+        for (const field of ['rawChord','rawInversion','rawPitches','rawLHVoicing','rawLHPitches','rawBassMode','rawBassNotes','rawBassRhythm','rawBassLength','rawHarmonyChanges','techniqueOffset']) delete event[field];
         return event;
     }
 
@@ -2816,6 +2847,7 @@ const Studio = (() => {
                 const timeline = editorTimeline(true);
                 const last = timeline.events.findLast(span => span.section === editor.part);
                 const gap = timeline.sections[editor.part].end-last.end;
+                applyDraftDuration(part.events.at(-1),item);
                 if (gap) part.events.at(-1).gapAfter = gap;
                 part.events.push(event);
                 (editor.openChords ||= new WeakSet()).add(event);

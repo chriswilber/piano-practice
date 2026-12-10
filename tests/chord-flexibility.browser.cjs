@@ -287,6 +287,43 @@ async function run() {
         assert.deepEqual(reordered.pedal,[
             {tick:0,action:'down'},{tick:384,action:'up'},{tick:768,action:'down'},{tick:1152,action:'up'}
         ]);
+        async function editLastF() {
+            await savedMenu.click();
+            await savedMenu.locator('..').getByRole('menuitem',{name:'Edit',exact:true,includeHidden:true}).evaluate(button => button.click());
+            await bar(3).click();
+        }
+        await editLastF();
+        await page.locator('#barMusicItems [data-existing-fill]:visible summary').click();
+        await action('remove-bar-fill:1').click();
+        await openChord(5);
+        await chord(5).locator('[data-chord-accompaniment] summary').click();
+        await field(5,'amount').fill('1');
+        assert.equal(await bar(4).count(),0);
+        await action('save-exit').click();
+        const lastBar = await page.evaluate(name => {
+            const lesson = data.music.lessons.find(lesson => lesson.name === name);
+            const score = Music.resolve(Music.stageDefaults(lesson),lesson,data.music.rhythms);
+            const section = lesson.variations[0].sections[0];
+            return {ticks:score.ticks,end:score.events.at(-1).end,gap:section.events.at(-1).gapAfter,
+                fills:section.fills.map(fill => fill.offset)};
+        },name);
+        assert.deepEqual(lastBar,{ticks:1536,end:1536,gap:undefined,fills:[672]});
+
+        // Recover a lesson that already saved the extra beat in the preceding release.
+        await page.evaluate(name => {
+            const music = Music.copy(data.music);
+            music.lessons.find(lesson => lesson.name === name).variations[0].sections[0].events.at(-1).gapAfter = 96;
+            commitData({...data,music});
+            go('Lesson library');
+        },name);
+        await editLastF();
+        await bar(4).click();
+        page.once('dialog',dialog => dialog.accept());
+        await action('builder-bar:delete').click();
+        assert.equal(await bar(4).count(),0);
+        await action('save-exit').click();
+        assert.equal(await page.evaluate(name => Music.sectionTicks(
+            data.music.lessons.find(lesson => lesson.name === name).variations[0].sections[0]),name),1536);
         assert.deepEqual(errors,[]);
         console.log('Browser chord flexibility checks passed.');
     } finally {
