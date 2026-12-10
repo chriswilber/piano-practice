@@ -39,6 +39,21 @@ async function run() {
         const menu = page.getByRole('button',{name:'More actions for Technique clipboard fixture',exact:true});
         await menu.click();
         await menu.locator('..').getByRole('menuitem',{name:'Edit',exact:true,includeHidden:true}).evaluate(button => button.click());
+        const firstChord = page.locator('#partForm [data-event="0"]');
+        if (!(await firstChord.evaluate(row => row.open))) await firstChord.locator('[data-event-label]').click();
+        await firstChord.locator('[data-chord-accompaniment] summary').click();
+        const lhRoot = firstChord.getByRole('spinbutton',{name:'Left-hand root octave',exact:true});
+        const rhRoot = firstChord.getByRole('spinbutton',{name:'Right-hand root octave',exact:true});
+        await firstChord.locator('[data-field=lhVoicing]').selectOption('0');
+        await firstChord.locator('[data-field=inversion]').selectOption('0');
+        assert.equal(await lhRoot.inputValue(),await rhRoot.inputValue());
+        await lhRoot.fill('3');
+        await rhRoot.fill('5');
+        await firstChord.locator('[data-field=lhVoicing]').selectOption('rest');
+        assert(await lhRoot.isHidden());
+        assert(await rhRoot.isVisible());
+        await firstChord.locator('[data-field=lhVoicing]').selectOption('0');
+        assert.equal(await lhRoot.inputValue(),'3');
         const picker = page.locator('#barAddChord');
         await picker.locator('summary').click();
         await picker.locator('#barAddKind').selectOption('technique');
@@ -48,8 +63,15 @@ async function run() {
         await action('bar-add-music:technique').click();
         await action('paste-music:technique:1').click();
         await action('save-exit').click();
-        const applications = await page.evaluate(() => data.music.lessons[0].variations[0].sections[0].events
-            .map(event => event.techniques[0]));
+        const {applications,octaves,pitches} = await page.evaluate(() => {
+            const lesson = data.music.lessons[0];
+            const events = lesson.variations[0].sections[0].events;
+            const {lh,rh} = Music.eventNotes(events[0],lesson,lesson.key);
+            return {applications:events.map(event => event.techniques[0]),
+                octaves:[events[0].lhOctave,events[0].rhOctave],pitches:{lh,rh}};
+        });
+        assert.deepEqual(octaves,[3,5]);
+        assert.deepEqual(pitches,{lh:[48,52,55],rh:[72,76,79]});
         assert.notEqual(applications[0].id,applications[1].id);
         assert.deepEqual({...applications[1],id:applications[0].id},applications[0]);
         await action('new').click();
@@ -136,7 +158,9 @@ async function run() {
         await addMusic.getByRole('combobox',{name:'What to add'}).selectOption('technique');
         await action('bar-add-music:technique').click();
         assert(await chord(0).locator('[data-chord-operations][open]').isVisible());
-        assert(await chord(0).locator('[data-technique-octave] [data-field=octave]').isVisible());
+        assert(await chord(0).getByRole('spinbutton',{name:'Right-hand technique reference octave',exact:true}).isVisible());
+        assert(await field(0,'lhOctave').isHidden());
+        assert(await field(0,'rhOctave').isHidden());
         await addMusic.getByRole('combobox',{name:'What to add'}).selectOption('chord');
         await field(0,'bassMode').selectOption('custom');
         await field(0,'bassNotes').fill('C2');

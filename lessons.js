@@ -1017,7 +1017,7 @@ const Studio = (() => {
     }
 
     let musicalClipboard;
-    const chordCopyFields = ['chord','bass','bassOctave','bassPart','octave','inversion','lhInversion',
+    const chordCopyFields = ['chord','bass','bassOctave','bassPart','octave','lhOctave','rhOctave','inversion','lhInversion',
         'custom','voicing','lh','rh','phase','carry'];
 
     function pasteMusicButton(kind,index,label) {
@@ -1372,7 +1372,10 @@ const Studio = (() => {
                 <input data-field="${pitchesField}" aria-label="${left ? 'Left-hand notes with octaves' : 'Custom notes with octaves'}"
                     value="${esc((left ? event.rawLHPitches : event.rawPitches) ?? text)}" placeholder="${left ? 'C3 G3' : 'E4 D5'}">
             </label>
-            <div data-voicing-octave hidden></div>
+            <div data-voicing-octave ${mode === 'custom' || mode === 'rest' ? 'hidden' : ''}>
+                ${input(hand+'Octave',(left ? 'Left' : 'Right')+'-hand root octave',event[hand+'Octave'] ?? event.octave,
+                    'number','min="0" max="8" step="1"')}
+            </div>
             ${lessonRhythmSelect(hand,(left ? 'Left' : 'Right')+'-hand rhythm','event-'+index)}
         </div>`;
     }
@@ -1466,7 +1469,8 @@ const Studio = (() => {
                     <section data-music-editor="technique" hidden>
                     <details data-chord-operations><summary>Techniques</summary>
                     <div data-technique-octave>
-                        ${input('octave','Technique and timed-note reference octave',event.octave,'number','min="0" max="8"')}
+                        ${input('techniqueOctave','Right-hand technique reference octave',event.rhTechniqueOctave ?? event.octave,
+                            'number','min="0" max="8"')}
                     </div>
                     ${(event.techniques || []).map((a,j)=>`<p>${esc(M.get(current().techniques || [],a.technique)?.name || a.technique)} · tick ${a.offset}
                         ${button('Copy technique','copy-music:technique:'+i+':'+j,true)}
@@ -1841,7 +1845,13 @@ const Studio = (() => {
                 const raw = {chord:'rawChord',inversion:'rawInversion',pitches:'rawPitches',
                     lhVoicing:'rawLHVoicing',lhPitches:'rawLHPitches',bassMode:'rawBassMode',bassNotes:'rawBassNotes',
                     bassRhythm:'rawBassRhythm',bassLength:'rawBassLength',unit:'rawDurationUnit',amount:'rawDurationAmount'};
-                event[raw[field] || field] = field === 'bassOctave' && control.value === '' ? null : value;
+                if (field === 'lhOctave' || field === 'rhOctave' || field === 'techniqueOctave') {
+                    const octaveField = field === 'techniqueOctave' ? 'rhTechniqueOctave' : field;
+                    if (control.value === '') delete event[octaveField];
+                    else event[octaveField] = value;
+                } else {
+                    event[raw[field] || field] = field === 'bassOctave' && control.value === '' ? null : value;
+                }
                 if (field === 'bassLength' && !control.value) event.rawBassLength = '';
                 if (field === 'bassMode' && value === 'custom' && event.rawBassRhythm === undefined) {
                     event.rawBassRhythm = '@block';
@@ -2323,21 +2333,11 @@ const Studio = (() => {
         const lastValid = editor.chordSummaries ||= new WeakMap();
         for (const row of host.querySelectorAll('[data-event]')) {
             const draft = events[Number(row.dataset.event)];
-            const octave = row.querySelector('[data-field="octave"]').closest('label');
-            const techniqueOctave = row.querySelector('[data-technique-octave]');
-            const generatedSlots = [...row.querySelectorAll('[data-hand-voicing]')].flatMap(hand => {
+            for (const hand of row.querySelectorAll('[data-hand-voicing]')) {
                 const mode = hand.querySelector('[data-field]').value;
                 hand.querySelector('[data-explicit-pitches]').hidden = mode !== 'custom';
-                return mode === 'custom' || mode === 'rest' ? [] : [hand.querySelector('[data-voicing-octave]')];
-            });
-            const destination = generatedSlots[0] ?? techniqueOctave;
-            if (octave.parentElement !== destination) {
-                octave.parentElement.hidden = true;
-                destination.append(octave);
+                hand.querySelector('[data-voicing-octave]').hidden = mode === 'custom' || mode === 'rest';
             }
-            octave.firstChild.textContent = generatedSlots.length === 2 ? 'Shared voicing root octave' :
-                generatedSlots.length === 1 ? 'Voicing root octave' : 'Technique and timed-note reference octave';
-            destination.hidden = false;
             const bass = row.querySelector('[data-bass-part]');
             const mode = bass.querySelector('[data-field="bassMode"]').value;
             bass.querySelector('[data-bass-preset]').hidden = mode !== 'preset';

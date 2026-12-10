@@ -21,6 +21,25 @@ const fixture = () => {
     return {lesson,stage:lesson.stages[0],span};
 };
 
+test('generated hand voicings use independent octaves and preserve other pitch references', () => {
+    const {lesson,span} = fixture();
+    const chord = {...span,chord:{root:'F',quality:''},octave:3,bassOctave:2,
+        inversion:1,lhInversion:0,bass:'F',bassPart:{rhythm:'@block'},
+        figures:[{hand:'RH',mode:'add',offset:0,ticks:24,notes:[2]}]};
+    const original = M.eventNotes(chord,lesson,'C');
+    const edited = {...chord,lhOctave:2,rhOctave:4,rhTechniqueOctave:5};
+    const notes = M.eventNotes(edited,lesson,'C');
+    assert.deepEqual(serial(original.lh),[53,57,60]);
+    assert.deepEqual(serial(original.rh),[57,60,65]);
+    assert.deepEqual(serial(notes.lh),[41,45,48]);
+    assert.deepEqual(serial(notes.rh),[69,72,77]);
+    assert.deepEqual(serial(notes.bassNotes),[41]);
+    assert.equal(notes.rhTechniqueRoot,77);
+    assert.deepEqual(serial(M.resolveFigures(edited,notes)[0].pitches),[55]);
+    const explicit = M.eventNotes({...edited,voicing:{lh:[48],rh:[53,57,60]}},lesson,'C');
+    assert.deepEqual(serial([explicit.lh,explicit.rh]),[[48],[53,57,60]]);
+});
+
 test('all add9 inversions retain four ascending chord pitches', () => {
     const {lesson,span} = fixture();
     assert.equal(M.parseChordSymbol('F#add9/A#').chord.quality,'add9');

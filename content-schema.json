@@ -417,6 +417,9 @@
           "minimum": 0,
           "maximum": 8
         },
+        "lhOctave": {"type": "integer", "minimum": 0, "maximum": 8, "description": "Left-hand generated voicing root octave. Defaults to the event octave."},
+        "rhOctave": {"type": "integer", "minimum": 0, "maximum": 8, "description": "Right-hand generated voicing root octave. Defaults to the event octave."},
+        "rhTechniqueOctave": {"type": "integer", "minimum": 0, "maximum": 8, "description": "Right-hand technique reference octave. Defaults to the event octave."},
         "ticks": {
           "type": "integer",
           "minimum": 1

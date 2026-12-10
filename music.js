@@ -217,23 +217,30 @@ const Music = (() => {
     function eventNotes(event, lesson, key) {
         const shift = transpose(lesson, key);
         const root = parseNote(event.chord.root);
-        const base = (event.octave + 1) * 12 + root.chromatic + shift;
+        const rootAt = octave => (octave + 1) * 12 + root.chromatic + shift;
+        const base = rootAt(event.octave);
+        const {lhOctave = event.octave,rhOctave = event.octave,rhTechniqueOctave} = event;
+        need(integer(lhOctave,0,8) && integer(rhOctave,0,8),'Use a whole number from 0 to 8 for each voicing root octave.');
+        need(rhTechniqueOctave === undefined || integer(rhTechniqueOctave,0,8),
+            'Use a whole number from 0 to 8 for the technique reference octave.');
+        const lhBase = rootAt(lhOctave);
+        const rhBase = rootAt(rhOctave);
         const inversionIntervals = inversion => qualities[event.chord.quality].map((_, i, sequence) => {
             const offset = i + inversion;
             return sequence[offset % sequence.length] + (offset >= sequence.length ? 12 : 0);
         });
         const intervals = event.custom || inversionIntervals(event.inversion);
         if (!event.custom) for (let i=1;i<intervals.length;i++) while(intervals[i]<=intervals[i-1]) intervals[i]+=12;
-        const rh = event.voicing?.rh?.map(pitch => pitch+shift) ?? intervals.map(distance => base + distance);
+        const rh = event.voicing?.rh?.map(pitch => pitch+shift) ?? intervals.map(distance => rhBase + distance);
         const bassOctave = event.bassOctave ?? lesson.bassOctave;
-        const lhRoot = base - (event.octave - bassOctave) * 12;
+        const lhRoot = rootAt(bassOctave);
         const bass = event.bass ? parseNote(event.bass) : root;
         const lhBass = (bassOctave + 1) * 12 + bass.chromatic + shift;
         const display = (note, midi) => shift ? pitchName(midi,key) : note.name.replace('#','♯').replace('b','♭');
         const {name} = harmonyName(event.chord,event.bass,shift,key);
         const lh = event.voicing?.lh?.map(pitch => pitch+shift) ?? (event.lhInversion !== undefined ? inversionIntervals(event.lhInversion)
             .reduce((pitches,interval) => {
-                let pitch = base+interval;
+                let pitch = lhBase+interval;
                 while (pitch <= pitches.at(-1)) pitch += 12;
                 return [...pitches,pitch];
             },[]) : event.bassPart ? [] : [lhBass]);
@@ -241,7 +248,8 @@ const Music = (() => {
         need(bassNotes.every(pitch => integer(pitch,21,108)),name + ': bass part falls outside the keyboard in ' + key + '.');
         return {
             rh, lh, bassNotes, explicitLH:event.voicing?.lh !== undefined || event.lhInversion !== undefined,
-            rhRoot:base, lhRoot, lhBass, third:qualities[event.chord.quality][1],
+            rhRoot:base, rhTechniqueRoot:rootAt(rhTechniqueOctave ?? event.octave),
+            lhRoot, lhBass, third:qualities[event.chord.quality][1],
             bassName:display(bass,lhBass), rootPc:mod(base,12), name
         };
     }
@@ -290,7 +298,7 @@ const Music = (() => {
             need(!windows.some(overlaps) && !(event.figures || []).some(f => f.mode === 'replace' && overlaps(f)),
                 t.name + ': overlapping replacement windows.');
             windows.push({...a});
-            const root = a.hand === 'RH' ? notes.rhRoot : notes.lhRoot;
+            const root = a.hand === 'RH' ? (notes.rhTechniqueRoot ?? notes.rhRoot) : notes.lhRoot;
             const spelling = notes.name.split('/')[0].replace(/[♯]/g,'#').replace(/[♭]/g,'b').match(/^[A-G][#b]?/)[0];
             for (const [i,n] of t.notes.entries()) {
                 const pitch = root+n.interval;
@@ -497,7 +505,7 @@ const Music = (() => {
         for (const {part,event,sourceStart,arrangementRemaining} of sequence.slice(first-1,last)) {
             const localStart = sourceStart-rangeStart;
             const notes = eventNotes(event,lesson,stage.key);
-            if (event.voicing) validateKeyboard(notes,stage.key);
+            if (event.voicing || event.lhInversion !== undefined || event.rhOctave !== undefined) validateKeyboard(notes,stage.key);
             const changes = harmonyChanges(event);
             const timeline = [{offset:0,chord:event.chord,bass:event.bass},...changes];
             timeline.forEach((entry,index) => {

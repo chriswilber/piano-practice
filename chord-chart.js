@@ -101,10 +101,10 @@ const ChordChart = (() => {
                 const distance = event.rh[0] - previous.rh[0];
                 if (Math.abs(distance) >= 12) add('rh-register','RH ' + (distance < 0 ? '↓' : '↑') +
                     (Math.abs(distance) === 12 ? '8' : ''),0,
-                    [distance,event.rh.map(pitch => pitch-event.rhRoot),event.octave,previous.octave]);
+                    [distance,event.rh.map(pitch => pitch-event.rhRoot),event.rhOctave ?? event.octave,previous.rhOctave ?? previous.octave]);
                 else if (event.rootPc === previous.rootPc && event.chord.quality === previous.chord.quality &&
                     (event.custom || previous.custom || event.voicing?.rh || previous.voicing?.rh) && event.rh.join() !== previous.rh.join()) {
-                    add('rh-voicing','RH voicing',0,[previous.custom,event.custom,event.inversion,event.octave]);
+                    add('rh-voicing','RH voicing',0,[previous.custom,event.custom,event.inversion,event.rhOctave ?? event.octave]);
                 }
             }
             const applications = new Set();
@@ -156,6 +156,7 @@ const ChordChart = (() => {
             rhythmBasis(migratedBass ? event.patterns.bass : event.patterns.lh),rhythmBasis(event.patterns.rh),
             ...(event.voicing ? [event.voicing] : []),
             ...(event.lhInversion !== undefined ? [event.lhInversion] : []),
+            ...(event.lhOctave !== undefined || event.rhOctave !== undefined ? [{lh:event.lhOctave,rh:event.rhOctave}] : []),
             ...(event.bassPart && !migratedBass ? [event.bassPart,rhythmBasis(event.patterns.bass)] : [])]);
     }
 
