@@ -40,3 +40,24 @@ Browser-only application, no application server. Local working copy supports res
 
 ## Acceptance and open design
 Test interrupted draft and practice recovery, cancel, invalid draft, local write failure, offline save, remote failure/retry, changes during upload, clean idle state, and unconfigured permanent storage. Audit current recovery coverage including recordings; do not assume existing checkpoint support. Define checkpoint cadence and nested-save behaviour during implementation design. Cloud provider and conflict UX remain open. The first coding phase is the local activity lifecycle, recovery and Unsaved activities bar. Preserve the lesson builder’s draft and validation behaviour.
+
+## Future option: sync with a library file
+
+**Status: agreed design direction, deferred behind current priorities.**
+
+| Option | Role |
+| --- | --- |
+| Dropbox sync | Direct app-managed synchronisation. Keep it available as a separate option. |
+| Sync with library file | User-initiated synchronisation through one shared file in an OS-synced folder, such as iCloud Drive or OneDrive. The OS and storage provider distribute the file between devices. |
+| Backup/Restore | Independent snapshot for safekeeping, transfer or recovery. Restore deliberately replaces the local library. |
+
+**Sync with library file** starts with **Choose file**. On first use in each browser or installed web app, selecting the shared library establishes the baseline revision. On iPhone and iPad, the manual flow asks the user to select the file when checking it and to choose the folder and filename when exporting. The flow works whether or not the system picker remembers the previous folder. Once exported, the app can report the export result. Delivery to other devices is handled by the storage provider.
+
+Compare the selected file's revision with the last shared revision known to this device and the committed local library:
+
+- If the shared revision is unchanged and the local library has changes, offer an export as the next revision.
+- If only the shared library has changed, load the newer committed data without replacing an open draft.
+- If both have changed, preserve both, combine independent changes such as a new practice session and a lesson edit, and ask the user to resolve conflicting edits before replacing either version.
+- If neither has changed, report that there is nothing to export.
+
+Local **Save**, **Save & exit** and recovery checkpoints continue to work independently of the file picker. The file-based workflow requires no provider API key or developer account from the user. Existing Dropbox functionality and Backup/Restore remain available.
