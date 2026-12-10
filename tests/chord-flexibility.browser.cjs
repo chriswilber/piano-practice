@@ -197,6 +197,7 @@ async function run() {
         await fillSummary.click();
         assert(await page.locator('#fillStart').isHidden());
         await fillSummary.click();
+        await page.waitForFunction(() => document.querySelectorAll('#fillSlots input')[1]?.value === 'Bb3');
         assert.equal(await page.locator('#fillSlots input').nth(1).inputValue(),'Bb3');
         assert.equal(await page.locator('#fillSlots input').nth(2).inputValue(),'B3');
         assert.equal(await page.locator('#fillSlots input').last().inputValue(),'–');
@@ -248,6 +249,44 @@ async function run() {
         await page.waitForFunction(() => attacks.some(([pitch]) => pitch === 65),null,{timeout:12000});
         const played = await page.evaluate(length => attacks.slice(0,length).map(entry => entry[0]),preview.length);
         assert.deepEqual(played,preview.map(entry => entry[0]));
+        await page.evaluate(() => go('Lesson library'));
+        const savedMenu = page.getByRole('button',{name:'More actions for '+name,exact:true});
+        await savedMenu.click();
+        await savedMenu.locator('..').getByRole('menuitem',{name:'Edit',exact:true,includeHidden:true}).evaluate(button => button.click());
+        const bar = index => page.locator('#editorChartBody [data-chart-bar="'+index+'"]');
+        await bar(0).click();
+        await action('builder-bar:copy').click();
+        await bar(2).click();
+        await action('builder-bar:earlier').click();
+        assert.match(await bar(1).textContent(),/F/);
+        await bar(2).click();
+        await action('builder-bar:earlier').click();
+        assert.match(await bar(1).textContent(),/Cadd9/);
+        await bar(2).click();
+        await action('builder-bar:copy').click();
+        assert.match(await bar(3).textContent(),/F/);
+        await bar(1).click();
+        await action('builder-bar:later').click();
+        await action('save-exit').click();
+        const reordered = await page.evaluate(name => {
+            const lesson = data.music.lessons.find(lesson => lesson.name === name);
+            const section = lesson.variations[0].sections[0];
+            const score = Music.resolve(Music.stageDefaults(lesson),lesson,data.music.rhythms);
+            return {ticks:score.ticks, spans:score.events.map(event => [event.name,event.start,event.end]),
+                fills:section.fills, pedal:score.pedal};
+        },name);
+        assert.equal(reordered.ticks,1536);
+        assert.deepEqual(reordered.spans,[
+            ['Cadd9',0,288],['Cmaj7',288,384],['F',384,672],
+            ['Cadd9',768,1056],['Cmaj7',1056,1152],['F',1152,1440]
+        ]);
+        assert.deepEqual(reordered.fills.map(fill => [fill.offset,fill.slots]),[
+            [672,[['F3','A3'],['Bb3'],['B3'],'hold']],
+            [1440,[['F3','A3'],['Bb3'],['B3'],'hold']]
+        ]);
+        assert.deepEqual(reordered.pedal,[
+            {tick:0,action:'down'},{tick:384,action:'up'},{tick:768,action:'down'},{tick:1152,action:'up'}
+        ]);
         assert.deepEqual(errors,[]);
         console.log('Browser chord flexibility checks passed.');
     } finally {

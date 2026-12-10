@@ -121,8 +121,14 @@ const Music = (() => {
         });
     }
 
+    function spanTicks(event, duration = event.ticks) {
+        const gap = event.gapAfter ?? 0;
+        need(integer(gap,0,98304),'Enter a valid gap after the chord.');
+        return duration+gap;
+    }
+
     function sectionTicks(section, duration = event => event.ticks) {
-        const chords = section.events.reduce((total,event) => total+duration(event),0);
+        const chords = section.events.reduce((total,event) => total+spanTicks(event,duration(event)),0);
         const fills = section.fills ?? [];
         need(list(fills) && fills.every(fill => object(fill) && owns(units,fill.unit) && list(fill.slots) &&
             Number.isInteger(fill.offset)), 'Enter valid fill positions and subdivisions.');
@@ -171,7 +177,7 @@ const Music = (() => {
         let start = 0;
         const legacy = section.events.flatMap(event => {
             const entries = pedalActions(event).map(({action,offset}) => ({action,offset:start+offset}));
-            start += event.ticks;
+            start += spanTicks(event);
             return entries;
         });
         return [...legacy,...actions].sort((a,b) => a.offset-b.offset);
@@ -483,7 +489,7 @@ const Music = (() => {
                 independent.push({...hit,tick:hit.tick+sectionStart,end:hit.end+sectionStart});
             const entries = part.events.map(event => {
                 const sourceStart = sourceTicks;
-                sourceTicks += event.ticks;
+                sourceTicks += spanTicks(event);
                 return {part,event,sourceStart,arrangementRemaining:arrangementTicks-sourceStart};
             });
             if (entries.length) entries.at(-1).sectionEnd = sectionEnd;
@@ -499,7 +505,7 @@ const Music = (() => {
         const from = firstAtOrAfter(pedal,rangeStart);
         const initialPedalDown = pedal[from-1]?.action === 'down';
         const lastEntry = sequence[last-1];
-        const rangeEnd = lastEntry.sectionEnd ?? lastEntry.sourceStart+lastEntry.event.ticks;
+        const rangeEnd = lastEntry.sectionEnd ?? lastEntry.sourceStart+spanTicks(lastEntry.event);
         const ticks = rangeEnd-rangeStart;
         const events = [], harmonies = [], blockEvents = [];
         for (const {part,event,sourceStart,arrangementRemaining} of sequence.slice(first-1,last)) {
@@ -692,10 +698,10 @@ const Music = (() => {
                                 ? [error.message.slice(0,error.message.indexOf(':')),error.message] : [spanPath,spanPath + ': ' + error.message];
                             throw Object.assign(Error(message),{contentPath:location});
                         }
-                        arrangementRemaining -= event.ticks;
+                        arrangementRemaining -= spanTicks(event);
                     }
                     for (const key of lesson.keys) fillHits(part,transpose(lesson,key),metre);
-                    arrangementRemaining -= sectionTicks(part)-part.events.reduce((sum,event) => sum+event.ticks,0);
+                    arrangementRemaining -= sectionTicks(part)-part.events.reduce((sum,event) => sum+spanTicks(event),0);
                     const pedalPath = `variations[${variationIndex}].sections[${sectionIndex}].pedalActions`;
                     try { sectionPedalActions(part,pedalPath); }
                     catch (error) {
@@ -827,7 +833,7 @@ const Music = (() => {
                     const continues = event.phase === 'continue' && last[lane] === rhythm.id;
                     const offset = continues ? phase[lane] : 0;
                     if (!continues) rollPosition[lane] = 0;
-                    phase[lane] = mod(offset + event.ticks,length);
+                    phase[lane] = mod(offset + spanTicks(event),length);
                     last[lane] = rhythm.id;
                     if (!voicing?.length) continue;
                     const first = Math.ceil(offset / unit) * unit - offset;
@@ -938,5 +944,5 @@ const Music = (() => {
     }
 
     return {version,metres,units,qualities,allowances,copy,need,number,integer,get,parseNote,parseChord,parseChordSymbol,durationTicks,leftPitch,transpose,
-        pitchName,eventNotes,harmonyChanges,resolveFigures,validateTechnique,techniqueFigures,parsePattern,rhythmEvents,compatible,stageDefaults,effectiveVariation,defaultRhythm,resolve,estimate,planStages,validateState,validationReport,hits,soundingHits,passage,pedalActions,sectionPedalActions,sectionTicks,fillHits,pedalDownBefore,onsetLabel,onsetFractions,validateChartLayout,validateChartHints};
+        pitchName,eventNotes,harmonyChanges,resolveFigures,validateTechnique,techniqueFigures,parsePattern,rhythmEvents,compatible,stageDefaults,effectiveVariation,defaultRhythm,resolve,estimate,planStages,validateState,validationReport,hits,soundingHits,passage,pedalActions,sectionPedalActions,sectionTicks,spanTicks,fillHits,pedalDownBefore,onsetLabel,onsetFractions,validateChartLayout,validateChartHints};
 })();

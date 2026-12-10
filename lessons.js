@@ -756,7 +756,7 @@ const Studio = (() => {
         const sections = item.variations[variation].sections;
         const events = sections[part].events;
         const event = events[index];
-        const start = sectionStartTick(sections,part,item)+events.slice(0,index).reduce((sum,chord) => sum+draftDuration(chord,item).ticks,0);
+        const start = sectionStartTick(sections,part,item)+events.slice(0,index).reduce((sum,chord) => sum+M.spanTicks(chord,draftDuration(chord,item).ticks),0);
         const end = start+draftDuration(event,item).ticks;
         const metre = M.metres[item.metre];
         const arrangementRemaining = sectionStartTick(sections,sections.length,item)-start;
@@ -1099,7 +1099,7 @@ const Studio = (() => {
         const index = section.events.findIndex(event => {
             const end = start+draftDuration(event,item).ticks;
             if (start <= tick && tick < end) return true;
-            start = end;
+            start = end+(event.gapAfter ?? 0);
             return false;
         });
         M.need(index >= 0,'Choose a beat inside a chord in this section.');
@@ -1110,6 +1110,7 @@ const Studio = (() => {
             'A practice stage uses a fixed chord range. Review its range before inserting chords.');
         const {chord,bass} = M.parseChordSymbol(panel.querySelector('[data-field="insertSymbol"]').value);
         const before = {...entry,ticks:offset};
+        delete before.gapAfter;
         const after = {...entry,chord,bass,ticks:entry.ticks-offset,custom:null,inversion:0,phase:'continue'};
         if (entry.bassPart?.ticks) after.bassPart = {notes:[]};
         for (const target of [before,after]) {
@@ -1161,12 +1162,12 @@ const Studio = (() => {
         M.need(previous && start >= barStart && start < barStart+metre.bar,
             'Select the bar where this chord starts.');
         if (tick === start) return;
-        const previousStart = start-draftDuration(previous,item).ticks;
-        M.need(tick > previousStart && tick < end,
+        const previousBoundary = start-draftDuration(previous,item).ticks;
+        M.need(tick > previousBoundary && tick < end,
             'Choose an onset after the preceding chord starts and before this chord ends.');
         const resized = [previous,events[index]].map((chord,position) => {
             const event = cleanEvent(M.copy(chord),item);
-            event.ticks = position ? end-tick : tick-previousStart;
+            event.ticks = position ? end-tick : tick-previousBoundary;
             delete event.durationAmount;
             delete event.durationUnit;
             M.need(!(event.figures || []).some(figure => figure.offset >= event.ticks ||
@@ -1191,6 +1192,7 @@ const Studio = (() => {
     }
 
     function changeBar(operation) {
+        requireCompleteTimedNotes();
         const {item,part:section} = editor;
         const variation = item.variations[editor.variation];
         const part = variation.sections[section];
@@ -1198,16 +1200,21 @@ const Studio = (() => {
         const index = editor.chartBar || 0;
         const start = index*score.metre.bar;
         const end = start+score.metre.bar;
-        const first = variation.sections.slice(0,section).reduce((sum,part)=>sum+part.events.length,0);
+        const {start:sectionStart,end:sectionEnd} = score.sections[section];
+        const spans = score.events.filter(event => event.section === section);
         function range(from,to) {
-            const startIndex = score.events.findIndex(event=>event.start === from);
-            const endIndex = score.events.findIndex(event=>event.end === to);
-            M.need(startIndex >= first && endIndex >= startIndex && endIndex < first+part.events.length,
+            const startIndex = spans.findIndex(event => event.start === from);
+            const endIndex = spans.findLastIndex(event => event.start < to);
+            M.need(startIndex >= 0 && endIndex >= startIndex && spans[endIndex].end <= to &&
+                (spans[endIndex+1]?.start ?? sectionEnd) === to,
                 'This bar crosses a chord or section boundary. Use the chord operations for this passage.');
-            return [startIndex-first,endIndex-first+1];
+            const events = part.events.slice(startIndex,endIndex+1);
+            const gap = to-spans[endIndex].end;
+            if (gap && events.at(-1).gapAfter !== gap) events[events.length-1] = {...events.at(-1),gapAfter:gap};
+            return {from:startIndex,to:endIndex+1,events};
         }
-        const [from,to] = range(start,end);
-        const sectionStart = score.events[first].start;
+        const selected = range(start,end);
+        const {from,to} = selected;
         const barOffset = start-sectionStart;
         const barTicks = end-start;
         const moving = operation === 'earlier' || operation === 'later';
@@ -1219,12 +1226,13 @@ const Studio = (() => {
             if (!confirm('Delete bar '+(index+1)+' and its music?')) return;
             part.events.splice(from,to-from);
         } else if (moving) {
-            const [otherFrom,otherTo] = range(destination*score.metre.bar,(destination+1)*score.metre.bar);
-            const begin = Math.min(from,otherFrom);
-            const finish = Math.max(to,otherTo);
-            part.events.splice(begin,finish-begin,...part.events.slice(destination < index ? from : otherFrom,finish),
-                ...part.events.slice(begin,destination < index ? from : otherFrom));
-        } else part.events.splice(to,0,...(operation === 'copy' ? M.copy(part.events.slice(from,to)) : [newEvent(item)]));
+            const other = range(destination*score.metre.bar,(destination+1)*score.metre.bar);
+            const [earlier,later] = destination < index ? [other,selected] : [selected,other];
+            part.events.splice(earlier.from,later.to-earlier.from,...later.events,...earlier.events);
+        } else {
+            const added = operation === 'copy' ? M.copy(selected.events) : [newEvent(item)];
+            part.events.splice(from,to-from,...selected.events,...added);
+        }
         for (const field of ['pedalActions','fills']) {
             if (!part[field]) continue;
             const inside = offset => offset >= barOffset && offset < barOffset+barTicks;
@@ -1891,7 +1899,7 @@ const Studio = (() => {
 
     function barForSection(variation,index,item,within = 0) {
         const before = variation.sections[index].events.slice(0,within)
-            .reduce((sum,event) => sum+draftDuration(event,item).ticks,0);
+            .reduce((sum,event) => sum+M.spanTicks(event,draftDuration(event,item).ticks),0);
         return Math.floor((sectionStartTick(variation.sections,index,item)+before)/M.metres[item.metre].bar);
     }
 
@@ -1904,13 +1912,15 @@ const Studio = (() => {
             const sectionStart = end;
             const entries = part.events.map(event => {
                 const start = end;
-                try { end += draftDuration(event,item).ticks; }
+                let ticks;
+                try { ticks = draftDuration(event,item).ticks; }
                 catch (error) {
                     if (strict) throw error;
-                    end += event.ticks;
+                    ticks = event.ticks;
                 }
+                end += M.spanTicks(event,ticks);
                 const name = event.rawChord ?? event.chord.root+event.chord.quality+(event.bass ? '/'+event.bass : '');
-                return {section,start,end,name};
+                return {section,start,end:start+ticks,name};
             });
             end = Math.max(end,sectionStart+M.sectionTicks({...part,events:[]}));
             sections.push({section,start:sectionStart,end});
@@ -2368,7 +2378,7 @@ const Studio = (() => {
                 stale.hidden = true;
                 issue.hidden = true;
                 issue.textContent = '';
-                if (start !== null) start += event.ticks;
+                if (start !== null) start += M.spanTicks(event);
             } catch (error) {
                 const previous = lastValid.get(draft);
                 summary.innerHTML = previous || '';
@@ -2381,7 +2391,7 @@ const Studio = (() => {
         }
         const summary = $('sectionDurationSummary');
         start = 0;
-        try { for (const event of events) start += cleanEvent(M.copy(event),item).ticks; }
+        try { for (const event of events) start += M.spanTicks(cleanEvent(M.copy(event),item)); }
         catch { start = null; }
         if (start === null) {
             summary.textContent = 'Complete the chord rows to see the section duration.';
@@ -2444,8 +2454,8 @@ const Studio = (() => {
                 const {bar,beat} = chart.score.metre;
                 const index = Math.floor(tick/bar);
                 const segment = chart.measures[index].segments.find(segment => tick < segment.to);
-                const symbol = $('editorChartBody')?.querySelector(
-                    `[data-chart-bar="${index}"] [data-chart-chord="${segment.index}"]`);
+                const symbol = segment && tick >= segment.from ? $('editorChartBody')?.querySelector(
+                    `[data-chart-bar="${index}"] [data-chart-chord="${segment.index}"]`) : undefined;
                 if (symbol !== activeChord) {
                     clearHighlight();
                     activeChord = symbol;
@@ -2803,6 +2813,10 @@ const Studio = (() => {
             }
             if (command === 'add-event') {
                 const event = newEvent(item);
+                const timeline = editorTimeline(true);
+                const last = timeline.events.findLast(span => span.section === editor.part);
+                const gap = timeline.sections[editor.part].end-last.end;
+                if (gap) part.events.at(-1).gapAfter = gap;
                 part.events.push(event);
                 (editor.openChords ||= new WeakSet()).add(event);
                 editor.chartBar = barForSection(variation,editor.part,item,part.events.length-1);

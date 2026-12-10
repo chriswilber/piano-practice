@@ -420,6 +420,12 @@
         "lhOctave": {"type": "integer", "minimum": 0, "maximum": 8, "description": "Left-hand generated voicing root octave. Defaults to the event octave."},
         "rhOctave": {"type": "integer", "minimum": 0, "maximum": 8, "description": "Right-hand generated voicing root octave. Defaults to the event octave."},
         "rhTechniqueOctave": {"type": "integer", "minimum": 0, "maximum": 8, "description": "Right-hand technique reference octave. Defaults to the event octave."},
+        "gapAfter": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 98304,
+          "description": "Ticks after this chord ends and before the next chord or section boundary."
+        },
         "ticks": {
           "type": "integer",
           "minimum": 1
