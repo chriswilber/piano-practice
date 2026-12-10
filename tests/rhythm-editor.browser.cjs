@@ -89,6 +89,8 @@ async function run() {
         await page.evaluate(() => go('Lesson library'));
         await action('new').click();
         await field('name').fill('Unsaved contextual lesson');
+        const chord = page.locator('#partForm [data-event="0"]');
+        if (!(await chord.evaluate(row => row.open))) await chord.locator('[data-event-label]').click();
         await field('chord').fill('F');
         await field('chord').press('Tab');
         await page.getByText('Arrangement settings',{exact:true}).click();

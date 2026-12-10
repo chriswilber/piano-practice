@@ -141,9 +141,11 @@ async function run() {
         await fields.locator('[data-field=inversion]').selectOption('1');
         const revisedSummary = await previewSummary();
         assert.notEqual(revisedSummary,initialSummary);
-        await fields.locator('[data-field=bass]').fill('E');
+        const openingBass = page.locator('[data-bass-event="0"]');
+        await openingBass.locator('summary').click();
+        await openingBass.locator('[data-field=bass]').fill('E');
         assert.match(await previewSummary(),/Bass E/);
-        await fields.locator('[data-field=bass]').fill('');
+        await openingBass.locator('[data-field=bass]').fill('');
         assert.equal(await previewSummary(),revisedSummary);
         assert(await issue.isHidden());
         await fields.locator('[data-field=amount]').fill('1');
@@ -211,8 +213,10 @@ async function run() {
             await panel.locator('#barAddKind').selectOption(kind);
         };
         await selectMusic('notes');
-        assert(await chord.locator('[data-field=chord]').isHidden());
+        assert.equal(await chord.locator('[data-music-editor=chord]').getAttribute('hidden'),null);
         await page.locator('[data-chart-bar="2"]').click();
+        await expandChord(chord);
+        await chord.locator('[data-chord-editor=notes]').click();
         await chord.locator('[data-fill-editor] summary').click();
         await action('fill-add:2').click();
         const newFill = chord.getByRole('group',{name:'New timed note'});
@@ -222,6 +226,8 @@ async function run() {
         await newFill.getByRole('textbox',{name:'Notes'}).press('Tab');
         await action('copy-music:notes:2:2').click();
         await page.locator('[data-chart-bar="1"]').click();
+        await expandChord(chord);
+        await chord.locator('[data-chord-editor=notes]').click();
         await chord.locator('[data-fill-editor] summary').click();
         await action('paste-music:notes:1').click();
         assert.match(await page.locator('#studioMessage').textContent(),/Timed note pasted/);
@@ -389,6 +395,7 @@ async function run() {
         const showNotes = async event => {
             await selectMusic('notes');
             await expandChord(event);
+            await event.locator('[data-chord-editor=notes]').click();
             if (!(await event.locator('[data-fill-editor]').evaluate(node=>node.open))) {
                 await event.getByText('Timed notes and fills',{exact:true}).click();
             }
@@ -430,7 +437,6 @@ async function run() {
         await newRow.getByRole('textbox',{name:'Notes'}).fill('B3');
         await newRow.getByRole('textbox',{name:'Notes'}).press('Tab');
         const guidance = page.locator('#builderGuidance');
-        await guidance.locator('summary').click();
         assert.match(await guidance.textContent(),/B/);
         await page.locator('[data-chart-bar="2"]').click();
         await showNotes(longPlacement);
@@ -556,7 +562,7 @@ async function run() {
         assert.match(await page.locator('[data-chart-bar="7"]').textContent(),/G\/B/);
         assert.equal(await page.locator('#editorChartBody [data-chart-bar]').count(),8);
         const nextChord = page.locator('#partForm [data-event="8"]');
-        assert.equal(await page.locator('#partForm [data-chord-accompaniment]:visible').count(),2);
+        assert.equal(await page.locator('#partForm [data-event]:visible').count(),2);
         assert.match(await nextChord.locator('[data-event-label]').textContent(),/^Beat 3 · Chord G\/B/);
         assert(await nextChord.locator('[data-chord-accompaniment][open]').isVisible());
         assert(await nextChord.locator('[data-field=chord]').evaluate(input=>input===document.activeElement));
@@ -610,23 +616,22 @@ async function run() {
         await open('Eight-bar chart');
         const pedalEditor = page.locator('#partForm > [data-pedal-editor]');
         const addPedal = () => pedalEditor.getByRole('button',{name:'Add pedal action'}).click();
-        const pedalRow = index => pedalEditor.locator('[data-pedal-row]').nth(index);
+        const pedalRow = index => pedalEditor.locator(`[data-pedal-row="${index}"]`);
         const pedalOnset = index => pedalRow(index).getByRole('textbox',{name:'Pedal onset'});
-        await pedalEditor.getByText('Sustain pedal',{exact:true}).click();
+        await pedalEditor.getByText('Pedal',{exact:true}).click();
         await addPedal();
         await pedalOnset(0).fill('1&');
         await page.locator('#editorChartBody [data-chart-bar="1"]').click();
         assert.equal(await page.locator('#builderBarHeading').textContent(),'Bar 2');
         await addPedal();
-        await pedalOnset(0).fill('9');
+        await pedalOnset(1).fill('9');
         assert.match(await page.locator('#builderChartError').textContent(),/valid pedal onset/);
-        await pedalOnset(0).fill('1+5t');
-        await pedalRow(0).getByRole('combobox',{name:'Pedal action'}).selectOption('up');
+        await pedalOnset(1).fill('1+5t');
+        await pedalRow(1).getByRole('combobox',{name:'Pedal action'}).selectOption('up');
         await addPedal();
-        await pedalOnset(1).fill('1+6t');
+        await pedalOnset(2).fill('1+6t');
         await addPedal();
-        await pedalRow(2).getByRole('button',{name:'Remove pedal action'}).click();
-        await page.locator('#builderGuidance summary').click();
+        await pedalRow(3).getByRole('button',{name:'Remove pedal action'}).click();
         assert.match(await page.locator('#builderGuidance').textContent(),/1\+5t · Pedal up/);
         assert.match(await page.locator('#builderGuidance').textContent(),/1\+6t · Pedal down/);
         await page.evaluate(() => {

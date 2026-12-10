@@ -260,7 +260,7 @@ const ChordChart = (() => {
         return lines.map(measures => `<div class="chart-line" style="--chart-columns:${Math.max(4,measures.length)}">${measures.join('')}</div>`).join('');
     }
 
-    function prepareGuidance(chart) {
+    function prepareGuidance(chart, showChordHolds = false) {
         const {score} = chart;
         const independent = {lh:new Set(),rh:new Set()};
         const sounding = {lh:[],rh:[]};
@@ -269,8 +269,8 @@ const ChordChart = (() => {
             while (score.events[span+1]?.start <= hit.tick) span++;
             const nextBeat = (Math.floor(hit.tick/score.metre.beat)+1)*score.metre.beat;
             const crossesChord = (hit.mode === 'add' || hit.bassPart) && score.events[span+1]?.start < hit.end;
-            const bassCrossesBeat = hit.bassPart && nextBeat < hit.end;
-            if (crossesChord || bassCrossesBeat) {
+            const crossesBeat = (showChordHolds || hit.bassPart) && nextBeat < hit.end;
+            if (crossesChord || crossesBeat) {
                 for (const pitch of hit.notes) independent[hit.hand].add(hit.tick + ':' + hit.end + ':' + pitch);
             }
             const earlier = sounding[hit.hand].filter(previous => previous.end > hit.tick);
@@ -297,6 +297,7 @@ const ChordChart = (() => {
         const {score,key} = chart;
         const measure = chart.measures[barIndex];
         const pedal = showPedal ? (score.pedal || []).filter(entry => entry.tick >= measure.start && entry.tick < measure.end) : [];
+        const pedalIndices = new Map(pedal.map((entry,index) => [entry,index]));
         const down = showPedal && M.pedalDownBefore(score,measure.start);
         const grid = new Set([measure.start,measure.end,...measure.performance.map(segment => segment.from)]);
         for (let tick = measure.start; tick < measure.end; tick += score.metre.beat) grid.add(tick);
@@ -322,9 +323,9 @@ const ChordChart = (() => {
                 for(const g of groups) {
                     g.notes.forEach((pitch,i) => {
                         const held = chart.independent[hand].has(g.tick + ':' + g.end + ':' + pitch);
-                        let strike = strikes.find(x => x.tick === g.tick && x.end === g.end && x.held === held);
+                        let strike = strikes.find(x => x.tick === g.tick && x.end === g.end && x.held === held && x.bass === Boolean(g.bassPart));
                         if (!strike) {
-                            strike = {tick:g.tick,end:g.end,held,notes:[],fingers:[],labels:[]};
+                            strike = {tick:g.tick,end:g.end,held,bass:Boolean(g.bassPart),notes:[],fingers:[],labels:[]};
                             strikes.push(strike);
                         }
                         strike.notes.push(pitch);
@@ -385,7 +386,7 @@ const ChordChart = (() => {
             }
             const cues = pedal.filter(entry => entry.tick >= tick && entry.tick < end);
             const pedalRow = cues.length ? `<tr class="chart-pedal-cues" data-guidance-start="${tick}" data-guidance-end="${end}">
-                <td colspan="3">${cues.map(({tick,action}) => `<span data-from="${tick}" data-to="${cues.find(cue => cue.tick > tick)?.tick ?? end}">${esc(M.onsetLabel(tick,score.metre))} · Pedal ${action}</span>`).join('')}</td></tr>` : '';
+                <td colspan="3">${cues.map(entry => `<span data-pedal-cue="${pedalIndices.get(entry)}" data-from="${entry.tick}" data-to="${cues.find(cue => cue.tick > entry.tick)?.tick ?? end}">${esc(M.onsetLabel(entry.tick,score.metre))} · Pedal ${entry.action}</span>`).join('')}</td></tr>` : '';
             return `<tr data-guidance-start="${tick}" data-guidance-end="${end}"><th scope="row">${esc(beatLabel(tick,score.metre))}</th>${handCell('lh')}${handCell('rh')}</tr>${pedalRow}`;
         }).join('');
         return `<h4>Bar ${barIndex+1} guidance</h4>${down ? '<p class="chart-pedal-state">Pedal already down at the start of this bar</p>' : ''}<table><thead><tr><th scope="col">Beat</th>

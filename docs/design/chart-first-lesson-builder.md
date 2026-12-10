@@ -1,0 +1,40 @@
+# Chart-first Lesson Builder
+
+## Control inventory and placement
+
+| Existing control | Location in the chart-first builder |
+| --- | --- |
+| Arrangement and section selectors, naming, order and instructions | Above the chart in arrangement and section settings |
+| Lesson, arrangement and section rhythm defaults, compatible rhythm library, practice permissions | Existing settings and library workflow |
+| Preview key, tempo, selected-bar and passage audition, volume and pause/stop | Chart toolbar and Demo transport |
+| Bar copy, paste, move, deletion, multi-selection and section append | Existing chart and section commands |
+| Chord symbol, movable onset, duration and units, carry and rhythm phase | Chords, in chronological order |
+| Left- and right-hand preset or explicit pitch voicings, octaves and rhythm overrides | Chord accompaniment and voicing |
+| Independent pivot/preset or explicit bass pitches, octave, rhythm and hold | Bass, with controls bound to the original span |
+| Instructions, legacy chart-only changes, copy/paste/reorder/duplicate/remove, chord audition | Chord detail |
+| Chord-relative techniques and custom notes, technique octave, copy and paste | Techniques and Custom notes, using the existing span-relative editors |
+| Section-relative fills, positions, subdivision and holds | Fills, using the existing timed fill editor |
+| Independent pedal onset, direction, add and remove | Pedal, with selection mirrored in the playing guide |
+| Chart hints, line breaks and advanced markings | Presentation |
+| Practice stages and lesson settings | Existing pages of the builder |
+
+## Implementation boundaries
+
+The builder uses the existing arrangement format, edit commands, resolver and audio scheduler. Bass entries edit the original bass fields at the associated chord onset. The independent hold can outlast that chord. Section-relative fills keep their original timing. Opening or collapsing the panes is a view action, and the Demo starts from the current draft.
+
+The Demo guide uses resolver tick intervals for highlights and shows a continuation for a chord whose key release falls after the next beat. Each pedal action has a separate cue. Up and down at the same tick appear in authored order, alongside the note attacks at that tick. Highlighting is part of the builder view and does not schedule or reschedule audio.
+
+## Release 112 verification
+
+| Check | Result |
+| --- | --- |
+| Open, save unchanged, reopen and compare harmony, attacks, key releases, sounding releases and ordered pedal | Passed with the synthetic chart-first fixture |
+| Two-beat chord hold versus repeated one-beat chords | Passed in the guide and resolved hit comparison |
+| One-field chord and bass edits preserve the other hand, bass hold, offbeats and pedal | Passed |
+| 768 × 1024 touch-enabled layout, bar navigation, simultaneous collapse and reopen, draft and selection retention | Passed in Chromium |
+| Demo opens the two panes and highlights the offbeat, fill, chord and matching same-onset pedal cues | Passed in Chromium |
+| Existing lesson builder, chord flexibility, contextual rhythm, persistence, instrument and sample-bank browser checks | Passed in Chromium |
+| Node regressions, technique resolver and both bundled content validators | Passed |
+| Physical iPad and private Imagine arrangement | Pending user acceptance |
+
+The chart-first browser test runs with `CHROMIUM_PATH` and `BUILDER_TEST_URL` set against a local HTTP server. Its fixture is generated from bundled example data and contains original synthetic parts.

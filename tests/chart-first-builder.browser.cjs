@@ -1,0 +1,138 @@
+// Run against a local HTTP server with Playwright and Chromium installed.
+const assert = require('node:assert/strict');
+const {chromium} = require('playwright');
+
+async function run() {
+    const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']});
+    try {
+        const page = await browser.newPage({viewport:{width:768,height:1024},hasTouch:true,serviceWorkers:'block'});
+        page.setDefaultTimeout(8000);
+        const errors = [];
+        page.on('pageerror', error => errors.push(error.message));
+        await page.goto(process.env.BUILDER_TEST_URL || 'http://localhost:8766');
+        const name = 'Chart-first timing fixture';
+        await page.evaluate(async name => {
+            const starter = await fetch('./content/studio-v1.json').then(response => response.json());
+            const lesson = starter.lessons.find(lesson => lesson.id === 'lesson-harmonic-timeline');
+            const section = lesson.variations[0].sections[0];
+            const base = section.events[0];
+            const chord = (quality,ticks) => ({...base,ticks,chord:{root:'C',quality},bass:'',
+                lh:'@block',rh:'@block',voicing:{lh:[48],rh:[55,64]},harmonyChanges:[],figures:[],techniques:[]});
+            section.events = [
+                {...chord('add9',192),bassPart:{notes:[36],rhythm:'@block',ticks:384}},
+                chord('maj7',192),chord('',96),chord('',96),chord('sus4',192)
+            ];
+            section.fills = [
+                {offset:48,hand:'LH',unit:'quaver',slots:[['G2'],[],['G2'],[],['G2'],[],['G2']]},
+                {offset:72,hand:'RH',unit:'semiquaver',slots:[['Ab4']]}
+            ];
+            section.pedalActions = [{offset:0,action:'down'},{offset:192,action:'up'},{offset:192,action:'down'}];
+            Object.assign(lesson,{name,count:0,tempo:60,targetTempo:0});
+            commitData({...data,music:{...data.music,lessons:[lesson]}});
+            PianoInstrument.prepare = async () => ({note() {}});
+            go('Lesson library');
+        },name);
+
+        const resolved = () => page.evaluate(() => {
+            const lesson = data.music.lessons[0];
+            const score = Music.resolve(Music.stageDefaults(lesson),lesson,data.music.rhythms);
+            return {harmony:score.harmonies,notes:Music.hits(score),sounding:Music.soundingHits(score),pedal:score.pedal,
+                events:lesson.variations[0].sections[0].events};
+        });
+        const open = async () => {
+            const menu = page.getByRole('button',{name:'More actions for '+name});
+            await menu.click();
+            await menu.locator('..').getByRole('menuitem',{name:'Edit',includeHidden:true}).evaluate(button => button.click());
+            await page.locator('#builderBarPanes').waitFor();
+        };
+        const action = name => page.locator(`button[data-action="${name}"]:visible`);
+        const save = async () => {
+            await action('save-exit').click();
+            await page.locator('.library-list').waitFor();
+        };
+        const initial = await resolved();
+        await open();
+        await save();
+        await open();
+        assert.deepEqual(await resolved(),initial,'untouched save preserves resolved notes and ordered pedal');
+        const guide = page.locator('#builderGuidance');
+        const bar = index => page.locator(`#editorChartBody [data-chart-bar="${index}"]`);
+        const panes = page.locator('#builderBarPanes');
+        const build = page.locator('#partForm');
+        assert((await guide.boundingBox()).x < (await build.boundingBox()).x,'iPad portrait shows both panes side by side');
+        const rhBeat = tick => guide.locator(`tr[data-guidance-start="${tick}"]:not(.chart-pedal-cues) td`).last();
+        assert.equal(await rhBeat(0).locator('.chart-continuation').count(),1);
+        assert.equal(await rhBeat(96).locator('[aria-label="held to release"]').count(),1);
+        assert.equal((await rhBeat(96).locator('.chart-group').textContent()).trim(),'');
+        assert.deepEqual(initial.notes.filter(hit => hit.hand === 'rh' && hit.tick >= 384 && hit.tick < 576)
+            .map(hit => [hit.tick,hit.end]),[[384,480],[480,576]]);
+        await bar(1).tap();
+        assert.match(await rhBeat(384).textContent(),/GE/);
+        assert.match(await rhBeat(480).textContent(),/GE/);
+        await bar(0).tap();
+
+        const add = page.locator('#barAddChord');
+        await add.locator('summary').tap();
+        assert.deepEqual(await add.locator('option').evaluateAll(options => options.slice(0,6).map(option => option.textContent)),
+            ['Chord','Bass','Fill','Technique','Custom notes','Pedal action']);
+        await add.locator('#barAddKind').selectOption('bass');
+        await action('bar-add-music:bass').tap();
+        const bass = page.locator('[data-bass-event="0"]');
+        assert.equal(await bass.locator('[data-field=bassLength]').inputValue(),'4');
+        const first = page.locator('[data-event="0"]');
+        await first.locator('[data-event-label]').tap();
+        await first.locator('[data-chord-accompaniment] summary').tap();
+        await first.locator('[data-field=pitches]').fill('G3 E4 A4');
+        await action('builder-panes').tap();
+        assert(await panes.isHidden());
+        await bar(1).tap();
+        assert(await panes.isHidden());
+        await bar(0).tap();
+        await action('builder-panes').tap();
+        assert.equal(await first.locator('[data-field=pitches]').inputValue(),'G3 E4 A4');
+        assert.equal(await bass.locator('[data-field=bassLength]').inputValue(),'4');
+        await save();
+
+        const afterChordEdit = await resolved();
+        const left = state => state.notes.filter(hit => hit.hand === 'lh');
+        const right = state => state.notes.filter(hit => hit.hand === 'rh');
+        assert.deepEqual(left(afterChordEdit),left(initial),'chord voicing edit preserves held bass and offbeats');
+        assert.notDeepEqual(right(afterChordEdit),right(initial));
+        assert.deepEqual(afterChordEdit.events.slice(1),initial.events.slice(1));
+        assert.deepEqual(afterChordEdit.pedal,initial.pedal);
+
+        await open();
+        await bass.locator('summary').tap();
+        await bass.locator('[data-field=bassNotes]').fill('D2');
+        await save();
+        const afterBassEdit = await resolved();
+        assert.deepEqual(right(afterBassEdit),right(afterChordEdit));
+        assert.deepEqual(left(afterBassEdit).filter(hit => hit.notes.includes(38)).map(hit => [hit.tick,hit.end]),[[0,384]]);
+        assert.deepEqual(left(afterBassEdit).filter(hit => hit.notes.includes(43)).map(hit => hit.tick),[48,144,240,336]);
+
+        await open();
+        await page.locator('[data-pedal-editor] > summary').tap();
+        const pedal = page.locator('[data-pedal-select]');
+        await pedal.filter({hasText:'3 · Pedal up'}).tap();
+        assert.equal(await guide.locator('[data-pedal-cue].is-selected').textContent(),'3 · Pedal up');
+        await pedal.filter({hasText:'3 · Pedal down'}).tap();
+        assert.equal(await guide.locator('[data-pedal-cue].is-selected').textContent(),'3 · Pedal down');
+        await action('builder-panes').tap();
+        await action('audition-bar').tap();
+        assert(await panes.isVisible());
+        assert.equal(await guide.locator('[data-pedal-cue].is-selected').textContent(),'3 · Pedal down');
+        await guide.locator('.chart-group[data-from="48"].is-sounding').waitFor();
+        await guide.locator('.chart-group[data-from="72"].is-sounding').waitFor();
+        await guide.locator('.chart-group[data-from="192"].is-sounding').first().waitFor();
+        assert.deepEqual(await guide.locator('[data-pedal-cue][data-from="192"].is-sounding').allTextContents(),
+            ['3 · Pedal up','3 · Pedal down']);
+        await page.locator('#editorMusicalPreview [data-action=stop]').tap();
+        assert.equal(await guide.locator('.is-sounding').count(),0);
+        assert.deepEqual(await resolved(),afterBassEdit,'Demo does not save or alter resolved music');
+        assert.deepEqual(errors,[]);
+        console.log('Chart-first builder passed at 768 × 1024 with touch enabled.');
+    } finally {
+        await browser.close();
+    }
+}
+run().catch(error => {console.error(error); process.exitCode = 1;});

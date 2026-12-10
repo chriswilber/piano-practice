@@ -91,7 +91,13 @@ async function run() {
         await action('event-onset:1').click();
         assert.equal(await onset.inputValue(),'4');
         assert.match(await chord(1).locator('[data-event-label]').textContent(),/Beat 4/);
-        const field = (index,name) => chord(index).locator('[data-field='+name+']');
+        const bassRow = index => page.locator(`#barBassItems [data-bass-event="${index}"]`);
+        const openBass = async index => {
+            const row = bassRow(index);
+            if (!(await row.evaluate(node => node.open))) await row.locator('summary').click();
+        };
+        const field = (index,name) => (name.startsWith('bass') ? bassRow(index) : chord(index))
+            .locator('[data-field='+name+']');
         await openChord(0);
         await chord(0).getByText('Chord operations',{exact:true}).click();
         await action('copy-music:chord:0').click();
@@ -120,10 +126,10 @@ async function run() {
         assert.equal(await field(0,'bassMode').inputValue(),'rest');
         await field(0,'lhVoicing').selectOption('custom');
         await field(0,'lhPitches').fill('C3');
+        await openBass(0);
         await field(0,'bassMode').selectOption('preset');
         await field(0,'bassOctave').fill('3');
         const firstGuidance = page.locator('#builderGuidance');
-        await firstGuidance.locator('summary').click();
         assert.doesNotMatch(await firstGuidance.textContent(),/C₃C₃/);
         await field(0,'bassMode').selectOption('rest');
         async function voice(index,symbol,left,right,lhRhythm,rhRhythm) {
@@ -166,17 +172,19 @@ async function run() {
         await field(0,'bassNotes').fill('C2');
         await field(0,'bassRhythm').selectOption('@block');
         await field(0,'bassLength').fill('4');
+        await openBass(1);
         await field(1,'bassMode').selectOption('rest');
         const pedal = page.locator('[data-pedal-editor]');
-        await pedal.locator('summary').click();
-        await action('pedal-add').click();
+        await pedal.locator(':scope > summary').click();
+        await pedal.locator('#barPedalRows [data-action=pedal-add]').click();
         await page.getByRole('button',{name:'Add bar at end of section'}).click();
         await voice(2,'F','F3 A3','C4 F4','Alternate LH notes','rh-all-each-beat');
+        await openBass(2);
         await field(2,'bassMode').selectOption('custom');
         await field(2,'bassNotes').fill('F2 C3');
         await field(2,'bassRhythm').selectOption('Alternate LH notes');
-        if (!(await pedal.locator('#barPedalRows').isVisible())) await pedal.locator('summary').click();
-        await action('pedal-add').click();
+        if (!(await pedal.locator('#barPedalRows').isVisible())) await pedal.locator(':scope > summary').click();
+        await pedal.locator('#barPedalRows [data-action=pedal-add]').click();
         await pedal.locator('[data-pedal-field=action]').selectOption('up');
         await page.locator('#editorChartBody [data-chart-bar="0"]').click();
         await page.locator('#editorChartBody [data-chart-bar="1"]').click();
@@ -191,9 +199,7 @@ async function run() {
         const fillSummary = fillRow.locator('summary');
         assert.equal(await fillSummary.textContent(),'Beat 4 · Fill · Right hand');
         assert.deepEqual(await page.locator('#barMusicItems > details:visible > summary').allTextContents(),
-            ['Beat 1 · Chord F · CF','Beat 4 · Fill · Right hand']);
-        await chord(2).locator('[data-event-label]').click();
-        assert(await field(2,'chord').isHidden());
+            ['Beat 1 · Chord F · CF']);
         await fillSummary.click();
         assert(await page.locator('#fillStart').isHidden());
         await fillSummary.click();
@@ -211,7 +217,6 @@ async function run() {
         await page.locator('#fillStart').press('Tab');
         await page.locator('#editorChartBody [data-chart-bar="0"]').click();
         const guidance = page.locator('#builderGuidance');
-        await guidance.locator('summary').click();
         assert.match(await guidance.textContent(),/E₃ G₃ D₄.*E₃ G₃ B₃/s);
         assert.match(await guidance.textContent(),/D4 may be omitted/);
         const finalBeatBass = guidance.locator('tr[data-guidance-start="288"] td').first();
@@ -293,7 +298,7 @@ async function run() {
             await bar(3).click();
         }
         await editLastF();
-        await page.locator('#barMusicItems [data-existing-fill]:visible summary').click();
+        await page.locator('#barFills [data-existing-fill]:visible summary').click();
         await action('remove-bar-fill:1').click();
         await openChord(5);
         await chord(5).locator('[data-chord-accompaniment] summary').click();
