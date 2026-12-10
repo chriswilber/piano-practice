@@ -339,8 +339,7 @@ const ChordChart = (() => {
                 const relevant = strikes.filter(g => g.tick >= tick || held(g));
                 const complex = relevant.some(held) ||
                     attacks.some((g,i)=>attacks.some((h,j)=>i!==j&&g.tick===h.tick&&g.end!==h.end)) ||
-                    attacks.some(g=>g.tick!==tick&&g.tick!==tick+(end-tick)/2) ||
-                    attacks.some((g,i)=>i>0&&g.tick>attacks[i-1].end);
+                    attacks.some(g=>g.tick!==tick);
                 const compactNote=p=>hand==='rh'&&!ambiguous.has(p)&&(event.rh.includes(p)|| (event.rh.length&&p>=Math.min(...event.rh)&&p<=Math.max(...event.rh)))?M.pitchName(p,key):note(p);
                 const displayNotes = group => group.notes.map((p,i) => group.labels[i] || compactNote(p));
                 let body;

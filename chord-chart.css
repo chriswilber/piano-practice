@@ -22,7 +22,7 @@
 .chart-guidance h4 { margin:.5rem 0; }
 .chart-guidance table { width:100%; table-layout:fixed; border-collapse:collapse; text-align:left; }
 .chart-guidance th, .chart-guidance td { padding:.27rem .35rem; border-bottom:1px solid #d9dfd8; vertical-align:top; overflow-wrap:anywhere; }
-.chart-guidance th[scope="col"]:first-child { width:3.2rem; }
+.chart-guidance th[scope="col"]:first-child { width:2.5em; white-space:nowrap; }
 .chart-guidance tr.is-active { background:#edf0e9; }
 .chart-guidance td > div + div { margin-top:.2rem; }
 .chart-guidance .chart-rhythm { display:flex; flex-wrap:wrap; align-items:baseline; gap:.15em .30em; }
@@ -34,7 +34,6 @@
 #studioPlayer [hidden], #studioEditor [hidden] { display:none; }
 @media (max-width:500px) {
     .chart-line { font-size:.9rem; }
-    .chart-guidance th[scope="col"]:first-child { width:2rem; }
     .chart-guidance th, .chart-guidance td { padding-inline:.2rem; }
 }
 @media print {

@@ -395,6 +395,24 @@ test('rolls follow voiced pitch order and grouped degrees follow the harmony', (
     assert.deepEqual(pitches(),[[60],[55],[59],[60,55,59,62],[60,55,59,62]]);
 });
 
+test('guidance uses the beat heading for on-beat chords and labels right-hand offbeats', () => {
+    const {lesson,stage,span} = fixture();
+    const variation = lesson.variations[0];
+    const section = variation.sections[0];
+    section.events = [{...span,ticks:384,harmonyChanges:[],rh:'guidance-timing',
+        voicing:{lh:[],rh:[52,55,62]},bassPart:{notes:[]}}];
+    const rhythm = {id:'guidance-timing',name:'Guidance timing',hand:'RH',metre:'4/4',unit:'quaver',
+        bars:1,notation:'* . . * * * . .',accents:[],sizes:[]};
+    const chart = Chart.make(M.resolve(stage,lesson,[rhythm]),variation,lesson.key);
+    Chart.prepareGuidance(chart);
+    const html = Chart.guidance(chart,0);
+    const row = tick => html.match(new RegExp('data-guidance-start="'+tick+'"[^>]*>(.*?)</tr>','s'))?.[1];
+    assert.match(row(0),/<th scope="row">1<\/th>.*data-from="0" data-to="48">\(EGD\)/);
+    assert.doesNotMatch(row(0),/chart-text-labels|chart-subdivision-label/);
+    assert.match(row(96),/data-from="144" data-to="192".*left:50%">&(amp;)?<\/span>/s);
+    assert.match(row(192),/data-from="192".*data-from="240".*left:0%">3<\/span>.*left:50%">&(amp;)?<\/span>/s);
+});
+
 test('a movable fill extends a section independently of its last chord', () => {
     const {lesson,stage,span} = fixture();
     const variation = lesson.variations[0];
