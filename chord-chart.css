@@ -85,8 +85,8 @@
 .chart-wrapped-strike { display:grid; align-content:start; min-width:0; max-width:100%; }
 .chart-subdivision-label { font-size:.72em; color:#58665e; font-weight:400; }
 
-.builder-bar-heading { justify-content: space-between; align-items: center; }
-#builderBarPanes:not([hidden]) {
+#builderBarHeading { font-size: 1.17em; font-weight: bold; }
+#builderBarPanes {
     display: grid;
     grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
     align-items: start;
@@ -102,7 +102,7 @@
 }
 #builderBarPanes h3 { margin-top: 0; }
 #builderBarPanes h4 { margin: .85rem 0 .3rem; }
-#builderBarPanes summary, #builderBarPanes button, [data-action="builder-panes"] { min-height: 44px; }
+#builderBarPanes summary, #builderBarPanes button { min-height: 44px; }
 #builderBarPanes summary { align-content: center; overflow-wrap: anywhere; }
 #barAddChord > summary {
     border-bottom: 1px solid color-mix(in srgb, currentColor 22%, transparent);
@@ -124,7 +124,7 @@
     border-radius: .25rem;
 }
 @media (max-width: 690px) {
-    #builderBarPanes:not([hidden]) { grid-template-columns: minmax(0, 1fr); }
+    #builderBarPanes { grid-template-columns: minmax(0, 1fr); }
 }
 #partForm [data-chord-picker="insertSymbol"] .builder-chord-popup {
     position: static;

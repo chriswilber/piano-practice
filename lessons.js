@@ -568,16 +568,15 @@ const Studio = (() => {
                 </div>
                 </details>
             </div>
-            ${!presentation && part ? `<div class="row builder-bar-heading">
-                <h3 id="builderBarHeading">Bar ${(editor.chartBar || 0)+1}</h3>
-                <button type="button" class="alt" data-action="builder-panes"
-                    aria-controls="builderGuidePane partForm" aria-expanded="true">Collapse bar view</button>
-            </div><div id="builderBarPanes">
-                <section id="builderGuidePane" aria-label="How to play this bar">
-                    <div id="builderGuidance"><h3>How to play this bar</h3><div class="chart-guidance"></div></div>
-                </section>
-                ${partForm(item,part)}
-            </div>` : ''}
+            ${!presentation && part ? `<details id="builderBarDetails" ${editor.barExpanded === false ? '' : 'open'}>
+                <summary id="builderBarHeading">Bar ${(editor.chartBar || 0)+1}</summary>
+                <div id="builderBarPanes">
+                    <section id="builderGuidePane" aria-label="How to play this bar">
+                        <div id="builderGuidance"><h3>How to play this bar</h3><div class="chart-guidance"></div></div>
+                    </section>
+                    ${partForm(item,part)}
+                </div>
+            </details>` : ''}
         </article>`;
     }
 
@@ -1722,6 +1721,7 @@ const Studio = (() => {
         host.addEventListener('toggle', event => {
             if (!event.target.isConnected) return;
             const row = event.target;
+            if (row.id === 'builderBarDetails') editor.barExpanded = row.open;
             if (row.matches('[data-event]')) {
                 const part = item.variations[editor.variation].sections[editor.part];
                 const chord = part.events[Number(row.dataset.event)];
@@ -2165,7 +2165,6 @@ const Studio = (() => {
             for (const control of $('editorMusicalPreview').querySelectorAll('button,input')) control.disabled = true;
             if ($('builderGuidance')) $('builderGuidance').hidden = !previous;
             markEditorBars(host);
-            syncBuilderPanes();
             showSelectedChords({score});
             return;
         }
@@ -2234,20 +2233,10 @@ const Studio = (() => {
         ChordChart.prepareGuidance(chart,!presentation);
         chart.bassWarnings = M.slashBassWarnings(chart.score);
         $('builderGuidance').lastElementChild.innerHTML = ChordChart.guidance(chart,editor.chartBar);
-        syncBuilderPanes();
         paintSelectedPedal();
         editor.chartHints = hints;
         showSelectedChords(chart);
         auditionDraft(chart);
-    }
-
-    function syncBuilderPanes() {
-        const toggle = $('variationForm')?.querySelector('[data-action="builder-panes"]');
-        if (!toggle) return;
-        const expanded = editor.barExpanded !== false;
-        $('builderBarPanes').hidden = !expanded;
-        toggle.setAttribute('aria-expanded',String(expanded));
-        toggle.textContent = expanded ? 'Collapse bar view' : 'Expand bar view';
     }
 
     function showSelectedChords(chart) {
@@ -2862,8 +2851,8 @@ const Studio = (() => {
             if (audition?.busy) return;
             try { requireCompleteTimedNotes(); }
             catch (error) { status.textContent = error.message; return; }
-            editor.barExpanded = true;
-            syncBuilderPanes();
+            const barDetails = $('builderBarDetails');
+            if (barDetails) barDetails.open = true;
             if (guide?.matches('details')) guide.open = true;
             const player = createTransport({
                 score:slice,stage:{completion:'reps',reps:1},sound:'both',click:true,loop:loop.checked,
@@ -2952,10 +2941,6 @@ const Studio = (() => {
             return;
         }
         readEditor();
-        if (command === 'builder-panes') {
-            editor.barExpanded = editor.barExpanded === false;
-            return syncBuilderPanes();
-        }
         if (command === 'builder-help') return $('builderHelp').showModal();
         if (command === 'builder-area') { editor.area = first; return draw(); }
         if (command === 'builder-multi') {

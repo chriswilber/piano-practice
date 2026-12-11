@@ -58,6 +58,7 @@ async function run() {
         const guide = page.locator('#builderGuidance');
         const bar = index => page.locator(`#editorChartBody [data-chart-bar="${index}"]`);
         const panes = page.locator('#builderBarPanes');
+        const barHeading = page.locator('#builderBarDetails > summary');
         const build = page.locator('#partForm');
         assert((await guide.boundingBox()).x < (await build.boundingBox()).x,'iPad portrait shows both panes side by side');
         const rhBeat = tick => guide.locator(`tr[data-guidance-start="${tick}"]:not(.chart-pedal-cues) td`).last();
@@ -83,12 +84,16 @@ async function run() {
         await first.locator('[data-event-label]').tap();
         await first.locator('[data-chord-accompaniment] summary').tap();
         await first.locator('[data-field=pitches]').fill('G3 E4 A4');
-        await action('builder-panes').tap();
-        assert(await panes.isHidden());
+        await barHeading.tap();
+        await panes.waitFor({state:'hidden'});
+        assert(await guide.isHidden());
+        assert(await build.isHidden());
         await bar(1).tap();
         assert(await panes.isHidden());
+        assert.equal(await barHeading.textContent(),'Bar 2');
         await bar(0).tap();
-        await action('builder-panes').tap();
+        await barHeading.press('Enter');
+        await panes.waitFor({state:'visible'});
         assert.equal(await first.locator('[data-field=pitches]').inputValue(),'G3 E4 A4');
         assert.equal(await bass.locator('[data-field=bassLength]').inputValue(),'4');
         await save();
@@ -117,7 +122,7 @@ async function run() {
         assert.equal(await guide.locator('[data-pedal-cue].is-selected').textContent(),'3 · Pedal up');
         await pedal.filter({hasText:'3 · Pedal down'}).tap();
         assert.equal(await guide.locator('[data-pedal-cue].is-selected').textContent(),'3 · Pedal down');
-        await action('builder-panes').tap();
+        await barHeading.tap();
         await action('audition-bar').tap();
         assert(await panes.isVisible());
         assert.equal(await guide.locator('[data-pedal-cue].is-selected').textContent(),'3 · Pedal down');
