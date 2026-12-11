@@ -9,12 +9,12 @@
 | Preview key, tempo, selected-bar and passage audition, volume and pause/stop | Chart toolbar and Demo transport |
 | Bar copy, paste, move, deletion, multi-selection and section append | Existing chart and section commands |
 | Chord symbol, movable onset, duration and units, carry and rhythm phase | Chords, in chronological order |
-| Left- and right-hand preset or explicit pitch voicings, octaves and rhythm overrides | Chord accompaniment and voicing |
+| Left- and right-hand preset or explicit pitch voicings, octaves and rhythm overrides | **Voicing and timing** in the chord editor |
 | Independent pivot/preset or explicit bass pitches, octave, rhythm and hold | Bass, with controls bound to the original span |
 | Instructions, legacy chart-only changes, copy/paste/reorder/duplicate/remove, chord audition | Chord detail |
 | Chord-relative techniques and custom notes, technique octave, copy and paste | Techniques and Custom notes, using the existing span-relative editors |
 | Section-relative fills, positions, subdivision and holds | Fills, using the existing timed fill editor |
-| Independent pedal onset, direction, add and remove | Pedal, with selection mirrored in the playing guide |
+| Independent pedal onset, direction, add and remove | **Expression → Pedal**, with selection mirrored in the playing guide |
 | Chart hints, line breaks and advanced markings | Presentation |
 | Practice stages and lesson settings | Existing pages of the builder |
 

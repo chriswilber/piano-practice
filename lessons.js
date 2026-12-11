@@ -1566,7 +1566,7 @@ const Studio = (() => {
                     </div><div data-repeat-entries></div><div data-chord-timing>
                         <label>Start position<input data-chord-onset aria-describedby="chord-onset-issue-${i}"></label>
                         <p data-onset-issue id="chord-onset-issue-${i}" class="chart-review" role="status"></p>
-                    </div><details data-chord-accompaniment><summary>Accompaniment and voicing</summary>
+                    </div><details data-chord-accompaniment><summary>Voicing and timing</summary>
                     <div class="studio-grid">
                     ${hands.map(hand => handVoicingControls(event,item,hand,i)).join('')}
                     </div><div class="studio-grid voicing-grid">
@@ -1620,10 +1620,13 @@ const Studio = (() => {
             <section id="barFills"><h4>Fills</h4></section>
             <section id="barTechniques"><h4>Techniques</h4><div></div></section>
             <section id="barCustomNotes"><h4>Custom notes</h4><div></div></section>
-            <details data-pedal-editor ${editor.pedalOpen ? 'open' : ''}><summary>Pedal</summary>
-                <p>Enter a beat or subdivision, such as 1, 4&amp; or 1+5t. The pedal stays down or up until the next action.</p>
-                <div id="barPedalRows"></div>
-            </details>
+            <section aria-labelledby="barExpressionHeading">
+                <h4 id="barExpressionHeading">Expression</h4>
+                <details data-pedal-editor ${editor.pedalOpen ? 'open' : ''}><summary>Pedal</summary>
+                    <p>Enter a beat or subdivision, such as 1, 4&amp; or 1+5t. The pedal stays down or up until the next action.</p>
+                    <div id="barPedalRows"></div>
+                </details>
+            </section>
             </div>`;
     }
 
