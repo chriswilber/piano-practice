@@ -50,3 +50,11 @@ The chart-first browser test runs with `CHROMIUM_PATH` and `BUILDER_TEST_URL` se
 A written slash such as `G/B` supplies B at the chord onset when the bass is inherited. The default uses the bass octave and is resolved at playback without adding an authored bass entry. Explicit bass pitches, rhythms and silence take precedence. A bass already sounding at the change can supply the inversion without a fresh bass attack.
 
 The playing guide compares the written slash with the lowest sounding pitch at the chord change, including key and pedal holds. It shows an advisory for a disagreement and plays the authored notes. Later passing notes and explicit silence do not trigger the advisory.
+
+## Builder Demo, independent chord starts and bar hints
+
+Build and Presentation share one Demo transport above the chart. It plays the selected bar or the passage bounded by the selected bars, using the current draft. Pause, resume, restart, seek and loop stay within that passage. Demo uses the shared playback scheduler without updating practice state.
+
+Chord positions can be edited directly. An explicit start is measured in ticks from the section start. Moving a chord preserves its duration and the positions of the other chords. Overlapping chord notes remain in the authored playback and guidance. Chart symbols follow their own onsets and the chart marks periods of overlap.
+
+Custom bar hints use section-relative ticks so they can be placed over a chord, fill or rest. Existing chord hints retain their attachment unless moved outside the chord, when the wording and visibility carry over to a bar hint. Bar operations move or copy positioned hints with their bars.

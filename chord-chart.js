@@ -166,10 +166,11 @@ const ChordChart = (() => {
         const measures = [];
         const rhythm = rhythmData(score);
         const hints = generate(score,key,rhythm);
-        const sourceStart = score.events[0].sourceStart;
+        const sourceStart = score.sourceStart ?? score.events[0].sourceStart;
         const aligned = sourceStart % bar === 0;
         const firstSourceBar = Math.floor(sourceStart / bar) + 1;
         const endings = new Map((layout.endings || []).map(ending => [ending.bar,ending.number]));
+        let activeEvents = [], activeHarmonies = [], activeVoicings = [];
         let eventIndex = 0, harmonyIndex = 0, voicingIndex = 0;
         const voicings = score.blockEvents || score.events;
         let ending;
@@ -181,27 +182,28 @@ const ChordChart = (() => {
             const end = Math.min(start + bar,score.ticks);
             const sourceBar = aligned ? firstSourceBar + measures.length : 0;
             const segments = [];
-            const annotations = [];
+            const annotations = (score.positionedHints || []).filter(hint =>
+                hint.tick >= start && hint.tick < start+bar && !hint.hidden).map(hint => ({...hint,review:false}));
             const performance = [];
-            for (let index = voicingIndex; voicings[index]?.start < end; index++) {
-                const event = voicings[index];
+            while (voicings[voicingIndex]?.start < end) activeVoicings.push(voicings[voicingIndex++]);
+            activeVoicings = activeVoicings.filter(event => event.end > start);
+            for (const event of activeVoicings)
                 performance.push({event,from:Math.max(start,event.start),to:Math.min(end,event.end)});
-                if (event.end <= end) voicingIndex++;
-            }
-            for (let index = harmonyIndex; score.harmonies[index]?.start < end; index++) {
+            while (score.harmonies[harmonyIndex]?.start < end) activeHarmonies.push(harmonyIndex++);
+            activeHarmonies = activeHarmonies.filter(index => score.harmonies[index].end > start);
+            for (const index of activeHarmonies) {
                 const harmony = score.harmonies[index];
                 segments.push({harmony,index,from:Math.max(start,harmony.start),to:Math.min(end,harmony.end)});
-                if (harmony.end <= end) harmonyIndex++;
             }
-            for (let index = eventIndex; score.events[index]?.start < end; index++) {
+            while (score.events[eventIndex]?.start < end) activeEvents.push(eventIndex++);
+            activeEvents = activeEvents.filter(index => score.events[index].end > start);
+            for (const index of activeEvents) {
                 const event = score.events[index];
                 for (const hint of hints[index]) {
                     const tick = event.start + hint.offset;
-                    if (tick >= start && tick < end && !hint.hidden && !hint.orphan && hint.text) {
+                    if (tick >= start && tick < end && !hint.hidden && !hint.orphan && hint.text)
                         annotations.push({...hint,tick});
-                    }
                 }
-                if (event.end <= end) eventIndex++;
             }
             const number = endings.get(sourceBar);
             ending = number ?? ending;
@@ -226,24 +228,48 @@ const ChordChart = (() => {
             }
             const columns = [];
             let cursor = measure.start;
-            for (const segment of measure.segments) {
+            let soundingUntil = measure.start;
+            for (const [i,segment] of measure.segments.entries()) {
+                const previous = columns.at(-1);
+                if (previous?.from === segment.from) {
+                    previous.segments.push(segment);
+                    soundingUntil = Math.max(soundingUntil,segment.to);
+                    continue;
+                }
                 if (segment.from > cursor) columns.push({ticks:segment.from-cursor});
-                columns.push({...segment,ticks:segment.to-segment.from});
-                cursor = segment.to;
+                const nextOnset = measure.segments.slice(i+1).find(next => next.from > segment.from)?.from ?? measure.end;
+                soundingUntil = Math.max(soundingUntil,segment.to);
+                cursor = Math.min(nextOnset,soundingUntil);
+                columns.push({from:segment.from,ticks:cursor-segment.from,segments:[segment]});
             }
             const barEnd = measure.start+chart.score.metre.bar;
             if (cursor < barEnd) columns.push({ticks:barEnd-cursor});
             const chordGrid = columns.map(column => 'minmax(0,'+column.ticks+'fr)').join(' ');
+            const symbol = ({harmony,index,from}) => `<span class="chart-symbol" data-chart-chord="${index}">${harmony.repeat && from === harmony.start ? '/' : esc(harmony.name+(chart.recall?' · '+(harmony.inversion===1?'1st':'2nd')+' inversion':''))}</span>`;
             const lanes = [];
             const annotations = [...measure.annotations].sort((a,b) => a.tick-b.tick).map(hint => {
                 const anchor = Math.floor((hint.tick-measure.start)/chart.score.metre.bar*100);
                 const span = Math.min(85,Math.max(45,hint.text.length*7));
-                const from = Math.min(anchor,100-span);
-                const to = from+span;
+                const placeLeft = hint.index === undefined && anchor+span > 100;
+                const from = placeLeft ? Math.max(0,anchor-span+1) : Math.min(anchor,100-span);
+                const to = placeLeft ? anchor+1 : from+span;
                 let row = lanes.findIndex(end => end <= from);
                 if (row < 0) row = lanes.length;
                 lanes[row] = to;
-                return `<span class="chart-hint" style="grid-area:${row+1}/${from+1}/auto/${to+1};text-align:${anchor === from ? 'left' : 'right'}" data-review="${hint.review}">${hint.technique && interactive ? techniqueLink(hint.technique,hint.text) : esc(hint.text)}${hint.review ? ' <span title="Review this wording">⚑</span>' : ''}</span>`;
+                return `<span class="chart-hint" data-hint-tick="${hint.tick}" style="grid-area:${row+1}/${from+1}/auto/${to+1};text-align:${!placeLeft && anchor === from ? 'left' : 'right'}" data-review="${hint.review}">${hint.technique && interactive ? techniqueLink(hint.technique,hint.text) : esc(hint.text)}${hint.review ? ' <span title="Review this wording">⚑</span>' : ''}</span>`;
+            }).join('');
+            let active;
+            const overlaps = measure.segments.flatMap(segment => {
+                let overlap = [];
+                if (active && segment.from < active.to) {
+                    const left = (segment.from-measure.start)/chart.score.metre.bar*100;
+                    const width = (Math.min(segment.to,active.to)-segment.from)/chart.score.metre.bar*100;
+                    const label = active.harmony.name+' overlaps '+segment.harmony.name;
+                    overlap = [`<span class="chart-overlap" role="img" aria-label="${esc(label)}"
+                        title="${esc(label)}" style="left:${left}%;width:${width}%"></span>`];
+                }
+                if (!active || segment.to >= active.to) active = segment;
+                return overlap;
             }).join('');
             const startsEnding = measure.number || (line.length === 0 && measure.ending);
             const label = 'Bar ' + (index+1) + ', ' + measure.segments.map(({harmony}) => harmony.repeat ? 'repeat '+harmony.name : harmony.name).join(', ');
@@ -251,7 +277,9 @@ const ChordChart = (() => {
                 `role="button" tabindex="0" data-chart-bar="${index}" aria-label="${esc(label)}"` : ''}>
                 <div class="chart-ending ${measure.ending ? 'chart-ending-mark' : ''} ${startsEnding ? 'chart-ending-start' : ''}">${startsEnding ? measure.ending + '.' : ''}</div>
                 <div class="chart-symbols" style="grid-template-columns:${chordGrid}">
-                    ${columns.map(({harmony,index,from}) => !harmony ? '<span aria-hidden="true"></span>' : `<span class="chart-symbol" data-chart-chord="${index}">${harmony.repeat && from === harmony.start ? '/' : esc(harmony.name+(chart.recall?' · '+(harmony.inversion===1?'1st':'2nd')+' inversion':''))}</span>`).join('')}
+                    ${columns.map(({segments}) => !segments ? '<span aria-hidden="true"></span>' :
+                        segments.length === 1 ? symbol(segments[0]) : `<span class="chart-simultaneous">${segments.map(symbol).join('')}</span>`).join('')}
+                    ${overlaps}
                     ${measure.repeatStart ? '<span class="chart-repeat chart-repeat-start" role="img" aria-label="Repeat start">:</span>' : ''}
                     ${measure.repeatEnd ? '<span class="chart-repeat chart-repeat-end" role="img" aria-label="Repeat end">:</span>' : ''}
                 </div><div class="chart-hints">${annotations}</div>

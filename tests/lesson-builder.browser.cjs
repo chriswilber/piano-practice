@@ -216,7 +216,7 @@ async function run() {
         assert.equal(await chord.locator('[data-music-editor=chord]').getAttribute('hidden'),null);
         await page.locator('[data-chart-bar="2"]').click();
         await expandChord(chord);
-        await chord.locator('[data-chord-editor=notes]').click();
+        await chord.locator('[data-chord-editor]').selectOption('notes');
         await chord.locator('[data-fill-editor] summary').click();
         await action('fill-add:2').click();
         const newFill = chord.getByRole('group',{name:'New timed note'});
@@ -227,7 +227,7 @@ async function run() {
         await action('copy-music:notes:2:2').click();
         await page.locator('[data-chart-bar="1"]').click();
         await expandChord(chord);
-        await chord.locator('[data-chord-editor=notes]').click();
+        await chord.locator('[data-chord-editor]').selectOption('notes');
         await chord.locator('[data-fill-editor] summary').click();
         await action('paste-music:notes:1').click();
         assert.match(await page.locator('#studioMessage').textContent(),/Timed note pasted/);
@@ -280,7 +280,7 @@ async function run() {
         await page.evaluate(() => { window.previewPitches.length = 0; });
         const chartBars = page.locator('#editorChartBody [data-chart-bar]');
         const playingChord = page.locator('#editorChartBody [data-chart-bar="1"] .chart-symbol.is-active');
-        await action('audition-passage').click();
+        await action('audition-bar').click();
         await page.waitForFunction(() => window.previewPitches.length > 0);
         await playingChord.waitFor();
         const playbackSettings = transportPanel.locator('details');
@@ -303,7 +303,7 @@ async function run() {
         assert.match(await transportPanel.locator('[role=status]').textContent(),/^Bar [12] · Beat /);
         const pausePreview = transportPanel.locator('[data-action=pause]');
         await pausePreview.click();
-        assert.equal(await pausePreview.textContent(),'Continue');
+        assert.equal(await pausePreview.textContent(),'Resume');
         await pausePreview.click();
         await page.waitForFunction(() =>
             document.querySelector('#editorMusicalPreview [data-action=pause]')?.textContent === 'Pause');
@@ -311,7 +311,7 @@ async function run() {
         assert.equal(await page.locator('#editorChartBody .chart-symbol.is-active').count(),0);
         assert.equal(await page.locator('#editorChartBody [aria-pressed="true"]').count(),2);
         await chartBars.first().click();
-        assert.equal(await transportPanel.locator('[data-action=stop]').count(),0);
+        assert(await stopPreview.isDisabled());
         assert.deepEqual(await stored(),stateBefore,'audition must not write practice data');
         await action('builder-area:presentation').click();
         await page.locator('[data-field=assistanceDefault]').selectOption('chart');
@@ -395,7 +395,7 @@ async function run() {
         const showNotes = async event => {
             await selectMusic('notes');
             await expandChord(event);
-            await event.locator('[data-chord-editor=notes]').click();
+            await event.locator('[data-chord-editor]').selectOption('notes');
             if (!(await event.locator('[data-fill-editor]').evaluate(node=>node.open))) {
                 await event.getByText('Timed notes and fills',{exact:true}).click();
             }

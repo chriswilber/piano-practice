@@ -1,0 +1,149 @@
+// Run with Playwright and Chromium installed against a local HTTP server.
+const assert = require('node:assert/strict');
+const {chromium} = require('playwright');
+
+async function run() {
+    const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']});
+    try {
+        const page = await browser.newPage({viewport:{width:768,height:1024},hasTouch:true,serviceWorkers:'block'});
+        const errors = [];
+        page.on('pageerror',error => errors.push(error.message));
+        page.setDefaultTimeout(8000);
+        await page.goto(process.env.BUILDER_TEST_URL || 'http://localhost:8766');
+        const name = 'Builder transport and hint fixture';
+        await page.evaluate(async name => {
+            const library = await fetch('./content/studio-v1.json').then(response => response.json());
+            const lesson = library.lessons.find(lesson => lesson.id === 'lesson-harmonic-timeline');
+            const section = lesson.variations[0].sections[0];
+            const base = section.events[0];
+            const chord = (root,quality,ticks,rh) => ({...base,ticks,chord:{root,quality},bass:'',
+                lh:'@block',rh:'@block',voicing:{lh:[],rh},harmonyChanges:[],figures:[],techniques:[]});
+            section.events = [chord('C','add9',288,[52,55,62]),chord('C','maj7',96,[59]),
+                chord('F','',288,[53,57,60]),chord('G','',192,[67])];
+            section.events[2].gapAfter = 96;
+            section.events[2].chartHints = [{id:'custom:chord-hint',offset:0,text:'Existing chord hint'}];
+            section.fills = [{offset:672,hand:'RH',unit:'semiquaver',slots:[['A3'],['Bb3'],['B3'],'hold']}];
+            Object.assign(lesson,{name,count:0,tempo:240,targetTempo:0});
+            Object.assign(lesson.stages[0],{count:0,tempo:240});
+            commitData({...data,music:{...data.music,lessons:[lesson]}});
+            window.scheduled = [];
+            PianoInstrument.prepare = async () => ({note(...args){window.scheduled.push(args);}});
+            PianoInstrument.click = () => {};
+            go('Lesson library');
+        },name);
+
+        const action = name => page.locator('button[data-action="'+name+'"]:visible');
+        const bar = index => page.locator('#editorChartBody [data-chart-bar="'+index+'"]');
+        const chord = index => page.locator('#partForm [data-event="'+index+'"]');
+        const panel = page.getByRole('group',{name:'Demo transport'});
+        const hint = wording => page.locator('[data-hint-index]').filter({has:page.locator('[data-hint-field="text"][value="'+wording+'"]')});
+        const marker = (index,wording) => bar(index).locator('.chart-hint').filter({hasText:wording});
+        const open = async () => {
+            const menu = page.getByRole('button',{name:'More actions for '+name});
+            await menu.click();
+            await menu.locator('..').getByRole('menuitem',{name:'Edit',includeHidden:true}).evaluate(button => button.click());
+            await panel.waitFor();
+        };
+        await open();
+        assert((await panel.boundingBox()).y < (await bar(0).boundingBox()).y);
+        const stored = await page.evaluate(() => structuredClone(data));
+        await chord(0).locator('summary').first().tap();
+        const start = chord(0).getByRole('textbox',{name:'Start position'});
+        const view = chord(0).getByRole('combobox',{name:'Editing'});
+        assert.equal(await start.inputValue(),'1');
+        await start.fill('5');
+        await start.press('Tab');
+        assert.equal(await start.inputValue(),'5');
+        assert.equal(await start.getAttribute('aria-invalid'),'true');
+        assert.match(await chord(0).locator('[data-onset-issue]').textContent(),/within the chart bar/);
+        assert.equal(await start.inputValue(),'5');
+        await start.fill('2');
+        await start.press('Enter');
+        assert.equal(await start.getAttribute('aria-invalid'),null);
+        assert.match(await chord(0).locator('summary').first().textContent(),/Beat 2/);
+        assert.match(await chord(1).locator('summary').first().textContent(),/Beat 4/);
+        assert.match(await chord(0).locator('[data-chord-summary]').textContent(),/3 tempo beats/);
+        for (const mode of ['technique','notes','chord']) await view.selectOption(mode);
+        assert.equal(await start.inputValue(),'2');
+        assert.match(await bar(0).textContent(),/Cadd9.*Cmaj7/s);
+        assert.equal(await bar(0).locator('.chart-overlap').getAttribute('aria-label'),'Cadd9 overlaps Cmaj7');
+        assert(await page.locator('#builderGuidance [data-from="288"]').count());
+        await action('audition-bar').tap();
+        await page.waitForFunction(() => scheduled.some(([pitch]) => pitch === 59));
+        const hits = await page.evaluate(() => scheduled);
+        const lower = hits.find(hit => hit[0] === 52);
+        const higher = hits.find(hit => hit[0] === 59);
+        assert(Math.abs(lower[2]-lower[1]-.75) < .001);
+        assert(Math.abs(higher[1]-lower[1]-.5) < .001);
+        await panel.getByRole('button',{name:'Stop'}).tap();
+
+        await bar(1).tap();
+        await action('builder-area:presentation').tap();
+        assert((await panel.boundingBox()).y < (await bar(1).boundingBox()).y);
+        await page.locator('#chartHintPosition').fill('4');
+        await page.locator('#chartHintText').fill('Play A–B♭–B');
+        await action('add-chart-hint').tap();
+        const fillHint = hint('Play A–B♭–B').getByRole('textbox',{name:'Position in bar'});
+        assert.equal(await marker(1,'Play A–B♭–B').getAttribute('data-hint-tick'),'672');
+        const beatFourPosition = await marker(1,'Play A–B♭–B').getAttribute('style');
+        await fillHint.fill('4e');
+        await fillHint.press('Tab');
+        assert.equal(await marker(1,'Play A–B♭–B').getAttribute('data-hint-tick'),'696');
+        assert.notEqual(await marker(1,'Play A–B♭–B').getAttribute('style'),beatFourPosition);
+        await fillHint.fill('4');
+        await fillHint.press('Enter');
+        assert.equal(await marker(1,'Play A–B♭–B').getAttribute('data-hint-tick'),'672');
+        const legacy = hint('Existing chord hint').getByRole('textbox',{name:'Position in bar'});
+        await legacy.fill('4&');
+        await legacy.press('Enter');
+        assert.equal(await marker(1,'Existing chord hint').getAttribute('data-hint-tick'),'720');
+        await bar(2).tap();
+        await page.locator('#chartHintPosition').fill('4');
+        await page.locator('#chartHintText').fill('Rest here');
+        await action('add-chart-hint').tap();
+        assert.equal(await marker(2,'Rest here').getAttribute('data-hint-tick'),'1056');
+
+        await bar(0).tap();
+        await action('builder-multi').tap();
+        await bar(1).tap();
+        await action('builder-multi').tap();
+        const seek = panel.getByRole('slider',{name:'Playback position'});
+        assert.equal(await seek.getAttribute('max'),'767');
+        assert.match(await panel.textContent(),/Bars 1–2/);
+        await panel.getByRole('checkbox',{name:'Loop'}).check();
+        await panel.getByRole('button',{name:'Demo'}).tap();
+        await panel.getByRole('button',{name:'Pause'}).tap();
+        await seek.press('End');
+        assert.match(await seek.getAttribute('aria-valuetext'),/Bar 2/);
+        await panel.getByRole('button',{name:'Resume'}).tap();
+        await page.waitForFunction(() => {
+            const seek = document.querySelector('[data-demo-seek]');
+            return Number(seek.value) < 768 &&
+                document.querySelector('[data-audition-status]').textContent.startsWith('Bar 1');
+        });
+        await panel.getByRole('button',{name:'Restart'}).tap();
+        await page.waitForFunction(() => document.querySelector('[data-audition-status]').textContent === 'Bar 1 · Beat 1');
+        await panel.getByRole('button',{name:'Stop'}).tap();
+        assert.deepEqual(await page.evaluate(() => structuredClone(data)),stored,'Demo leaves persisted practice and lesson data untouched');
+
+        await action('save-exit').tap();
+        await open();
+        await bar(1).tap();
+        await action('builder-area:presentation').tap();
+        assert.equal(await fillHint.inputValue(),'4');
+        assert.equal(await marker(1,'Play A–B♭–B').getAttribute('data-hint-tick'),'672');
+        const score = await page.evaluate(() => {
+            const lesson = data.music.lessons[0];
+            const score = Music.resolve(Music.stageDefaults(lesson),lesson,data.music.rhythms);
+            return {events:score.events.map(({start,ticks}) => [start,ticks]),
+                fill:Music.hits(score).filter(hit => hit.tick >= 672 && hit.tick < 768).map(hit => [hit.tick,hit.notes])};
+        });
+        assert.deepEqual(score.events,[[96,288],[288,96],[384,288],[768,192]]);
+        assert.deepEqual(score.fill,[[672,[57]],[696,[58]],[720,[59]]]);
+        assert.deepEqual(errors,[]);
+        console.log('Builder transport, chord overlap and timed presentation hints passed.');
+    } finally {
+        await browser.close();
+    }
+}
+run().catch(error => {console.error(error); process.exitCode = 1;});

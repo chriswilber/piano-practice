@@ -420,6 +420,12 @@
         "lhOctave": {"type": "integer", "minimum": 0, "maximum": 8, "description": "Left-hand generated voicing root octave. Defaults to the event octave."},
         "rhOctave": {"type": "integer", "minimum": 0, "maximum": 8, "description": "Right-hand generated voicing root octave. Defaults to the event octave."},
         "rhTechniqueOctave": {"type": "integer", "minimum": 0, "maximum": 8, "description": "Right-hand technique reference octave. Defaults to the event octave."},
+        "startTick": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 98304,
+          "description": "An explicit chord start in ticks from the section start. Omit to follow the preceding chord's reserved end."
+        },
         "gapAfter": {
           "type": "integer",
           "minimum": 0,
@@ -600,6 +606,17 @@
                     ]}
                   }
                 }
+              }
+            },
+            "chartHints": {
+              "type": "array",
+              "maxItems": 256,
+              "description": "Custom hints at fixed tick positions from the section start.",
+              "items": {
+                "allOf": [
+                  {"$ref": "#/$defs/chartHint"},
+                  {"required": ["offset", "text"]}
+                ]
               }
             },
             "pedalActions": {

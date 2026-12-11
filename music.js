@@ -136,8 +136,22 @@ const Music = (() => {
         return gap ? Math.max(event.ticks+gap,duration) : duration;
     }
 
+    function sectionSpans(section, duration = event => event.ticks) {
+        let next = 0;
+        let previous = 0;
+        return section.events.map(event => {
+            const start = event.startTick ?? next;
+            need(integer(start,0,98304) && start >= previous,
+                'Chord starts must be in order within the section.');
+            const ticks = duration(event);
+            next = start+spanTicks(event,ticks);
+            previous = start;
+            return {event,start,end:start+ticks,next};
+        });
+    }
+
     function sectionTicks(section, duration = event => event.ticks) {
-        const chords = section.events.reduce((total,event) => total+spanTicks(event,duration(event)),0);
+        const chords = sectionSpans(section,duration).reduce((end,span) => Math.max(end,span.next),0);
         const fills = section.fills ?? [];
         need(list(fills) && fills.every(fill => object(fill) && owns(units,fill.unit) && list(fill.slots) &&
             Number.isInteger(fill.offset)), 'Enter valid fill positions and subdivisions.');
@@ -183,12 +197,8 @@ const Music = (() => {
     function sectionPedalActions(section, path = 'pedalActions') {
         const ticks = sectionTicks(section);
         const actions = pedalActions({ticks,pedalActions:section.pedalActions},path);
-        let start = 0;
-        const legacy = section.events.flatMap(event => {
-            const entries = pedalActions(event).map(({action,offset}) => ({action,offset:start+offset}));
-            start += spanTicks(event);
-            return entries;
-        });
+        const legacy = sectionSpans(section).flatMap(({event,start}) =>
+            pedalActions(event).map(({action,offset}) => ({action,offset:start+offset})));
         return [...legacy,...actions].sort((a,b) => a.offset-b.offset);
     }
 
@@ -494,7 +504,7 @@ const Music = (() => {
 
         let sourceTicks = 0;
         const arrangementTicks = variation.sections.reduce((total,part) => total+sectionTicks(part),0);
-        const pedal = [], independent = [];
+        const pedal = [], independent = [], chartHints = [];
         const shift = transpose(lesson,stage.key);
         const sequence = variation.sections.flatMap(part => {
             const sectionStart = sourceTicks;
@@ -502,11 +512,11 @@ const Music = (() => {
             for (const {action,offset} of sectionPedalActions(part)) pedal.push({action,tick:sectionStart+offset});
             if (stage.mode === 'authored') for (const hit of fillHits(part,shift,metre))
                 independent.push({...hit,tick:hit.tick+sectionStart,end:hit.end+sectionStart});
-            const entries = part.events.map(event => {
-                const sourceStart = sourceTicks;
-                sourceTicks += spanTicks(event);
-                return {part,event,sourceStart,arrangementRemaining:arrangementTicks-sourceStart};
-            });
+            for (const hint of part.chartHints || []) chartHints.push({...hint,tick:sectionStart+hint.offset});
+            const entries = sectionSpans(part).map(({event,start,next}) => ({
+                part,event,sourceStart:sectionStart+start,sourceEnd:sectionStart+next,
+                sectionStart,arrangementRemaining:arrangementTicks-sectionStart-start
+            }));
             if (entries.length) entries.at(-1).sectionEnd = sectionEnd;
             sourceTicks = sectionEnd;
             return entries;
@@ -516,11 +526,12 @@ const Music = (() => {
         need(integer(first,1,sequence.length) && integer(last,first,sequence.length),
             stage.name + ': choose a performance-span range within the selected progression or section.');
         pedal.sort((a,b) => a.tick-b.tick);
-        const rangeStart = sequence[first-1].sourceStart;
+        const firstEntry = sequence[first-1];
+        const rangeStart = first === 1 ? firstEntry.sectionStart : firstEntry.sourceStart;
         const from = firstAtOrAfter(pedal,rangeStart);
         const initialPedalDown = pedal[from-1]?.action === 'down';
         const lastEntry = sequence[last-1];
-        const rangeEnd = lastEntry.sectionEnd ?? lastEntry.sourceStart+spanTicks(lastEntry.event);
+        const rangeEnd = lastEntry.sectionEnd ?? Math.max(...sequence.slice(first-1,last).map(entry => entry.sourceEnd));
         const ticks = rangeEnd-rangeStart;
         const events = [], harmonies = [], blockEvents = [];
         for (const {part,event,sourceStart,arrangementRemaining} of sequence.slice(first-1,last)) {
@@ -583,7 +594,12 @@ const Music = (() => {
             .map(({action,tick}) => ({action,tick:tick-rangeStart}));
         const fills = independent.filter(hit => hit.tick >= rangeStart && hit.tick < rangeEnd)
             .map(hit => ({...hit,tick:hit.tick-rangeStart,end:Math.min(hit.end,rangeEnd)-rangeStart}));
-        return {events,harmonies,fills,pedal:actions,initialPedalDown,...(stage.mode === 'block' ? {blockEvents} : {}),ticks,secondsPerTick:60 / stage.tempo / beat,countTicks:stage.count * metre.bar,metre,metreName:lesson.metre};
+        harmonies.sort((a,b) => a.start-b.start);
+        blockEvents.sort((a,b) => a.start-b.start);
+        const hintEnd = rangeEnd === arrangementTicks ? Math.ceil(rangeEnd/metre.bar)*metre.bar : rangeEnd;
+        const positionedHints = chartHints.filter(hint => hint.tick >= rangeStart && hint.tick < hintEnd)
+            .map(hint => ({...hint,tick:hint.tick-rangeStart}));
+        return {events,harmonies,fills,positionedHints,sourceStart:rangeStart,pedal:actions,initialPedalDown,...(stage.mode === 'block' ? {blockEvents} : {}),ticks,secondsPerTick:60 / stage.tempo / beat,countTicks:stage.count * metre.bar,metre,metreName:lesson.metre};
     }
 
     function checkList(items, title) {
@@ -650,10 +666,17 @@ const Music = (() => {
                 for (const part of variation.sections) {
                     need(list(part.events) && part.events.length > 0, part.name + ': add at least one chord.');
                 }
-                let arrangementRemaining = variation.sections.reduce((total,part) =>
-                    total+sectionTicks(part),0);
+                const arrangementTicks = variation.sections.reduce((total,part) => total+sectionTicks(part),0);
+                let arrangementRemaining = arrangementTicks;
                 for (const [sectionIndex,part] of variation.sections.entries()) {
-                    for (const [eventIndex,event] of part.events.entries()) {
+                    const partTicks = sectionTicks(part);
+                    validateChartHints(part.chartHints);
+                    const fullTicks = arrangementRemaining === partTicks ?
+                        partTicks+(metre.bar-arrangementTicks % metre.bar) % metre.bar : partTicks;
+                    need((part.chartHints || []).every(hint => integer(hint.offset,0,fullTicks-1) && label(hint.text)),
+                        'Position each bar hint inside the chart and enter its wording.');
+                    for (const [eventIndex,{event,start}] of sectionSpans(part).entries()) {
+                        const spanRemaining = arrangementRemaining-start;
                         const spanPath = `variations[${variationIndex}].sections[${sectionIndex}].events[${eventIndex}]`;
                         try {
                             validateChartHints(event.chartHints);
@@ -681,7 +704,7 @@ const Music = (() => {
                                 need(object(event.bassPart) && (notes === undefined || list(notes) && notes.length <= 16 &&
                                     notes.every((pitch,i) => integer(pitch,21,108) && (!i || pitch > notes[i-1]))) &&
                                     (rhythm === undefined || typeof rhythm === 'string') &&
-                                    (ticks === undefined || integer(ticks,1,arrangementRemaining)) &&
+                                    (ticks === undefined || integer(ticks,1,spanRemaining)) &&
                                     (event.bassPart.followHand === undefined || typeof event.bassPart.followHand === 'boolean'),
                                     'Enter valid bass-part pitches, rhythm and length within the arrangement.');
                                 const pattern = rhythm && get(rhythms,rhythm);
@@ -703,7 +726,7 @@ const Music = (() => {
                                         catch (error) { throw Error(path + ': ' + error.message); }
                                     }
                                 }
-                                resolveFigures(event,notes,arrangementRemaining);
+                                resolveFigures(event,notes,spanRemaining);
                                 techniqueFigures(event,notes,definitions);
                             }
                             const notes = eventNotes(event,lesson,key);
@@ -720,10 +743,9 @@ const Music = (() => {
                                 ? [error.message.slice(0,error.message.indexOf(':')),error.message] : [spanPath,spanPath + ': ' + error.message];
                             throw Object.assign(Error(message),{contentPath:location});
                         }
-                        arrangementRemaining -= spanTicks(event);
                     }
                     for (const key of lesson.keys) fillHits(part,transpose(lesson,key),metre);
-                    arrangementRemaining -= sectionTicks(part)-part.events.reduce((sum,event) => sum+spanTicks(event),0);
+                    arrangementRemaining -= partTicks;
                     const pedalPath = `variations[${variationIndex}].sections[${sectionIndex}].pedalActions`;
                     try { sectionPedalActions(part,pedalPath); }
                     catch (error) {
@@ -871,7 +893,9 @@ const Music = (() => {
                     const continues = event.phase === 'continue' && last[lane] === rhythm.id;
                     const offset = continues ? phase[lane] : 0;
                     if (!continues) rollPosition[lane] = 0;
-                    phase[lane] = mod(offset + spanTicks(event),length);
+                    const following = events[index+1];
+                    const toNext = following?.startTick === undefined ? spanTicks(event) : following.start-event.start;
+                    phase[lane] = mod(offset + toNext,length);
                     last[lane] = rhythm.id;
                     if (!voicing?.length) continue;
                     const first = Math.ceil(offset / unit) * unit - offset;
@@ -1014,5 +1038,5 @@ const Music = (() => {
     }
 
     return {version,metres,units,qualities,allowances,copy,need,number,integer,get,parseNote,parseChord,parseChordSymbol,durationTicks,leftPitch,transpose,
-        pitchName,eventNotes,harmonyChanges,chordRepeats,resolveFigures,validateTechnique,techniqueFigures,parsePattern,rhythmEvents,compatible,stageDefaults,effectiveVariation,defaultRhythm,resolve,estimate,planStages,validateState,validationReport,hits,soundingHits,slashBassWarnings,passage,pedalActions,sectionPedalActions,sectionTicks,spanTicks,fillHits,pedalDownBefore,onsetLabel,onsetFractions,validateChartLayout,validateChartHints};
+        pitchName,eventNotes,harmonyChanges,chordRepeats,resolveFigures,validateTechnique,techniqueFigures,parsePattern,rhythmEvents,compatible,stageDefaults,effectiveVariation,defaultRhythm,resolve,estimate,planStages,validateState,validationReport,hits,soundingHits,slashBassWarnings,passage,pedalActions,sectionPedalActions,sectionSpans,sectionTicks,spanTicks,fillHits,pedalDownBefore,onsetLabel,onsetFractions,validateChartLayout,validateChartHints};
 })();

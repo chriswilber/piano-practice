@@ -88,7 +88,9 @@ async function run() {
         const onset = chord(1).locator('[data-chord-onset]');
         assert.equal(await onset.inputValue(),'3');
         await onset.fill('4');
-        await action('event-onset:1').click();
+        await onset.press('Enter');
+        assert.equal(await chord(0).locator('[data-field=amount]').inputValue(),'2');
+        assert.equal(await chord(1).locator('[data-field=amount]').inputValue(),'2');
         assert.equal(await onset.inputValue(),'4');
         assert.match(await chord(1).locator('[data-event-label]').textContent(),/Beat 4/);
         const bassRow = index => page.locator(`#barBassItems [data-bass-event="${index}"]`);
@@ -104,7 +106,19 @@ async function run() {
         await chord(1).getByText('Chord operations',{exact:true}).click();
         await action('paste-music:chord:1').click();
         assert.equal(await field(1,'chord').inputValue(),'C');
-        assert.equal(await field(1,'amount').inputValue(),'1');
+        assert.equal(await field(1,'amount').inputValue(),'2');
+        // Set up the original three-plus-one-beat voicing fixture explicitly.
+        for (const index of [0,1]) {
+            await openChord(index);
+            const panel = chord(index).locator('[data-chord-accompaniment]');
+            if ((await panel.getAttribute('open')) === null) await panel.locator('summary').click();
+        }
+        await field(1,'amount').fill('1');
+        await field(1,'amount').press('Tab');
+        await field(0,'amount').fill('3');
+        await field(0,'amount').press('Tab');
+        await onset.fill('4');
+        await onset.press('Enter');
 
         const rightRhythm = index => chord(index).locator('[data-lesson-rhythm$=":rh"]');
         for (const index of [0,1]) {
@@ -222,7 +236,10 @@ async function run() {
         const finalBeatBass = guidance.locator('tr[data-guidance-start="288"] td').first();
         assert.equal(await finalBeatBass.locator('[title="C₂"] [aria-label="held to release"]').count(),1);
         assert.doesNotMatch(await finalBeatBass.textContent(),/C₂/);
-        await action('audition-passage').click();
+        await action('builder-multi').click();
+        await page.locator('#editorChartBody [data-chart-bar="1"]').click();
+        await action('builder-multi').click();
+        await action('audition-bar').click();
         await page.waitForFunction(() => attacks.some(([pitch]) => pitch === 65),null,{timeout:12000});
         const preview = await page.evaluate(() => attacks.filter(([pitch,start]) => start < attacks[0][1]+4-.01));
         assert.equal(preview.filter(([pitch]) => pitch === 36).length,1);
