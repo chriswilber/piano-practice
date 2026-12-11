@@ -3954,22 +3954,26 @@ const Studio = (() => {
                 </details>` : ''}` : ''}
             ${item.type !== 'unstructured' ? sel('activity','Activity',[['play','Play'],['demo','Demo']],state.activity) : ''}
             ${transportControls}
-            ${item.type !== 'unstructured' ? `<details id="studioPlaybackSettings"><summary>Playback settings</summary><div class="studio-grid">
+            ${item.type !== 'unstructured' ? `<details id="studioPlaybackSettings"><summary>Playback settings</summary>
+                <div class="row playback-toggles">
+                    ${check('click','Metronome',state.click)}
+                    ${check('subdivide','Subdivisions',state.subdivide)}
+                    ${item.variations.some(v => v.sections.some(part => part.pedalActions?.length || part.events.some(event => event.pedalActions?.length)))
+                        ? check('pedalGuidance','Sustain pedal',display.pedal !== false) : ''}
+                    ${check('chartHints','Hints',display.hints)}
+                </div>
+                <div class="studio-grid">${PianoInstrument.volumeControls()}</div>
+                <div class="studio-grid">
                 ${sel('first','Start bar',[],0)}${sel('last','End bar',[],0)}
                 ${input('repetitions','Repetitions (0 = stage default)',state.repetitions,'number','min="0" step="1"')}${check('loop','Repeat passage continuously',state.loop)}
                 ${sel('handMode','Hands to practise',[['lh','LH only'],['rh','RH only'],['lh-user','LH user, RH machine'],['rh-user','RH user, LH machine'],['both','LH & RH']],state.handMode)}
-                ${sel('count','Count-in',[[0,'Off'],[1,'One bar'],[2,'Two bars']],stage.count)}${check('click','Metronome',state.click)}
+                ${sel('count','Count-in',[[0,'Off'],[1,'One bar'],[2,'Two bars']],stage.count)}
                 ${sel('chartMode','Display',[['guided','Chart, play-along and guidance'],['playalong','Chart and play-along'],['chart','Chord chart only']],display.mode)}
-                ${check('chartHints','Show chord chart hints',display.hints)}
-                ${item.variations.some(v => v.sections.some(part => part.pedalActions?.length || part.events.some(event => event.pedalActions?.length)))
-                    ? check('pedalGuidance','Show sustain pedal guidance',display.pedal !== false) : ''}
                 ${targetTempo ? `<div>${tempoInput}<small class="muted" id="studioTargetTempo">Lesson target · ${esc(targetTempo)} BPM</small></div>` : tempoInput}
                 ${sel('key','Key',item.keys.map(key => [key,key]),stage.key) +
                     musicalChoice('variation','Voicing variation') + musicalChoice('lh','Left-hand rhythm') +
                     musicalChoice('rh','Right-hand rhythm')}
                 ${sel('mode','Rhythm mode',[['authored','Authored arrangement'],['block','Block chords at each harmonic change']],stage.mode)}
-                ${PianoInstrument.volumeControls()}
-                ${check('subdivide','Click subdivisions',state.subdivide)}
                 </div></details>` : `<details><summary>Metronome settings</summary><div class="studio-grid">
                 ${check('timedClick','Play metronome during practice',state.timedClick)}
                 ${sel('clickMetre','Metre',metrePairs,state.clickMetre)}

@@ -687,7 +687,23 @@ async function run() {
         const practice = page.locator('#studioPlayer');
         const settings = practice.locator('#studioPlaybackSettings');
         await settings.locator('summary').click();
-        const pedalGuidance = settings.getByRole('checkbox',{name:'Show sustain pedal guidance'});
+        const toggleRow = settings.locator('.playback-toggles');
+        assert.deepEqual((await toggleRow.locator('label').allTextContents()).map(label => label.trim()),
+            ['Metronome','Subdivisions','Sustain pedal','Hints']);
+        const volumeRow = settings.locator('.playback-toggles + .studio-grid');
+        const pianoSlider = volumeRow.getByRole('slider',{name:'Piano volume'});
+        const clickSlider = volumeRow.getByRole('slider',{name:'Metronome volume'});
+        const [toggles,piano,metronome,startBar] = await Promise.all([
+            toggleRow.boundingBox(),pianoSlider.boundingBox(),clickSlider.boundingBox(),
+            settings.getByRole('combobox',{name:'Start bar'}).boundingBox()
+        ]);
+        assert(toggles.y < piano.y && piano.y < startBar.y);
+        assert.equal(piano.y,metronome.y);
+        assert(piano.x < metronome.x);
+        await page.setViewportSize({width:390,height:844});
+        assert((await pianoSlider.boundingBox()).y < (await clickSlider.boundingBox()).y);
+        await page.setViewportSize({width:768,height:1024});
+        const pedalGuidance = toggleRow.getByRole('checkbox',{name:'Sustain pedal',exact:true});
         assert.match(await practice.locator('#studioGuidance').textContent(),/Pedal down/);
         await pedalGuidance.uncheck();
         assert.doesNotMatch(await practice.locator('#studioGuidance').textContent(),/Pedal down/);
