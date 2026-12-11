@@ -53,7 +53,7 @@ The playing guide compares the written slash with the lowest sounding pitch at t
 
 ## Builder Demo, independent chord starts and bar hints
 
-Build and Presentation share a passage timeline directly below the chart. Selecting a bar sets the default Demo range to that bar. The Start and End handles can set a passage anywhere in the arrangement using the current draft. The chart shades the selected span, including partial bars, and scrubbing follows the active chord without opening bar guidance. Pause, resume, restart, seek and loop stay within that passage. Demo uses the shared playback scheduler without updating practice state.
+Build and Presentation share a passage timeline directly below the chart. Selecting a bar sets the default Demo range to that bar. The Start and End handles can set a passage anywhere in the arrangement using the current draft. The chart shades the selected span, including partial bars. In Build, the bar heading, editor and guidance follow the playhead together, and scrubbing keeps a collapsed bar view closed. Focusing a bar editing control pauses an active Demo. Pause, resume, restart, seek and loop stay within the chosen passage. Demo uses the shared playback scheduler without updating practice state.
 
 Practice places its passage timeline below the chart, followed by Play/Demo controls, Playback settings and collapsible bar guidance. Range handles select whole bars. Dragging the playhead inspects the chart and guidance, and active playback resumes at the new position on release. Skipped music earns no practice time or completed-bar credit. The playhead is locked while recording.
 

@@ -297,7 +297,8 @@ async function run() {
 
         assert.equal(await page.locator('#studioChart').count(),0,'editor playback must use the builder chart');
         assert.equal(await chartBars.count(),4);
-        assert.equal(await page.locator('#editorChartBody [aria-current="true"]').getAttribute('data-chart-bar'),'2');
+        assert.equal(await page.locator('#editorChartBody [aria-current="true"]').count(),1);
+        assert.match(await page.locator('#builderBarHeading').textContent(),/^Bar [23]$/);
         assert.equal(await page.locator('#builderTimeline [data-demo-start]').inputValue(),'384');
         assert.equal(await page.locator('#studioPlayer, #studioGuidance').count(),0);
         assert.match(await transportPanel.locator('[role=status]').textContent(),/^Bar [23] · Beat /);

@@ -19,7 +19,8 @@ async function run() {
             const chord = (root,quality,ticks,rh) => ({...base,ticks,chord:{root,quality},bass:'',
                 lh:'@block',rh:'@block',voicing:{lh:[],rh},harmonyChanges:[],figures:[],techniques:[]});
             section.events = [chord('C','add9',288,[52,55,62]),chord('C','maj7',96,[59]),
-                chord('F','',288,[53,57,60]),chord('G','',192,[67])];
+                chord('F','',288,[53,57,60])];
+            lesson.variations[0].sections.push({...section,id:'ending',name:'Ending',events:[chord('G','',192,[67])]});
             section.events[2].gapAfter = 96;
             section.events[2].chartHints = [{id:'custom:chord-hint',offset:0,text:'Existing chord hint'}];
             section.fills = [{offset:672,hand:'RH',unit:'semiquaver',slots:[['A3'],['Bb3'],['B3'],'hold']}];
@@ -102,6 +103,34 @@ async function run() {
         assert(Math.abs(lower[2]-lower[1]-.75) < .001);
         assert(Math.abs(higher[1]-lower[1]-.5) < .001);
         await panel.getByRole('button',{name:'Stop'}).tap();
+
+        const setBuilderSlider = (name,value) => page.locator('#builderTimeline').getByRole('slider',{name}).evaluate((input,tick) => {
+            input.value = tick;
+            input.dispatchEvent(new Event('input',{bubbles:true}));
+            input.dispatchEvent(new Event('change',{bubbles:true}));
+        },value);
+        await setBuilderSlider('Preview end',960);
+        await setBuilderSlider('Playback position',800);
+        assert.equal(await page.locator('#builderBarHeading').textContent(),'Bar 3');
+        assert.match(await page.locator('#builderGuidance').textContent(),/Bar 3 guidance/);
+        assert.match(await page.locator('#barMusicItems [data-event]:visible > summary').textContent(),/Chord G/);
+        assert.equal(await page.locator('#builderSection').inputValue(),'1');
+        assert.equal(await bar(2).getAttribute('aria-current'),'true');
+        await page.locator('#builderPreviewTempo').dispatchEvent('change');
+        assert.equal(await page.locator('#builderBarHeading').textContent(),'Bar 3');
+        assert.equal(await page.locator('#builderTimeline [data-demo-seek]').inputValue(),'800');
+        await setBuilderSlider('Playback position',96);
+        assert.equal(await page.locator('#builderBarHeading').textContent(),'Bar 1');
+        assert.equal(await page.locator('#builderSection').inputValue(),'0');
+        assert.equal(await start.inputValue(),'2','unsaved chord timing survives the section switch');
+        assert.equal(await page.locator('#builderTimeline [data-demo-end]').inputValue(),'960');
+        await setBuilderSlider('Playback position',744);
+        await panel.getByRole('button',{name:'Demo'}).tap();
+        await page.waitForFunction(() => document.getElementById('builderBarHeading').textContent === 'Bar 3');
+        await page.locator('#barMusicItems [data-event]:visible > summary').focus();
+        assert(await panel.getByRole('button',{name:'Resume'}).isVisible());
+        await panel.getByRole('button',{name:'Stop'}).tap();
+        assert.equal(await page.locator('#builderBarHeading').textContent(),'Bar 1');
 
         await bar(1).tap();
         await action('builder-area:presentation').tap();

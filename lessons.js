@@ -537,18 +537,11 @@ const Studio = (() => {
 
     function variationForm(item, variation, part) {
         const presentation = editor.area === 'presentation';
-        const sections = variation.sections.map((section,i) => [i,section.name]);
-        if (!presentation) sections.push(['@new','Create new section']);
         return `<article id="variationForm">
             ${item.variations.length > 1 ? `<label>Arrangement <select id="builderArrangement">${options(
                 item.variations.map((choice,i) => [i,choice.name]),editor.variation)}</select></label>` : ''}
             ${presentation ? '' : arrangementSettings(variation)}
-            <label>Section <select id="builderSection">${options(sections,editor.part)}</select></label>
-            ${!presentation && sections.length > 2 ? `<div class="row" aria-label="Section order">
-                ${editor.part > 0 ? button('Move section earlier','part-up',true) : ''}
-                ${editor.part + 1 < variation.sections.length ? button('Move section later','part-down',true) : ''}
-            </div>` : ''}
-            ${!presentation && part ? sectionSettings(variation,part) : ''}
+            <div id="builderSectionControls">${builderSectionControls(variation,part,presentation)}</div>
             <div id="editorChart">
                 <div id="editorChartBody"><div class="chart-lines"></div></div>
                 <p id="builderChartError" role="alert"></p>
@@ -579,6 +572,17 @@ const Studio = (() => {
                 </div>
             </details>` : ''}
         </article>`;
+    }
+
+    function builderSectionControls(variation,part,presentation = false) {
+        const sections = variation.sections.map((section,i) => [i,section.name]);
+        if (!presentation) sections.push(['@new','Create new section']);
+        return `<label>Section <select id="builderSection">${options(sections,editor.part)}</select></label>
+            ${!presentation && sections.length > 2 ? `<div class="row" aria-label="Section order">
+                ${editor.part > 0 ? button('Move section earlier','part-up',true) : ''}
+                ${editor.part + 1 < variation.sections.length ? button('Move section later','part-down',true) : ''}
+            </div>` : ''}
+            ${!presentation && part ? sectionSettings(variation,part) : ''}`;
     }
 
     function arrangementSettings(variation) {
@@ -1757,12 +1761,7 @@ const Studio = (() => {
                 refreshTimedNoteEditor(Number(event.target.closest('[data-event]').dataset.event));
             }
         },true);
-        if ($('barAddChord')) {
-            showBarAddFields(editor.barAddKind || 'chord');
-            const events = item.variations[editor.variation].sections[editor.part].events;
-            for (const row of $('barMusicItems').querySelectorAll('[data-event]'))
-                setChordEditor(row,editor.chordEditors?.get(events[Number(row.dataset.event)]) || 'chord');
-        }
+        initialiseBarEditor();
         updateChordPreviews();
         updateChartEditor();
         refreshTimedNotes();
@@ -1864,7 +1863,12 @@ const Studio = (() => {
             if (!action) return;
             try { editAction(action); } catch (error) { msg(error); }
         };
+        const pauseForBarEdit = event => {
+            if (event.target.closest('#partForm, #sectionSettings')) editor.pauseBuilderDemo?.();
+        };
+        host.addEventListener('focusin',pauseForBarEdit);
         host.onpointerdown = event => {
+            pauseForBarEdit(event);
             const picker = event.target.closest('[data-chord-picker]');
             for (const control of host.querySelectorAll('[data-chord-picker] [aria-expanded="true"]')) {
                 const open = control.closest('[data-chord-picker]');
@@ -1889,6 +1893,14 @@ const Studio = (() => {
             event.preventDefault();
             selectEditorBar(event.target);
         };
+    }
+
+    function initialiseBarEditor() {
+        if (!$('barAddChord')) return;
+        showBarAddFields(editor.barAddKind || 'chord');
+        const events = editor.item.variations[editor.variation].sections[editor.part].events;
+        for (const row of $('barMusicItems').querySelectorAll('[data-event]'))
+            setChordEditor(row,editor.chordEditors?.get(events[Number(row.dataset.event)]) || 'chord');
     }
 
     function updateEstimate() {
@@ -2132,6 +2144,10 @@ const Studio = (() => {
         }
         $('editorChartBody').querySelector('[data-chart-bar="' + index + '"]')?.focus({preventScroll:true});
 
+        keepBuilderChartPosition(chartTop);
+    }
+
+    function keepBuilderChartPosition(chartTop) {
         const fields = $('studioFields');
         fields.style.minHeight = '';
         const updatedChartTop = $('editorChart').getBoundingClientRect().top;
@@ -2257,6 +2273,32 @@ const Studio = (() => {
         editor.chartHints = hints;
         showSelectedChords(chart);
         auditionDraft(chart);
+    }
+
+    function followBuilderBar(chart,index) {
+        const panel = $('partForm');
+        if (!panel || editor.chartBar === index) return;
+        const chartTop = $('editorChart').getBoundingClientRect().top;
+        const {start,end} = chart.measures[index];
+        const sections = editorTimeline().sections.filter(section => section.start < end && section.end > start);
+        editor.chartBar = index;
+        if (sections.length && !sections.some(section => section.section === editor.part)) {
+            const {item} = editor;
+            const variation = item.variations[editor.variation];
+            editor.part = sections[0].section;
+            const part = variation.sections[editor.part];
+            $('builderSectionControls').innerHTML = builderSectionControls(variation,part);
+            panel.outerHTML = partForm(item,part);
+            initialiseBarEditor();
+            updateChordPreviews();
+            refreshTimedNotes();
+        }
+        const fills = $('barFills');
+        for (const row of fills.querySelectorAll('[data-existing-fill][open]')) row.open = false;
+        showSelectedChords(chart);
+        resetFillForm();
+        markEditorBars($('editorChartBody'));
+        return chartTop;
     }
 
     function showSelectedChords(chart) {
@@ -2808,7 +2850,7 @@ const Studio = (() => {
         const measure = chart.measures[editor.chartBar];
         const length = chart.score.ticks;
         const previous = editor.demoRange;
-        const sameRange = !chord && previous?.length === length && previous.bar === editor.chartBar &&
+        const sameRange = !chord && previous?.length === length &&
             previous.variation === editor.variation;
         let from = sameRange ? previous.from : chord?.start ?? measure.start;
         let to = sameRange ? previous.to : chord?.end ?? measure.end;
@@ -2888,11 +2930,17 @@ const Studio = (() => {
             scrub = undefined;
         }
 
-        function reset(label = description()) {
+        function reset(label = description(),followStart = false) {
             stopAudition();
             stopScrub();
             clearHighlight();
+            let chartTop;
+            if (followStart) {
+                chartTop = followBuilderBar(chart,Math.floor(from/chart.score.metre.bar));
+                if (!chord && editor.demoRange) editor.demoRange.tick = from;
+            }
             paintGuide(-1,editor.chartBar);
+            if (chartTop !== undefined) keepBuilderChartPosition(chartTop);
             position = -count;
             seek.value = from;
             seek.setAttribute('aria-valuetext',location(from));
@@ -2902,13 +2950,24 @@ const Studio = (() => {
             pause.textContent = 'Pause';
         }
         editor.resetBuilderDemo = reset;
+        editor.pauseBuilderDemo = () => {
+            if (audition?.busy) pauseDemo(Number(seek.value)-from);
+        };
         reset();
+        if (sameRange && Number.isInteger(previous.tick)) {
+            seek.value = previous.tick;
+            position = previous.tick-from;
+            paint(previous.tick);
+        }
 
         function paint(offset,live = false) {
             clearHighlight();
             const tick = Math.floor(offset);
+            if (!chord && editor.demoRange) editor.demoRange.tick = tick;
             const index = Math.floor(tick/chart.score.metre.bar);
+            const chartTop = followBuilderBar(chart,index);
             paintGuide(tick,index);
+            if (chartTop !== undefined) keepBuilderChartPosition(chartTop);
             for (const segment of chart.measures[index].segments) {
                 if (tick >= segment.from && tick < segment.to)
                     $('editorChartBody').querySelector(`[data-chart-bar="${index}"] [data-chart-chord="${segment.index}"]`)?.classList.add('is-active');
@@ -2939,7 +2998,7 @@ const Studio = (() => {
                     if (audition !== player) return;
                     if (done) {
                         if (transport === player) transport = undefined;
-                        return reset('Playback complete. '+description());
+                        return reset('Playback complete. '+description(),true);
                     }
                     if (here < 0) {
                         status.textContent = 'Count-in';
@@ -2957,10 +3016,10 @@ const Studio = (() => {
             catch (error) { if (audition === player) reset(error.message); }
         }
 
-        function pauseDemo() {
+        function pauseDemo(at) {
             if (!audition?.busy) return play();
             const player = stopAudition();
-            position = player.position < 0 ? player.position : player.position % (to-from);
+            position = at ?? (player.position < 0 ? player.position : player.position % (to-from));
             const offset = from+Math.max(0,position);
             seek.value = Math.floor(offset);
             paint(offset);
@@ -2971,8 +3030,8 @@ const Studio = (() => {
 
         demo.onclick = () => play();
         pause.onclick = () => pauseDemo();
-        stop.onclick = () => reset();
-        restart.onclick = () => { reset(); play(); };
+        stop.onclick = () => reset(undefined,true);
+        restart.onclick = () => { reset(undefined,true); play(); };
         function updateScrub(control) {
             if (!scrub) {
                 scrub = {resume:Boolean(audition?.busy)};
@@ -2985,7 +3044,7 @@ const Studio = (() => {
             if (control === rangeStart) from = Math.min(value,to-1);
             if (control === rangeEnd) to = Math.max(value,from+1);
             if (control !== seek) {
-                if (!chord) editor.demoRange = {variation:editor.variation,bar:editor.chartBar,length,from,to};
+                if (!chord) editor.demoRange = {variation:editor.variation,length,from,to};
                 syncRange();
             }
             const next = control === seek ? value : control === rangeStart && atStart ? from : absolute;
