@@ -7,7 +7,7 @@
 | Arrangement and section selectors, naming, order and instructions | Above the chart in arrangement and section settings |
 | Lesson, arrangement and section rhythm defaults, compatible rhythm library, practice permissions | Existing settings and library workflow |
 | Preview key, tempo, selected-bar and passage audition, volume and pause/stop | Chart toolbar and Demo transport |
-| Bar copy, paste, move, deletion, multi-selection and section append | Existing chart and section commands |
+| Bar copy, paste, move, deletion and section append | Existing chart and section commands |
 | Chord symbol, movable onset, duration and units, carry and rhythm phase | Chords, in chronological order |
 | Left- and right-hand preset or explicit pitch voicings, octaves and rhythm overrides | **Voicing and timing** in the chord editor |
 | Independent pivot/preset or explicit bass pitches, octave, rhythm and hold | Bass, with controls bound to the original span |
@@ -53,7 +53,7 @@ The playing guide compares the written slash with the lowest sounding pitch at t
 
 ## Builder Demo, independent chord starts and bar hints
 
-Build and Presentation share one Demo transport above the chart. It plays the selected bar or the passage bounded by the selected bars, using the current draft. Pause, resume, restart, seek and loop stay within that passage. Demo uses the shared playback scheduler without updating practice state.
+Build and Presentation share one Preview transport below the chart. Selecting a bar sets the default Demo range to that bar. The Start and End handles can set a passage anywhere in the arrangement using the current draft. Pause, resume, restart, seek and loop stay within that passage. Demo uses the shared playback scheduler without updating practice state.
 
 Chord positions can be edited directly. An explicit start is measured in ticks from the section start. Moving a chord preserves its duration and the positions of the other chords. Overlapping chord notes remain in the authored playback and guidance. Chart symbols follow their own onsets and the chart marks periods of overlap.
 

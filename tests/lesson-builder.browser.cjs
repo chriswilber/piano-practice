@@ -200,10 +200,9 @@ async function run() {
         assert.deepEqual(highlight,{bar:'rgb(210, 230, 217)',symbols:'rgba(0, 0, 0, 0)',outline:'none'});
         await page.keyboard.press('Tab');
         assert.equal(await page.locator('[data-chart-bar="2"]').evaluate(bar=>getComputedStyle(bar).outlineStyle),'solid');
-        await action('builder-multi').click();
         await page.locator('[data-chart-bar="2"]').click();
-        assert.equal(await page.locator('[data-chart-bar="1"]').evaluate(bar=>getComputedStyle(bar).backgroundColor),'rgb(227, 238, 229)');
-        await action('builder-multi').click();
+        assert.equal(await page.locator('[data-chart-bar="1"]').getAttribute('aria-current'),null);
+        assert.equal(await page.locator('[data-chart-bar="2"]').getAttribute('aria-current'),'true');
         assert(await chord.locator('[data-fill-editor]').isHidden());
         assert(await chord.locator('[data-chord-operations]').isHidden());
         assert.equal(await page.getByText('Add notes across selected bars…',{exact:true}).count(),0);
@@ -232,9 +231,12 @@ async function run() {
         await action('paste-music:notes:1').click();
         assert.match(await page.locator('#studioMessage').textContent(),/Timed note pasted/);
         assert.equal(await chord.getByRole('group',{name:'Timed note 3'}).getByRole('textbox',{name:'Notes'}).inputValue(),'F4');
-        await action('builder-multi').click();
         await page.locator('[data-chart-bar="2"]').click();
-        await action('builder-multi').click();
+        await page.locator('[data-demo-start]').evaluate(input => {
+            input.value = 384;
+            input.dispatchEvent(new Event('input',{bubbles:true}));
+            input.dispatchEvent(new Event('change',{bubbles:true}));
+        });
         await page.setViewportSize({width:390,height:844});
         assert(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth));
         await page.setViewportSize({width:768,height:1024});
@@ -296,9 +298,9 @@ async function run() {
         assert.equal(await page.locator('#studioChart').count(),0,'editor playback must use the builder chart');
         assert.equal(await chartBars.count(),4);
         assert.equal(await page.locator('#editorChartBody [aria-current="true"]').getAttribute('data-chart-bar'),'2');
-        assert.equal(await page.locator('#editorChartBody [aria-pressed="true"]').count(),2);
+        assert.equal(await transportPanel.locator('[data-demo-start]').inputValue(),'384');
         assert.equal(await page.locator('#studioPlayer, #studioGuidance').count(),0);
-        assert.match(await transportPanel.locator('[role=status]').textContent(),/^Bar [12] · Beat /);
+        assert.match(await transportPanel.locator('[role=status]').textContent(),/^Bar [23] · Beat /);
         const pausePreview = transportPanel.locator('[data-action=pause]');
         await pausePreview.click();
         assert.equal(await pausePreview.textContent(),'Resume');
@@ -307,7 +309,7 @@ async function run() {
             document.querySelector('#editorMusicalPreview [data-action=pause]')?.textContent === 'Pause');
         await stopPreview.click();
         assert.equal(await page.locator('#editorChartBody .chart-symbol.is-active').count(),0);
-        assert.equal(await page.locator('#editorChartBody [aria-pressed="true"]').count(),2);
+        assert.equal(await transportPanel.locator('[data-demo-start]').inputValue(),'384');
         await chartBars.first().click();
         assert(await stopPreview.isDisabled());
         assert.deepEqual(await stored(),stateBefore,'audition must not write practice data');

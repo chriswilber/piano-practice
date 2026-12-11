@@ -239,9 +239,11 @@ async function run() {
         const finalBeatBass = guidance.locator('tr[data-guidance-start="288"] td').first();
         assert.equal(await finalBeatBass.locator('[title="C₂"] [aria-label="held to release"]').count(),1);
         assert.doesNotMatch(await finalBeatBass.textContent(),/C₂/);
-        await action('builder-multi').click();
-        await page.locator('#editorChartBody [data-chart-bar="1"]').click();
-        await action('builder-multi').click();
+        await page.locator('[data-demo-end]').evaluate(input => {
+            input.value = 768;
+            input.dispatchEvent(new Event('input',{bubbles:true}));
+            input.dispatchEvent(new Event('change',{bubbles:true}));
+        });
         await action('audition-bar').click();
         await page.waitForFunction(() => attacks.some(([pitch]) => pitch === 65),null,{timeout:12000});
         const preview = await page.evaluate(() => attacks.filter(([pitch,start]) => start < attacks[0][1]+4-.01));

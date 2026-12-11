@@ -139,13 +139,26 @@ async function run() {
         await action('add-chart-hint').tap();
         assert.equal(await marker(2,'Rest here').getAttribute('data-hint-tick'),'1056');
 
-        await bar(0).tap();
-        await action('builder-multi').tap();
-        await bar(1).tap();
-        await action('builder-multi').tap();
+        assert.equal(await page.getByRole('button',{name:'Select multiple bars'}).count(),0);
+        const startHandle = panel.getByRole('slider',{name:'Preview start'});
+        const endHandle = panel.getByRole('slider',{name:'Preview end'});
         const seek = panel.getByRole('slider',{name:'Playback position'});
-        assert.equal(await seek.getAttribute('max'),'768');
-        assert.match(await panel.textContent(),/Bars 1–2/);
+        const moveSlider = (slider,value) => slider.evaluate((input,value) => {
+            input.value = value;
+            input.dispatchEvent(new Event('input',{bubbles:true}));
+        },value);
+        const finishSlider = slider => slider.dispatchEvent('change');
+        await bar(1).tap();
+        assert.equal(await startHandle.inputValue(),'384');
+        assert.equal(await endHandle.inputValue(),'768');
+        await bar(0).tap();
+        assert.equal(await startHandle.inputValue(),'0');
+        assert.equal(await endHandle.inputValue(),'384');
+        assert.equal(await seek.getAttribute('max'),'960');
+        await moveSlider(endHandle,768);
+        await finishSlider(endHandle);
+        assert.equal(await endHandle.inputValue(),'768');
+        assert.equal(await bar(0).getAttribute('aria-current'),'true');
         await panel.getByRole('checkbox',{name:'Loop'}).check();
         await panel.getByRole('button',{name:'Demo'}).tap();
         await panel.getByRole('button',{name:'Pause'}).tap();
@@ -161,8 +174,7 @@ async function run() {
         await page.waitForFunction(() => document.querySelector('[data-audition-status]').textContent === 'Bar 1 · Beat 1');
         await panel.getByRole('button',{name:'Stop'}).tap();
 
-        const startHandle = panel.getByRole('slider',{name:'Preview start'});
-        const endHandle = panel.getByRole('slider',{name:'Preview end'});
+        await endHandle.press('End');
         const rangeTrack = page.locator('#editorMusicalPreview .demo-range');
         await rangeTrack.scrollIntoViewIfNeeded();
         const track = await rangeTrack.boundingBox();
@@ -174,21 +186,16 @@ async function run() {
         };
         await dragHandle(track.x+12,track.x+track.width/4,track.y+track.height/2-13);
         assert(Number(await startHandle.inputValue()) > 100);
-        await dragHandle(track.x+track.width-12,track.x+track.width*3/4,track.y+track.height/2+13);
+        await dragHandle(track.x+track.width-12,track.x+track.width*2/3,track.y+track.height/2+13);
         assert(Number(await endHandle.inputValue()) < 700);
         const [rangeFrom,rangeTo] = await Promise.all([startHandle.inputValue(),endHandle.inputValue()]);
         await page.touchscreen.tap(track.x+track.width/2,track.y+track.height/2);
         assert.equal(await startHandle.inputValue(),rangeFrom);
         assert.equal(await endHandle.inputValue(),rangeTo);
-        assert(Math.abs(Number(await seek.inputValue())-384) < 4);
+        assert(Math.abs(Number(await seek.inputValue())-480) < 4);
         await touch.detach();
         await startHandle.press('Home');
         await endHandle.press('End');
-        const moveSlider = (slider,value) => slider.evaluate((input,value) => {
-            input.value = value;
-            input.dispatchEvent(new Event('input',{bubbles:true}));
-        },value);
-        const finishSlider = slider => slider.dispatchEvent('change');
         await moveSlider(seek,696);
         assert.equal(await seek.getAttribute('aria-valuetext'),'Bar 2 · Beat 4e');
         assert.match(await page.locator('#builderGuidance .is-sounding[data-from="696"]').textContent(),/B♭/);
@@ -209,7 +216,7 @@ async function run() {
         assert.equal(await startHandle.getAttribute('aria-valuetext'),'Bar 2 · Beat 4');
         assert.equal(await endHandle.getAttribute('aria-valuetext'),'Bar 2 · Beat 4&');
         assert.equal(await seek.getAttribute('min'),'0');
-        assert.equal(await seek.getAttribute('max'),'768');
+        assert.equal(await seek.getAttribute('max'),'960');
         await seek.press('End');
         assert.equal(await seek.inputValue(),'719');
         await page.evaluate(() => { window.scheduled.length = 0; });
