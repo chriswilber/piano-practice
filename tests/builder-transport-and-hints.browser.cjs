@@ -36,7 +36,7 @@ async function run() {
         const bar = index => page.locator('#editorChartBody [data-chart-bar="'+index+'"]');
         const chord = index => page.locator('#partForm [data-event="'+index+'"]');
         const panel = page.getByRole('group',{name:'Demo transport'});
-        const hint = wording => page.locator('[data-hint-index]').filter({has:page.locator('[data-hint-field="text"][value="'+wording+'"]')});
+        const hint = wording => page.locator('[data-hint-index]').filter({has:page.locator('textarea[data-hint-field="text"]').filter({hasText:wording})});
         const marker = (index,wording) => bar(index).locator('.chart-hint').filter({hasText:wording});
         const open = async () => {
             const menu = page.getByRole('button',{name:'More actions for '+name});
@@ -85,7 +85,17 @@ async function run() {
         await action('add-chart-hint').tap();
         const fillHint = hint('Play A–B♭–B').getByRole('textbox',{name:'Position in bar'});
         assert.equal(await marker(1,'Play A–B♭–B').getAttribute('data-hint-tick'),'672');
-        const beatFourPosition = await marker(1,'Play A–B♭–B').getAttribute('style');
+        const beatFourHint = marker(1,'Play A–B♭–B');
+        const beatFourPosition = await beatFourHint.getAttribute('style');
+        assert(await beatFourHint.evaluate(element => {
+            const bar = element.closest('[data-chart-bar]').getBoundingClientRect();
+            return (element.getBoundingClientRect().right-bar.left)/bar.width > .9;
+        }));
+        const wording = hint('Play A–B♭–B').getByRole('textbox',{name:'Wording'});
+        const twoLines = 'Play A–B♭–B\nHold the last note';
+        await wording.fill(twoLines);
+        await wording.press('Tab');
+        assert.equal(await beatFourHint.evaluate(element => element.innerText),twoLines);
         await fillHint.fill('4e');
         await fillHint.press('Tab');
         assert.equal(await marker(1,'Play A–B♭–B').getAttribute('data-hint-tick'),'696');
@@ -131,6 +141,8 @@ async function run() {
         await bar(1).tap();
         await action('builder-area:presentation').tap();
         assert.equal(await fillHint.inputValue(),'4');
+        assert.equal(await wording.inputValue(),twoLines);
+        assert.equal(await beatFourHint.evaluate(element => element.innerText),twoLines);
         assert.equal(await marker(1,'Play A–B♭–B').getAttribute('data-hint-tick'),'672');
         const score = await page.evaluate(() => {
             const lesson = data.music.lessons[0];

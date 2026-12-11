@@ -365,7 +365,7 @@ async function run() {
         const secondBar = page.locator('#editorChartBody [data-chart-bar="1"]');
         await secondBar.click();
         const hintFlag = secondBar.locator('.chart-hint').filter({hasText:'Chromatic line'});
-        const wording = page.locator('[data-hint-index]').filter({has:page.locator('[data-hint-field="text"][value="Chromatic line"]')});
+        const wording = page.locator('[data-hint-index]').filter({has:page.locator('textarea[data-hint-field="text"]').filter({hasText:'Chromatic line'})});
         assert.equal(await hintFlag.getAttribute('data-review'),'true');
         await wording.getByRole('button',{name:'Keep wording',exact:true}).click();
         assert.equal(await hintFlag.getAttribute('data-review'),'false');

@@ -2201,14 +2201,14 @@ const Studio = (() => {
                     <label>Position in bar<input data-hint-field="position" aria-describedby="hint-position-issue-${i}"
                         value="${esc(M.onsetLabel(Math.max(0,(hint.tick ?? chart.score.events[hint.index].start+hint.offset)-measure.start),chart.score.metre))}"></label>
                     <p id="hint-position-issue-${i}" data-hint-issue class="chart-review" role="status"></p>
-                    <label>Wording<input data-hint-field="text" value="${esc(hint.text)}"></label>
+                    <label>Wording<textarea data-hint-field="text" rows="2">${esc(hint.text)}</textarea></label>
                     <label><input type="checkbox" data-hint-field="show" ${hint.hidden ? '' : 'checked'}> Show on chart</label>
                     ${hint.review && !hint.orphan ? button('Keep wording','keep-chart-hint:'+i,true) : ''}
                     ${button(hint.automatic ? 'Restore generated wording' : 'Remove hint','restore-chart-hint:' + i,true)}
                     ${hint.orphan && hint.text ? button('Rebind at this bar','rebind-chart-hint:'+i,true) : ''}</div>`).join('')}
                 <div class="studio-grid">
                     <label>Position in bar<input id="chartHintPosition" placeholder="e.g. 4, 4e or 4&amp;" value="1" aria-describedby="chartHintIssue"></label>
-                    <label>Custom hint<input id="chartHintText"></label>
+                    <label>Custom hint<textarea id="chartHintText" rows="2"></textarea></label>
                 </div><p id="chartHintIssue" class="chart-review" role="status"></p>${button('Add hint','add-chart-hint',true)}` : barOperations()}
             <p id="builderSelection" role="status"></p>
             ${presentation ? '<details id="builderGuidance"><summary>How this bar plays</summary><div class="chart-guidance"></div></details>' : ''}`;

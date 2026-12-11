@@ -248,11 +248,17 @@ const ChordChart = (() => {
             const symbol = ({harmony,index,from}) => `<span class="chart-symbol" data-chart-chord="${index}">${harmony.repeat && from === harmony.start ? '/' : esc(harmony.name+(chart.recall?' · '+(harmony.inversion===1?'1st':'2nd')+' inversion':''))}</span>`;
             const lanes = [];
             const annotations = [...measure.annotations].sort((a,b) => a.tick-b.tick).map(hint => {
-                const anchor = Math.floor((hint.tick-measure.start)/chart.score.metre.bar*100);
-                const span = Math.min(85,Math.max(45,hint.text.length*7));
-                const placeLeft = hint.index === undefined && anchor+span > 100;
-                const from = placeLeft ? Math.max(0,anchor-span+1) : Math.min(anchor,100-span);
-                const to = placeLeft ? anchor+1 : from+span;
+                const {bar,beat} = chart.score.metre;
+                const position = hint.tick-measure.start;
+                const anchor = Math.floor(position/bar*100);
+                const longestLine = Math.max(...hint.text.split('\n').map(line => line.length));
+                const span = Math.min(85,Math.max(45,longestLine*7));
+                // Give final-beat wording room near the barline while retaining subdivision order.
+                const finalBeat = hint.index === undefined && position >= bar-beat;
+                const placeLeft = hint.index === undefined && (finalBeat || anchor+span > 100);
+                const rightEdge = finalBeat ? Math.round(100-(100-anchor)/4) : anchor+1;
+                const from = placeLeft ? Math.max(0,rightEdge-span) : Math.min(anchor,100-span);
+                const to = placeLeft ? rightEdge : from+span;
                 let row = lanes.findIndex(end => end <= from);
                 if (row < 0) row = lanes.length;
                 lanes[row] = to;

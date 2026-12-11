@@ -15,7 +15,7 @@
 .chart-symbol.is-active { background:#cfe3d7; color:#163e32; }
 .chart-line:has(.chart-ending-mark) .chart-ending { min-height:1.1em; }
 .chart-hints { display:grid; grid-template-columns:repeat(100,minmax(0,1fr)); align-content:start; padding-block:.2em; min-width:0; color:#52665d; font-size:.77em; gap:.2em 0; }
-.chart-hint { min-width:0; overflow-wrap:anywhere; padding-inline:.2em; }
+.chart-hint { min-width:0; white-space:pre-wrap; overflow-wrap:anywhere; padding-inline:.2em; }
 .chart-hint[data-review="true"], .chart-review { color:#7c481c; }
 .chart-lines.hide-hints .chart-hints { display:none; }
 .chart-guidance { margin-block:.6rem 1rem; }
