@@ -815,13 +815,13 @@ const Studio = (() => {
             `<details class="builder-music-item" data-pedal-row="${row}" data-pedal-section="${section}"
                 ${entry === selected ? 'open' : ''}>
                 <summary data-pedal-select>${esc(M.onsetLabel(tick,metre))} · Pedal ${entry.action}</summary>
-                <div class="studio-grid">
-                    <label>Pedal onset <input data-pedal-field="onset" autocomplete="off"
+                <div class="studio-grid pedal-fields">
+                    <label>Onset <input data-pedal-field="onset" autocomplete="off"
                         value="${esc(entry.onset ?? M.onsetLabel(tick,metre))}"></label>
-                    <label>Pedal action <select data-pedal-field="action">
-                        ${options([['down','Pedal down'],['up','Pedal up']],entry.action)}</select></label>
-                    ${button('Remove pedal action','pedal-remove:'+section+':'+row,true)}
+                    <label>Action <select data-pedal-field="action">
+                        ${options([['down','Down'],['up','Up']],entry.action)}</select></label>
                 </div>
+                ${button('Remove pedal action','pedal-remove:'+section+':'+row,true)}
             </details>`).join('') + button('Add pedal action','pedal-add',true);
         paintSelectedPedal();
     }

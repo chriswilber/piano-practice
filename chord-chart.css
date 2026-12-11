@@ -105,6 +105,7 @@
 #builderBarPanes summary, #builderBarPanes button, [data-action="builder-panes"] { min-height: 44px; }
 #builderBarPanes summary { align-content: center; overflow-wrap: anywhere; }
 #builderBarPanes .studio-grid { grid-template-columns: minmax(0, 1fr); }
+#builderBarPanes .pedal-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 #builderBarPanes .studio-grid > *, #builderBarPanes fieldset { min-width: 0; }
 #builderGuidePane .chart-guidance { overflow-x: auto; }
 #builderGuidePane .chart-guidance th:first-child { min-width: 3.1em; }
