@@ -246,12 +246,12 @@ const ChordChart = (() => {
                 return `<span class="chart-hint" style="grid-area:${row+1}/${from+1}/auto/${to+1};text-align:${anchor === from ? 'left' : 'right'}" data-review="${hint.review}">${hint.technique && interactive ? techniqueLink(hint.technique,hint.text) : esc(hint.text)}${hint.review ? ' <span title="Review this wording">⚑</span>' : ''}</span>`;
             }).join('');
             const startsEnding = measure.number || (line.length === 0 && measure.ending);
-            const label = 'Bar ' + (index+1) + ', ' + measure.segments.map(segment => segment.harmony.name).join(', ');
+            const label = 'Bar ' + (index+1) + ', ' + measure.segments.map(({harmony}) => harmony.repeat ? 'repeat '+harmony.name : harmony.name).join(', ');
             line.push(`<div class="chart-measure" ${interactive ?
                 `role="button" tabindex="0" data-chart-bar="${index}" aria-label="${esc(label)}"` : ''}>
                 <div class="chart-ending ${measure.ending ? 'chart-ending-mark' : ''} ${startsEnding ? 'chart-ending-start' : ''}">${startsEnding ? measure.ending + '.' : ''}</div>
                 <div class="chart-symbols" style="grid-template-columns:${chordGrid}">
-                    ${columns.map(({harmony,index}) => !harmony ? '<span aria-hidden="true"></span>' : `<span class="chart-symbol" data-chart-chord="${index}">${esc(harmony.name+(chart.recall?' · '+(harmony.inversion===1?'1st':'2nd')+' inversion':''))}</span>`).join('')}
+                    ${columns.map(({harmony,index,from}) => !harmony ? '<span aria-hidden="true"></span>' : `<span class="chart-symbol" data-chart-chord="${index}">${harmony.repeat && from === harmony.start ? '/' : esc(harmony.name+(chart.recall?' · '+(harmony.inversion===1?'1st':'2nd')+' inversion':''))}</span>`).join('')}
                     ${measure.repeatStart ? '<span class="chart-repeat chart-repeat-start" role="img" aria-label="Repeat start">:</span>' : ''}
                     ${measure.repeatEnd ? '<span class="chart-repeat chart-repeat-end" role="img" aria-label="Repeat end">:</span>' : ''}
                 </div><div class="chart-hints">${annotations}</div>

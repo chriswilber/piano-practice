@@ -38,3 +38,9 @@ The Demo guide uses resolver tick intervals for highlights and shows a continuat
 | Physical iPad and private Imagine arrangement | Pending user acceptance |
 
 The chart-first browser test runs with `CHROMIUM_PATH` and `BUILDER_TEST_URL` set against a local HTTP server. Its fixture is generated from bundled example data and contains original synthetic parts.
+
+## Release 113 chord notation
+
+- Enter a slash symbol such as `G/B` in **Chord symbol**. The written bass is saved as optional `chartBass` and transposes with the harmony. Older lessons without the field retain their existing chart spelling. Editing **Bass** preserves that spelling. Set the actual bass pitch in **Bass**.
+- Choose **Add to bar → Chord repeat** and enter a beat or subdivision inside the preceding chord's duration. That chord can hold across several beats while its repeat marks trigger fresh attacks in each voiced chord hand. The repeat offsets follow the source chord and do not create additional chord spans or restart the bass pattern. You can remove an individual repeat from the chord detail.
+- For `Cadd9 / / Cmaj7` in 4/4, start the Cmaj7 on beat 4 and add repeats on beats 2 and 3 inside the Cadd9. The two slashes stay linked to the Cadd9 voicing. Chart-only legacy harmony changes require an authored chord change before adding a repeat under the new symbol.

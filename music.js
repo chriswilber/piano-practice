@@ -91,6 +91,14 @@ const Music = (() => {
         need(bass === undefined || bass === '' || canonical(bass), 'Enter a valid slash bass or leave it blank.');
     }
 
+    function chordRepeats(event, changes = harmonyChanges(event)) {
+        const repeats = event.chordRepeats === undefined ? [] : event.chordRepeats;
+        need(list(repeats) && repeats.every((tick,index) => integer(tick,1,event.ticks-1) &&
+            (!index || tick > repeats[index-1]) && !changes.some(change => change.offset <= tick)),
+            'Place each chord repeat at a distinct onset inside the chord, before any chart-only harmony change.');
+        return repeats;
+    }
+
     function harmonyChanges(event, path = 'harmonyChanges') {
         const changes = event.harmonyChanges === undefined ? [] : event.harmonyChanges;
         need(list(changes), path + ': enter a list of harmonic changes.');
@@ -244,7 +252,7 @@ const Music = (() => {
         const bass = event.bass ? parseNote(event.bass) : root;
         const lhBass = (bassOctave + 1) * 12 + bass.chromatic + shift;
         const display = (note, midi) => shift ? pitchName(midi,key) : note.name.replace('#','♯').replace('b','♭');
-        const {name} = harmonyName(event.chord,event.bass,shift,key);
+        const {name} = harmonyName(event.chord,event.chartBass ?? event.bass,shift,key);
         const lh = event.voicing?.lh?.map(pitch => pitch+shift) ?? (event.lhInversion !== undefined ? inversionIntervals(event.lhInversion)
             .reduce((pitches,interval) => {
                 let pitch = lhBase+interval;
@@ -514,17 +522,21 @@ const Music = (() => {
             const notes = eventNotes(event,lesson,stage.key);
             if (event.voicing || event.lhInversion !== undefined || event.rhOctave !== undefined) validateKeyboard(notes,stage.key);
             const changes = harmonyChanges(event);
-            const timeline = [{offset:0,chord:event.chord,bass:event.bass},...changes];
+            const repeats = chordRepeats(event,changes);
+            const timeline = [{offset:0,chord:event.chord,bass:event.bass,chartBass:event.chartBass},...changes];
             timeline.forEach((entry,index) => {
                 const {offset,chord,bass} = entry;
                 const end = localStart + (timeline[index+1]?.offset ?? event.ticks);
-                harmonies.push({...harmonyName(chord,bass,shift,stage.key),spanIndex:events.length,
-                    sourceSpanStart:sourceStart,sourceStart:sourceStart+offset,start:localStart+offset,end,inversion:event.inversion});
+                const offsets = [offset,...repeats.filter(tick => tick > offset && localStart+tick < end)];
+                offsets.forEach((tick,i) => harmonies.push({...harmonyName(chord,entry.chartBass ?? bass,shift,stage.key),
+                    ...(i ? {repeat:true} : {}),spanIndex:events.length,sourceSpanStart:sourceStart,sourceStart:sourceStart+tick,
+                    start:localStart+tick,end:i+1 < offsets.length ? localStart+offsets[i+1] : end,inversion:event.inversion}));
                 if (stage.mode === 'block' && changes.length) {
                     const block = blockVoicing(event,entry);
                     const pitches = eventNotes(block,lesson,stage.key);
                     validateKeyboard(pitches,stage.key);
-                    blockEvents.push({...block,...pitches,spanIndex:events.length,start:localStart+offset,end,patterns:{},figures:[],
+                    blockEvents.push({...block,...pitches,chordRepeats:offsets.slice(1).map(tick => tick-offset),
+                        spanIndex:events.length,start:localStart+offset,end,patterns:{},figures:[],
                         sectionInstructions:part.instructions});
                 }
             });
@@ -640,6 +652,7 @@ const Music = (() => {
                             validateChartHints(event.chartHints);
                             const chord = event.chord;
                             validateHarmony(chord,event.bass);
+                            validateHarmony(chord,event.chartBass);
                             need(event.bassOctave === undefined || event.bassOctave === null || integer(event.bassOctave,0,6),
                                 part.name + ': bass octave must be between 0 and 6.');
                             need(event.lhInversion === undefined || integer(event.lhInversion,0,qualities[chord.quality].length-1),
@@ -672,6 +685,7 @@ const Music = (() => {
                             need(['restart','continue'].includes(event.phase), part.name + ': invalid rhythm phase.');
                             pedalActions(event,spanPath + '.pedalActions');
                             const changes = harmonyChanges(event,spanPath + '.harmonyChanges');
+                            chordRepeats(event,changes);
                             for (const permittedKey of lesson.keys) {
                                 const notes = eventNotes(event,lesson,permittedKey);
                                 validateKeyboard(notes,permittedKey);
@@ -807,7 +821,7 @@ const Music = (() => {
         const phase = {rh:0,lh:0,bass:0};
         const last = {rh:null,lh:null,bass:null};
         const rollPosition = {rh:0,lh:0,bass:0};
-        const emit = (tick,end,notes,hand,accent = false) => output.push({tick,end,notes,hand,accent});
+        const repeatHits = [];
 
         const events = score.blockEvents || score.events;
         events.forEach((event, index) => {
@@ -816,6 +830,21 @@ const Music = (() => {
                 const hand = bass ? 'lh' : lane;
                 const rhythm = event.patterns[lane];
                 const voicing = bass ? event.bassNotes : event[hand];
+                const repeats = voicing?.length && (lane === 'rh' || (lane === 'lh' && event.explicitLH)) ?
+                    (event.chordRepeats || []).map(offset => event.start+offset) : [];
+                const strikes = repeats.map((tick,i) =>
+                    ({tick,end:repeats[i+1] ?? event.end,notes:voicing,hand,accent:false}));
+                repeatHits.push(...strikes);
+                const emit = (tick,end,notes,hand,accent = false) => {
+                    const prior = strikes.findLast(strike => strike.tick <= tick);
+                    if (prior?.tick === tick) {
+                        prior.accent = accent;
+                        return;
+                    }
+                    if (prior && prior.end > tick) prior.end = tick;
+                    const next = repeats.find(onset => onset > tick);
+                    output.push({tick,end:Math.min(end,next ?? end),notes,hand,accent});
+                };
                 if (!rhythm) {
                     last[lane] = null;
                     if (!voicing?.length) continue;
@@ -889,7 +918,7 @@ const Music = (() => {
             hit.end = replacement.tick;
             return true;
         });
-        const ordered = [...patternHits,...figures,...(score.fills || [])].sort((a,b) => a.tick - b.tick);
+        const ordered = [...patternHits,...repeatHits,...figures,...(score.fills || [])].sort((a,b) => a.tick - b.tick);
         const attacks = new Map();
         for (const hit of ordered) {
             for (const [index,pitch] of hit.notes.entries()) {
@@ -945,5 +974,5 @@ const Music = (() => {
     }
 
     return {version,metres,units,qualities,allowances,copy,need,number,integer,get,parseNote,parseChord,parseChordSymbol,durationTicks,leftPitch,transpose,
-        pitchName,eventNotes,harmonyChanges,resolveFigures,validateTechnique,techniqueFigures,parsePattern,rhythmEvents,compatible,stageDefaults,effectiveVariation,defaultRhythm,resolve,estimate,planStages,validateState,validationReport,hits,soundingHits,passage,pedalActions,sectionPedalActions,sectionTicks,spanTicks,fillHits,pedalDownBefore,onsetLabel,onsetFractions,validateChartLayout,validateChartHints};
+        pitchName,eventNotes,harmonyChanges,chordRepeats,resolveFigures,validateTechnique,techniqueFigures,parsePattern,rhythmEvents,compatible,stageDefaults,effectiveVariation,defaultRhythm,resolve,estimate,planStages,validateState,validationReport,hits,soundingHits,passage,pedalActions,sectionPedalActions,sectionTicks,spanTicks,fillHits,pedalDownBefore,onsetLabel,onsetFractions,validateChartLayout,validateChartHints};
 })();

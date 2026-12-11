@@ -450,6 +450,17 @@
           "description": "Ordered semitone offsets from initial event root; pitch collection need not equal harmonic pitch classes."
         },
         "lhInversion": {"type": "integer", "minimum": 0, "maximum": 4},
+        "chartBass": {
+          "type": "string",
+          "pattern": "^(?:[A-G][#b]?)?$",
+          "description": "Written slash bass. An empty string suppresses the slash. Omit to use the legacy bass spelling."
+        },
+        "chordRepeats": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"type": "integer", "minimum": 1},
+          "description": "Ascending tick offsets for explicit chord attacks within this span."
+        },
         "bassPart": {
           "type": "object",
           "additionalProperties": false,

@@ -441,3 +441,45 @@ test('a movable fill extends a section independently of its last chord', () => {
     assert.equal(moved.events[1].start,408);
     assert.deepEqual(serial(M.hits(moved).filter(hit => hit.mode === 'add').map(hit => hit.tick)),[312,336,360]);
 });
+
+test('written slash bass is independent of sounding bass and survives transposition', () => {
+    const {lesson,stage,span} = fixture();
+    delete span.harmonyChanges;
+    span.chord = {root:'G',quality:''};
+    span.bass = 'B';
+    span.chartBass = 'B';
+    span.bassPart = {notes:[43],rhythm:'@block'};
+    const score = M.resolve(stage,lesson,[]);
+    assert.equal(score.harmonies[0].name,'G/B');
+    assert.deepEqual(serial(score.events[0].bassNotes),[43]);
+    assert.equal(M.eventNotes(span,lesson,'D').name,'A/C♯');
+    span.chartBass = '';
+    assert.equal(M.eventNotes(span,lesson,'D').name,'A');
+});
+
+test('two explicit repeat slashes reattack both chord hands while a bass holds', () => {
+    const {lesson,stage,span} = fixture();
+    delete span.harmonyChanges;
+    span.voicing = {lh:[48],rh:[55,64,74]};
+    span.rh = span.lh = '@block';
+    span.chordRepeats = [96,192];
+    span.bassPart = {notes:[36],rhythm:'@block',ticks:384};
+    span.ticks = 288;
+    const closing = {...span,chord:{root:'C',quality:'maj7'},ticks:96};
+    delete closing.chordRepeats;
+    delete closing.bassPart;
+    lesson.variations[0].sections[0].events.push(closing);
+    for (const mode of ['authored','block']) {
+        const score = M.resolve({...stage,mode},lesson,[]);
+        const chart = Chart.make(score,lesson.variations[0],lesson.key);
+        assert.match(Chart.markup(chart),/>Cadd9<.*>\/<.*>\/<.*>Cmaj7</s);
+        const hits = M.hits(score);
+        for (const pitch of [48,55]) {
+            assert.deepEqual(serial(hits.filter(hit => hit.notes.includes(pitch)).map(hit => [hit.tick,hit.end])),
+                [[0,96],[96,192],[192,288],[288,384]]);
+        }
+        assert.deepEqual(serial(hits.filter(hit => hit.notes.includes(36)).map(hit => hit.tick)),[0]);
+    }
+    span.chordRepeats = [96,96];
+    assert.throws(() => M.resolve(stage,lesson,[]),/distinct onset/);
+});

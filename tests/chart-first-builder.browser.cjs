@@ -73,8 +73,8 @@ async function run() {
 
         const add = page.locator('#barAddChord');
         await add.locator('summary').tap();
-        assert.deepEqual(await add.locator('option').evaluateAll(options => options.slice(0,6).map(option => option.textContent)),
-            ['Chord','Bass','Fill','Technique','Custom notes','Pedal action']);
+        assert.deepEqual(await add.locator('option').evaluateAll(options => options.slice(0,7).map(option => option.textContent)),
+            ['Chord','Chord repeat','Bass','Fill','Technique','Custom notes','Pedal action']);
         await add.locator('#barAddKind').selectOption('bass');
         await action('bar-add-music:bass').tap();
         const bass = page.locator('[data-bass-event="0"]');
@@ -129,6 +129,28 @@ async function run() {
         await page.locator('#editorMusicalPreview [data-action=stop]').tap();
         assert.equal(await guide.locator('.is-sounding').count(),0);
         assert.deepEqual(await resolved(),afterBassEdit,'Demo does not save or alter resolved music');
+        await add.locator('summary').tap();
+        await add.locator('#barAddKind').selectOption('repeat');
+        await add.locator('#barRepeatOnset').fill('2');
+        await action('repeat-add').tap();
+        assert.equal(await bar(0).locator('.chart-symbol').allTextContents().then(symbols => symbols.join(' ')),
+            'Cadd9 / Cmaj7');
+        await action('repeat-remove:0:96').tap();
+        assert.equal(await bar(0).locator('.chart-symbol').count(),2);
+        await add.locator('#barRepeatOnset').fill('2');
+        await action('repeat-add').tap();
+        await first.locator('[data-field=chord]').fill('Cadd9/E');
+        await first.locator('[data-field=chord]').press('Tab');
+        assert.match(await bar(0).textContent(),/Cadd9\/E/);
+        await save();
+        await open();
+        const authored = await resolved();
+        assert.deepEqual(authored.events[0].chordRepeats,[96]);
+        assert.equal(authored.events[0].chartBass,'E');
+        assert.deepEqual(authored.events[0].bassPart.notes,[38]);
+        assert.deepEqual(authored.notes.filter(hit => hit.hand === 'rh' && hit.notes.includes(69))
+            .map(hit => [hit.tick,hit.end]),[[0,96],[96,192]]);
+        assert.deepEqual(authored.notes.filter(hit => hit.notes.includes(38)).map(hit => [hit.tick,hit.end]),[[0,384]]);
         assert.deepEqual(errors,[]);
         console.log('Chart-first builder passed at 768 × 1024 with touch enabled.');
     } finally {
