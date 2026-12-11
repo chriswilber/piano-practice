@@ -2176,6 +2176,8 @@ const Studio = (() => {
             }
             if (editor.area !== 'presentation' && !host.querySelector('[data-action="builder-bar:delete"]'))
                 host.insertAdjacentHTML('beforeend',barOperations());
+            if (!$('builderTimeline')) host.querySelector('.chart-lines').insertAdjacentHTML('afterend',passageTimeline('builderTimeline'));
+            for (const control of $('builderTimeline').querySelectorAll('input')) control.disabled = true;
             if (!$('editorMusicalPreview')) host.insertAdjacentHTML('beforeend',builderTransport(previous));
             for (const control of $('editorMusicalPreview').querySelectorAll('button,input,select')) control.disabled = true;
             if ($('builderGuidance')) $('builderGuidance').hidden = !previous;
@@ -2205,8 +2207,9 @@ const Studio = (() => {
             'The music or preview key changed since this wording was last checked.'}</p>` : '';
         const presentation = editor.area === 'presentation';
         const layoutControl = presentation ? '#chartHintPosition' : '[data-action="builder-bar:add"]';
-        if (!keepControls || !host.querySelector(layoutControl)) host.innerHTML = `
+        if (!keepControls || !$('builderTimeline') || !host.querySelector(layoutControl)) host.innerHTML = `
             <div class="chart-lines"></div>
+            ${passageTimeline('builderTimeline')}
             ${presentation ? `
                 <div class="row">${button(measure.lineBreak ? 'Remove line break' : 'Start new line at this bar','builder-line-break',true)}</div>
                 <h4>Bar ${editor.chartBar+1} hints</h4>
@@ -2747,6 +2750,33 @@ const Studio = (() => {
         }
     }
 
+    function passageTimeline(id,practice = false) {
+        return `<div id="${id}" role="group" aria-label="${practice ? 'Practice passage' : 'Preview passage'}">
+            <div class="demo-range-labels">
+                <span>Start <span data-demo-start-label></span></span>
+                <span>End <span data-demo-end-label></span></span>
+            </div>
+            <div class="demo-range">
+                <input type="range" data-demo-start ${practice ? 'data-field="first" aria-label="Start bar"' : 'aria-label="Preview start"'} min="0" step="1" value="0">
+                <input type="range" data-demo-seek aria-label="Playback position" min="0" step="${practice ? 'any' : '1'}" value="0" ${practice ? 'disabled' : ''}>
+                <input type="range" data-demo-end ${practice ? 'data-field="last" aria-label="End bar"' : 'aria-label="Preview end"'} min="0" step="1">
+            </div>
+        </div>`;
+    }
+
+    function paintPassage(chartNode,measures,from,to,barTicks) {
+        for (const bar of chartNode.querySelectorAll('[data-chart-bar]')) {
+            const measure = measures[Number(bar.dataset.chartBar)];
+            if (!measure) continue;
+            const start = Math.max(from,measure.start);
+            const end = Math.min(to,measure.end);
+            bar.toggleAttribute('data-in-passage',start < end);
+            if (start >= end) continue;
+            bar.style.setProperty('--passage-from',100*(start-measure.start)/barTicks+'%');
+            bar.style.setProperty('--passage-to',100*(end-measure.start)/barTicks+'%');
+        }
+    }
+
     function builderTransport(chart) {
         return `<details id="builderPreview" ${editor.previewOpen === false ? '' : 'open'}>
             <summary>Preview</summary>
@@ -2759,15 +2789,6 @@ const Studio = (() => {
                 ${button('Demo','audition-bar')} ${button('Pause','pause',true)}
                 ${button('Restart','restart',true)} ${button('Stop','stop',true)}
                 <label><input type="checkbox" data-demo-loop> Loop</label>
-            </div>
-            <div class="demo-range-labels">
-                <span>Start <span data-demo-start-label></span></span>
-                <span>End <span data-demo-end-label></span></span>
-            </div>
-            <div class="demo-range">
-                <input type="range" data-demo-start aria-label="Preview start" min="0" step="1" value="0">
-                <input type="range" data-demo-seek aria-label="Playback position" min="0" step="1" value="0">
-                <input type="range" data-demo-end aria-label="Preview end" min="0" step="1">
             </div>
             <span data-audition-status role="status"></span>
             <div class="studio-grid">${PianoInstrument.volumeControls()}</div>
@@ -2782,6 +2803,8 @@ const Studio = (() => {
         }
         const panel = $('editorMusicalPreview');
         const guide = $('builderGuidance');
+        const timeline = $('builderTimeline');
+        const chartNode = $('editorChartBody');
         const measure = chart.measures[editor.chartBar];
         const length = chart.score.ticks;
         const previous = editor.demoRange;
@@ -2791,9 +2814,9 @@ const Studio = (() => {
         let to = sameRange ? previous.to : chord?.end ?? measure.end;
         const action = name => panel.querySelector('[data-action="'+name+'"]');
         const demo = action('audition-bar'), pause = action('pause'), stop = action('stop'), restart = action('restart');
-        const seek = panel.querySelector('[data-demo-seek]');
-        const rangeStart = panel.querySelector('[data-demo-start]');
-        const rangeEnd = panel.querySelector('[data-demo-end]');
+        const seek = timeline.querySelector('[data-demo-seek]');
+        const rangeStart = timeline.querySelector('[data-demo-start]');
+        const rangeEnd = timeline.querySelector('[data-demo-end]');
         const range = rangeStart.parentElement;
         const loop = panel.querySelector('[data-demo-loop]');
         const status = panel.querySelector('[data-audition-status]');
@@ -2817,11 +2840,13 @@ const Studio = (() => {
             const last = Math.floor((to-1)/chart.score.metre.bar)+1;
             return first === last ? 'Bar '+first : 'Bars '+first+'–'+last;
         };
+        rangeStart.disabled = rangeEnd.disabled = false;
         rangeStart.max = rangeEnd.max = seek.max = length;
         syncRange();
         PianoInstrument.connectVolumes(panel);
 
         function syncRange() {
+            paintPassage(chartNode,chart.measures,from,to,chart.score.metre.bar);
             rangeStart.value = from;
             rangeEnd.value = to;
             range.style.setProperty('--range-start',(100*from/length)+'%');
@@ -2829,7 +2854,7 @@ const Studio = (() => {
             for (const [control,kind,value] of [[rangeStart,'start',from],[rangeEnd,'end',to]]) {
                 const label = location(value);
                 control.setAttribute('aria-valuetext',label);
-                panel.querySelector('[data-demo-'+kind+'-label]').textContent = label;
+                timeline.querySelector('[data-demo-'+kind+'-label]').textContent = label;
             }
         }
 
@@ -2901,11 +2926,11 @@ const Studio = (() => {
             if (guide?.matches('details')) guide.open = true;
         }
 
-        async function play() {
+        async function play(openGuidance = true) {
             if (audition?.busy) return;
             try { requireCompleteTimedNotes(); }
             catch (error) { status.textContent = error.message; return; }
-            revealGuidance();
+            if (openGuidance) revealGuidance();
             const slice = M.passage(chart.score,from,to);
             slice.countTicks = count;
             const player = createTransport({
@@ -2953,7 +2978,6 @@ const Studio = (() => {
                 scrub = {resume:Boolean(audition?.busy)};
                 const player = stopAudition();
                 if (player?.position >= 0) position = player.position % (to-from);
-                revealGuidance();
             }
             const value = Number(control.value);
             const atStart = position <= 0 && !scrub.resume;
@@ -3004,7 +3028,7 @@ const Studio = (() => {
                 stop.disabled = pause.disabled = false;
                 pause.textContent = 'Resume';
                 if (control !== seek && !resume && position === 0) position = -count;
-                if (resume) play();
+                if (resume) play(false);
             };
             control.onpointercancel = () => {
                 if (scrub) control.onchange();
@@ -3956,14 +3980,15 @@ const Studio = (() => {
         return `<article id="studioPlayer"><h3>${esc(item.name)} · ${esc(prescribed.name)}</h3>
             ${!previewState && active?.studioPlan?.instructions ? `<p>${esc(active.studioPlan.instructions)}</p>` : ''}
             ${item.reference ? `<p><a href="${esc(item.reference)}" target="_blank" rel="noopener noreferrer">Open lesson reference</a></p>` : ''}
-            <p id="studioPosition" role="status"></p>
-            ${item.type !== 'unstructured' ? `<div id="studioChart" class="chart-lines" aria-label="Practice chord chart"></div>
-                <div id="studioBar"></div><div id="studioGuidance" class="chart-guidance"></div>
+            ${item.type !== 'unstructured' ? `
                 ${variation?.objective || variation?.considerations ? `<details><summary>Variation notes</summary>
                     ${[variation.objective,variation.considerations].filter(Boolean).map(note => `<p>${formatVoicings(note)}</p>`).join('')}
-                </details>` : ''}` : ''}
+                </details>` : ''}
+                <div id="studioChart" class="chart-lines" aria-label="Practice chord chart"></div>
+                ${passageTimeline('practiceTimeline',true)}` : ''}
             ${item.type !== 'unstructured' ? sel('activity','Activity',[['play','Play'],['demo','Demo']],state.activity) : ''}
             ${transportControls}
+            <p id="studioPosition" role="status"></p>
             ${item.type !== 'unstructured' ? `<details id="studioPlaybackSettings"><summary>Playback settings</summary>
                 <div class="row playback-toggles">
                     ${check('click','Metronome',state.click)}
@@ -3974,7 +3999,6 @@ const Studio = (() => {
                 </div>
                 <div class="studio-grid">${PianoInstrument.volumeControls()}</div>
                 <div class="studio-grid">
-                ${sel('first','Start bar',[],0)}${sel('last','End bar',[],0)}
                 ${input('repetitions','Repetitions (0 = stage default)',state.repetitions,'number','min="0" step="1"')}${check('loop','Repeat passage continuously',state.loop)}
                 ${sel('handMode','Hands to practise',[['lh','LH only'],['rh','RH only'],['lh-user','LH user, RH machine'],['rh-user','RH user, LH machine'],['both','LH & RH']],state.handMode)}
                 ${sel('count','Count-in',[[0,'Off'],[1,'One bar'],[2,'Two bars']],stage.count)}
@@ -3991,6 +4015,10 @@ const Studio = (() => {
                 ${PianoInstrument.volumeControls(false)}
                 ${check('subdivide','Click subdivisions',state.subdivide)}
                 </div></details>`}
+            ${item.type !== 'unstructured' ? `<div id="studioBar"></div>
+                <details id="studioGuideDetails" ${state.guidanceOpen === false ? '' : 'open'}>
+                    <summary>How to play this bar</summary><div id="studioGuidance" class="chart-guidance"></div>
+                </details>` : ''}
             ${previewState ? '' : `<div class="studio-grid">${input('completed','Cycles I completed',state.result.completed,'number','min="0" step="1"')}
                 ${check('confirmed','I completed this stage successfully',state.result.confirmed)}</div>`}
             <p id="studioPlayerMessage" role="status"></p>
@@ -4024,6 +4052,9 @@ const Studio = (() => {
         const prefs = state.display ||= lessonDisplay(item);
         const chartNode = $('studioChart');
         const guidanceNode = $('studioGuidance'), status = $('studioPosition');
+        const guidanceDetails = $('studioGuideDetails');
+        const timeline = $('practiceTimeline');
+        const playhead = timeline?.querySelector('[data-demo-seek]');
         let chart, measures, guidanceBar, activeBar, activeChord;
         let score, slice, offset = 0, position = 0;
         state.activity ||= previewState ? 'demo' : 'play';
@@ -4033,6 +4064,25 @@ const Studio = (() => {
         state.repetitions ??= 0;
         const field = name => host.querySelector('[data-field="'+name+'"]');
         const action = name => host.querySelector('[data-action="'+name+'"]');
+        if (guidanceDetails) guidanceDetails.ontoggle = () => {
+            if (guidanceDetails.isConnected) state.guidanceOpen = guidanceDetails.open;
+        };
+
+        function paintRange(first,last) {
+            const start = field('first'), end = field('last');
+            start.value = first;
+            end.value = last+1;
+            const from = 'Bar '+(first+1), to = 'Bar '+(last+1);
+            start.setAttribute('aria-valuetext',from);
+            end.setAttribute('aria-valuetext',to);
+            timeline.querySelector('[data-demo-start-label]').textContent = from;
+            timeline.querySelector('[data-demo-end-label]').textContent = to;
+            const rail = playhead.parentElement;
+            rail.style.setProperty('--range-start',100*first/measures.length+'%');
+            rail.style.setProperty('--range-end',100*(last+1)/measures.length+'%');
+            paintPassage(chartNode,chart.measures,chart.measures[first].start,chart.measures[last].end,score.metre.bar);
+        }
+
         function paint(score, position, done, musicFrom = 0) {
             const target = stage.completion === 'reps' ? stage.reps + ' cycles' : timeText(stage.minutes*60);
             if (!score.ticks) {
@@ -4044,6 +4094,8 @@ const Studio = (() => {
             const countIn = position < musicFrom;
             const tick = Math.min(score.ticks-.001,Math.max(musicFrom,position-(done ? .001 : 0)));
             const barIndex = Math.floor(tick/bar);
+            const playheadBar = chart.measures[barIndex];
+            playhead.value = barIndex+(tick-playheadBar.start)/(playheadBar.end-playheadBar.start);
             const chordIndex = chart.measures[barIndex].segments.findLast(segment => tick >= segment.from && tick < segment.to)?.index;
             const measure = measures[barIndex];
             const chord = measure.querySelector('[data-chart-chord="' + chordIndex + '"]');
@@ -4083,7 +4135,7 @@ const Studio = (() => {
         function applyDisplay() {
             if (!chartNode) return;
             chartNode.classList.toggle('hide-hints',!prefs.hints);
-            guidanceNode.hidden = prefs.mode !== 'guided';
+            guidanceDetails.hidden = prefs.mode !== 'guided';
             $('studioBar').hidden = status.hidden = prefs.mode === 'chart';
         }
 
@@ -4120,9 +4172,8 @@ const Studio = (() => {
                 activeBar = activeChord = guidanceBar = undefined;
                 state.first = Math.min(state.first,measures.length-1);
                 state.last = Math.max(state.first,Math.min(state.last ?? measures.length-1,measures.length-1));
-                for (const name of ['first','last']) {
-                    field(name).innerHTML = options(measures.map((_,i)=>[i,'Bar '+(i+1)]),state[name]);
-                }
+                field('first').max = field('last').max = playhead.max = measures.length;
+                paintRange(state.first,state.last);
                 offset = chart.measures[state.first].start;
                 if (reset) position = 0;
                 if (!reset && state.phase === 'paused') {
@@ -4162,6 +4213,14 @@ const Studio = (() => {
             chartNode.onclick = e => {const ref=e.target.closest('[data-technique-ref]');if(ref){e.stopPropagation();openTechnique(ref.dataset.techniqueRef);return;}inspect(e.target.closest('[data-chart-bar]'));};
             chartNode.onkeydown = e => { if (!e.target.closest('[data-technique-ref]') && ['Enter',' '].includes(e.key) && e.target.closest('[data-chart-bar]')) { e.preventDefault(); inspect(e.target.closest('[data-chart-bar]')); } };
         }
+        if (timeline) timeline.oninput = event => {
+            const name = event.target.dataset.field;
+            if (!['first','last'].includes(name) || event.target.disabled) return;
+            const first = Math.min(Number(field('first').value),measures.length-1);
+            const last = Math.max(0,Number(field('last').value)-1);
+            paintRange(name === 'first' ? Math.min(first,last) : first,
+                name === 'last' ? Math.max(first,last) : last);
+        };
         if(guidanceNode) guidanceNode.onclick=e=>{const ref=e.target.closest('[data-technique-ref]');if(ref)openTechnique(ref.dataset.techniqueRef);};
         if (!previewState && state.result.position > 0) {
             position = state.result.position;
@@ -4184,9 +4243,8 @@ const Studio = (() => {
                     return;
                 }
                 if (['first','last'].includes(name)) {
-                    state[name] = Number(value);
-                    if (name === 'first') state.last = Math.max(state.first,state.last);
-                    else state.first = Math.min(state.first,state.last);
+                    state.first = Number(field('first').value);
+                    state.last = Number(field('last').value)-1;
                     stop(); return;
                 }
                 if (['tempo','clickTempo'].includes(name)) M.need(M.number(value,30,240),'Choose a tempo between 30 and 240 BPM.');

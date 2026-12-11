@@ -111,6 +111,9 @@ async function run() {
         await panes.waitFor({state:'hidden'});
         assert(await guide.isHidden());
         assert(await build.isHidden());
+        await page.locator('#builderTimeline [data-demo-seek]').press('ArrowRight');
+        assert(await panes.isHidden(),'scrubbing the chart leaves the bar editor collapsed');
+        assert.equal(await bar(0).locator('.chart-symbol.is-active').count(),1);
         await bar(1).tap();
         assert(await panes.isHidden());
         assert.equal(await barHeading.textContent(),'Bar 2');

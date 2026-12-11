@@ -140,9 +140,11 @@ async function run() {
         assert.equal(await marker(2,'Rest here').getAttribute('data-hint-tick'),'1056');
 
         assert.equal(await page.getByRole('button',{name:'Select multiple bars'}).count(),0);
-        const startHandle = panel.getByRole('slider',{name:'Preview start'});
-        const endHandle = panel.getByRole('slider',{name:'Preview end'});
-        const seek = panel.getByRole('slider',{name:'Playback position'});
+        const timeline = page.locator('#builderTimeline');
+        const startHandle = timeline.getByRole('slider',{name:'Preview start'});
+        const endHandle = timeline.getByRole('slider',{name:'Preview end'});
+        const seek = timeline.getByRole('slider',{name:'Playback position'});
+        assert((await timeline.boundingBox()).y > (await bar(2).boundingBox()).y);
         const moveSlider = (slider,value) => slider.evaluate((input,value) => {
             input.value = value;
             input.dispatchEvent(new Event('input',{bubbles:true}));
@@ -175,7 +177,7 @@ async function run() {
         await panel.getByRole('button',{name:'Stop'}).tap();
 
         await endHandle.press('End');
-        const rangeTrack = page.locator('#editorMusicalPreview .demo-range');
+        const rangeTrack = timeline.locator('.demo-range');
         await rangeTrack.scrollIntoViewIfNeeded();
         const track = await rangeTrack.boundingBox();
         const touch = await page.context().newCDPSession(page);
@@ -209,6 +211,9 @@ async function run() {
         await moveSlider(startHandle,672);
         await finishSlider(startHandle);
         await moveSlider(endHandle,720);
+        assert.equal(await bar(0).getAttribute('data-in-passage'),null);
+        assert.deepEqual(await bar(1).evaluate(bar => ['--passage-from','--passage-to']
+            .map(name => bar.style.getPropertyValue(name))),['75%','87.5%']);
         assert.equal(await seek.inputValue(),'672');
         assert.equal(await page.locator('#builderGuidance .is-sounding[data-from="696"]').count(),0);
         assert.match(await page.locator('#builderGuidance .is-sounding[data-from="672"]').textContent(),/A/);

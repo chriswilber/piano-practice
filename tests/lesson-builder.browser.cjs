@@ -193,11 +193,11 @@ async function run() {
         await page.locator('[data-chart-bar="1"]').click();
         const currentBar = page.locator('#editorChartBody [aria-current="true"]');
         const highlight = await currentBar.evaluate(bar => ({
-            bar:getComputedStyle(bar).backgroundColor,
+            range:bar.hasAttribute('data-in-passage'),
             symbols:getComputedStyle(bar.querySelector('.chart-symbols')).backgroundColor,
             outline:getComputedStyle(bar).outlineStyle
         }));
-        assert.deepEqual(highlight,{bar:'rgb(210, 230, 217)',symbols:'rgba(0, 0, 0, 0)',outline:'none'});
+        assert.deepEqual(highlight,{range:true,symbols:'rgba(0, 0, 0, 0)',outline:'none'});
         await page.keyboard.press('Tab');
         assert.equal(await page.locator('[data-chart-bar="2"]').evaluate(bar=>getComputedStyle(bar).outlineStyle),'solid');
         await page.locator('[data-chart-bar="2"]').click();
@@ -298,7 +298,7 @@ async function run() {
         assert.equal(await page.locator('#studioChart').count(),0,'editor playback must use the builder chart');
         assert.equal(await chartBars.count(),4);
         assert.equal(await page.locator('#editorChartBody [aria-current="true"]').getAttribute('data-chart-bar'),'2');
-        assert.equal(await transportPanel.locator('[data-demo-start]').inputValue(),'384');
+        assert.equal(await page.locator('#builderTimeline [data-demo-start]').inputValue(),'384');
         assert.equal(await page.locator('#studioPlayer, #studioGuidance').count(),0);
         assert.match(await transportPanel.locator('[role=status]').textContent(),/^Bar [23] · Beat /);
         const pausePreview = transportPanel.locator('[data-action=pause]');
@@ -309,7 +309,7 @@ async function run() {
             document.querySelector('#editorMusicalPreview [data-action=pause]')?.textContent === 'Pause');
         await stopPreview.click();
         assert.equal(await page.locator('#editorChartBody .chart-symbol.is-active').count(),0);
-        assert.equal(await transportPanel.locator('[data-demo-start]').inputValue(),'384');
+        assert.equal(await page.locator('#builderTimeline [data-demo-start]').inputValue(),'384');
         await chartBars.first().click();
         assert(await stopPreview.isDisabled());
         assert.deepEqual(await stored(),stateBefore,'audition must not write practice data');
@@ -696,16 +696,35 @@ async function run() {
         const volumeRow = settings.locator('.playback-toggles + .studio-grid');
         const pianoSlider = volumeRow.getByRole('slider',{name:'Piano volume'});
         const clickSlider = volumeRow.getByRole('slider',{name:'Metronome volume'});
-        const [toggles,piano,metronome,startBar] = await Promise.all([
-            toggleRow.boundingBox(),pianoSlider.boundingBox(),clickSlider.boundingBox(),
-            settings.getByRole('combobox',{name:'Start bar'}).boundingBox()
+        const practiceTimeline = practice.getByRole('group',{name:'Practice passage'});
+        const startBar = practiceTimeline.getByRole('slider',{name:'Start bar'});
+        const endBar = practiceTimeline.getByRole('slider',{name:'End bar'});
+        const [chart,timeline,play,toggles,piano,metronome] = await Promise.all([
+            practice.locator('#studioChart').boundingBox(),practiceTimeline.boundingBox(),
+            practice.getByRole('button',{name:'Play',exact:true}).boundingBox(),
+            toggleRow.boundingBox(),pianoSlider.boundingBox(),clickSlider.boundingBox()
         ]);
-        assert(toggles.y < piano.y && piano.y < startBar.y);
+        assert(chart.y+chart.height <= timeline.y && timeline.y < play.y && play.y < toggles.y && toggles.y < piano.y);
+        const totalBars = await practice.locator('#studioChart [data-chart-bar]').count();
+        await endBar.press('ArrowLeft');
+        assert.equal(await endBar.getAttribute('aria-valuetext'),'Bar '+(totalBars-1));
+        assert.equal(await practice.locator('#studioChart [data-in-passage]').count(),totalBars-1);
+        await endBar.press('End');
+        await startBar.press('ArrowRight');
+        assert.equal(await startBar.getAttribute('aria-valuetext'),'Bar 2');
+        assert.equal(await practice.locator('#studioChart [aria-current="true"]').getAttribute('data-chart-bar'),'1');
+        await startBar.press('Home');
         assert.equal(piano.y,metronome.y);
         assert(piano.x < metronome.x);
         await page.setViewportSize({width:390,height:844});
         assert((await pianoSlider.boundingBox()).y < (await clickSlider.boundingBox()).y);
         await page.setViewportSize({width:768,height:1024});
+        const barGuidance = practice.locator('#studioGuideDetails');
+        assert((await barGuidance.boundingBox()).y > (await settings.boundingBox()).y);
+        await barGuidance.getByText('How to play this bar',{exact:true}).click();
+        assert(await practice.locator('#studioGuidance').isHidden());
+        assert(await practice.locator('#studioChart').isVisible());
+        await barGuidance.getByText('How to play this bar',{exact:true}).click();
         const pedalGuidance = toggleRow.getByRole('checkbox',{name:'Sustain pedal',exact:true});
         assert.match(await practice.locator('#studioGuidance').textContent(),/Pedal down/);
         await pedalGuidance.uncheck();
