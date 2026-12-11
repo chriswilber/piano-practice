@@ -104,6 +104,10 @@
 #builderBarPanes h4 { margin: .85rem 0 .3rem; }
 #builderBarPanes summary, #builderBarPanes button, [data-action="builder-panes"] { min-height: 44px; }
 #builderBarPanes summary { align-content: center; overflow-wrap: anywhere; }
+#barAddChord > summary {
+    border-bottom: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+    cursor: pointer;
+}
 #builderBarPanes .studio-grid { grid-template-columns: minmax(0, 1fr); }
 #builderBarPanes .pedal-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 #builderBarPanes .studio-grid > *, #builderBarPanes fieldset { min-width: 0; }

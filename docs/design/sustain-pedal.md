@@ -4,7 +4,7 @@
 
 ## Authoring and practice
 
-In the lesson builder, select a bar, open **Sustain pedal** and choose **Add pedal action**. Pick **Pedal down** or **Pedal up** and edit the onset. Use `4&` for a subdivision or `1+5t` for beat 1 plus five ticks. A crotchet has 96 ticks. The builder auditions draft actions before Save.
+In the lesson builder, select a bar, open **Add to bar**, choose **Pedal action**, then select **Add pedal action**. Edit the onset and choose **Down** or **Up** in the **Pedal** section. Use `4&` for a subdivision or `1+5t` for beat 1 plus five ticks. A crotchet has 96 ticks. The builder auditions draft actions before Save.
 
 Guided display shows the exact pedal cues beside the relevant beat and indicates when a bar starts with the pedal already down. **Show sustain pedal guidance** in Playback settings controls these cues independently of the note guidance.
 

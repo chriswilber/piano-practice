@@ -189,16 +189,19 @@ async function run() {
         await openBass(1);
         await field(1,'bassMode').selectOption('rest');
         const pedal = page.locator('[data-pedal-editor]');
-        await pedal.locator(':scope > summary').click();
-        await pedal.locator('#barPedalRows [data-action=pedal-add]').click();
-        await page.getByRole('button',{name:'Add bar at end of section'}).click();
+        const addPedal = async () => {
+            if (!(await addMusic.evaluate(panel => panel.open))) await addMusic.locator('summary').click();
+            await addMusic.getByRole('combobox',{name:'What to add'}).selectOption('pedal');
+            await action('pedal-add').click();
+        };
+        await addPedal();
+        await page.getByRole('button',{name:'Add bar',exact:true}).click();
         await voice(2,'F','F3 A3','C4 F4','Alternate LH notes','rh-all-each-beat');
         await openBass(2);
         await field(2,'bassMode').selectOption('custom');
         await field(2,'bassNotes').fill('F2 C3');
         await field(2,'bassRhythm').selectOption('Alternate LH notes');
-        if (!(await pedal.locator('#barPedalRows').isVisible())) await pedal.locator(':scope > summary').click();
-        await pedal.locator('#barPedalRows [data-action=pedal-add]').click();
+        await addPedal();
         await pedal.locator('[data-pedal-field=action]').selectOption('up');
         await page.locator('#editorChartBody [data-chart-bar="0"]').click();
         await page.locator('#editorChartBody [data-chart-bar="1"]').click();

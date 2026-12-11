@@ -615,11 +615,19 @@ async function run() {
         assert.deepEqual(updatedLesson.variations[0].sections[0],authored.variations[0].sections[0]);
         await open('Eight-bar chart');
         const pedalEditor = page.locator('#partForm > [data-pedal-editor]');
-        const addPedal = () => pedalEditor.getByRole('button',{name:'Add pedal action'}).click();
+        const addPanel = page.locator('#barAddChord');
+        const addHeading = addPanel.locator(':scope > summary');
+        assert.equal(await addHeading.textContent(),'Add to bar');
+        assert.equal(await pedalEditor.locator('[data-action="pedal-add"]').count(),0);
+        assert.equal(await page.locator('[data-action="add-event"]').count(),0);
+        const addPedal = async () => {
+            await selectMusic('pedal');
+            await addPanel.getByRole('button',{name:'Add pedal action',exact:true}).click();
+        };
         const pedalRow = index => pedalEditor.locator(`[data-pedal-row="${index}"]`);
         const pedalOnset = index => pedalRow(index).getByRole('textbox',{name:'Onset',exact:true});
-        await pedalEditor.getByText('Pedal',{exact:true}).click();
         await addPedal();
+        assert(await pedalOnset(0).evaluate(input => document.activeElement === input));
         const pedalAction = index => pedalRow(index).getByRole('combobox',{name:'Action',exact:true});
         assert.deepEqual(await pedalAction(0).locator('option').allTextContents(),['Down','Up']);
         await page.setViewportSize({width:390,height:844});
@@ -642,6 +650,7 @@ async function run() {
         await pedalOnset(2).fill('1+6t');
         await addPedal();
         await pedalRow(3).getByRole('button',{name:'Remove pedal action'}).click();
+        assert(await addHeading.evaluate(summary => document.activeElement === summary));
         assert.match(await page.locator('#builderGuidance').textContent(),/1\+5t · Pedal up/);
         assert.match(await page.locator('#builderGuidance').textContent(),/1\+6t · Pedal down/);
         await page.evaluate(() => {

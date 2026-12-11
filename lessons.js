@@ -822,7 +822,7 @@ const Studio = (() => {
                         ${options([['down','Down'],['up','Up']],entry.action)}</select></label>
                 </div>
                 ${button('Remove pedal action','pedal-remove:'+section+':'+row,true)}
-            </details>`).join('') + button('Add pedal action','pedal-add',true);
+            </details>`).join('');
         paintSelectedPedal();
     }
 
@@ -1284,20 +1284,29 @@ const Studio = (() => {
             return {from:startIndex,to:endIndex+1,events};
         }
         const last = spans.at(-1);
+        const appending = operation === 'add' && start < sectionEnd && end >= sectionEnd;
         const deletingTail = operation === 'delete' && section === variation.sections.length-1 &&
             start < sectionEnd && end >= sectionEnd && last.end <= start &&
             part.events.at(-1).gapAfter > 0 &&
             sectionStart+M.sectionTicks({...part,events:[]}) <= start &&
             !part.pedalActions?.some(action => sectionStart+action.offset >= start);
-        const selected = deletingTail ? null : range(start,end);
+        const selected = appending || deletingTail ? null : range(start,end);
         const barOffset = start-sectionStart;
         const barTicks = end-start;
         const moving = operation === 'earlier' || operation === 'later';
         const destination = operation === 'earlier' ? index-1 : index+1;
-        M.need(!usesFixedChordRange(item,variation,part),
+        M.need((appending && section === variation.sections.length-1) || !usesFixedChordRange(item,variation,part),
             'A practice stage uses a fixed chord range in this passage. Review its range before moving, adding or deleting bars.');
         const shiftChord = (event,delta) => event.startTick === undefined ? event : {...event,startTick:event.startTick+delta};
-        if (deletingTail) {
+        if (appending) {
+            const previous = part.events.at(-1);
+            const gap = sectionEnd-last.end;
+            applyDraftDuration(previous,item);
+            if (gap) previous.gapAfter = gap;
+            const added = newEvent(item);
+            part.events.push(added);
+            (editor.openChords ||= new WeakSet()).add(added);
+        } else if (deletingTail) {
             const {score:playback} = editorChartModel();
             M.need(!M.hits(playback).some(hit => hit.end > start),'A held note extends into this bar.');
             if (!confirm('Remove the empty end of bar '+(index+1)+'?')) return;
@@ -1355,7 +1364,8 @@ const Studio = (() => {
             if (layout.endings) layout.endings = layout.endings.map(ending => ({...ending,bar:remap(ending.bar)})).filter(ending=>ending.bar);
             editor.layoutDraft = undefined;
         }
-        editor.chartBar = moving ? destination : operation === 'delete' ? index : index+1;
+        editor.chartBar = appending ? Math.floor(sectionEnd/barTicks) :
+            moving ? destination : operation === 'delete' ? index : index+1;
         editor.selectedBars = new Set();
         draw();
     }
@@ -1518,7 +1528,7 @@ const Studio = (() => {
         const changeUnits = durations.slice(1);
         return `<div id="partForm">
             <h3>Build this bar</h3>
-            <details id="barAddChord" ${editor.barAddKind && editor.barAddKind !== 'chord' ? 'open' : ''}><summary>+ Add to bar</summary>
+            <details id="barAddChord" ${editor.barAddKind && editor.barAddKind !== 'chord' ? 'open' : ''}><summary>Add to bar</summary>
                 <label>What to add <select id="barAddKind">
                     ${options([['chord','Chord'],['repeat','Chord repeat'],['bass','Bass'],['fill','Fill'],['technique','Technique'],['notes','Custom notes'],['pedal','Pedal action']],editor.barAddKind || 'chord')}
                 </select></label>
@@ -1614,7 +1624,6 @@ const Studio = (() => {
                 <p>Enter a beat or subdivision, such as 1, 4&amp; or 1+5t. The pedal stays down or up until the next action.</p>
                 <div id="barPedalRows"></div>
             </details>
-            ${button('Add bar at end of section','add-event',true)}
             </div>`;
     }
 
@@ -3265,18 +3274,6 @@ const Studio = (() => {
                 try { return insertChord(panel); }
                 catch (error) { issue.textContent = error.message; return; }
             }
-            if (command === 'add-event') {
-                const event = newEvent(item);
-                const timeline = editorTimeline(true);
-                const last = timeline.events.findLast(span => span.section === editor.part);
-                const gap = timeline.sections[editor.part].end-last.end;
-                applyDraftDuration(part.events.at(-1),item);
-                if (gap) part.events.at(-1).gapAfter = gap;
-                part.events.push(event);
-                (editor.openChords ||= new WeakSet()).add(event);
-                editor.chartBar = barForSection(variation,editor.part,item,part.events.length-1);
-                editor.selectedBars = new Set();
-            }
             if (command === 'event-up' || command === 'event-down') {
                 const destination = i+(command === 'event-up' ? -1 : 1);
                 if (!part.events[destination]) return;
@@ -3323,11 +3320,11 @@ const Studio = (() => {
                     const [removed] = actions.splice(Number(second),1);
                     if (removed === editor.selectedPedal) editor.selectedPedal = undefined;
                     if (!actions.length) delete variation.sections[i].pedalActions;
-                    focus = '[data-action="pedal-add"]';
                 }
                 $('partForm').querySelector('[data-pedal-editor]').open = true;
                 refreshBarPedal();
-                $('barPedalRows').querySelector(focus)?.focus({preventScroll:true});
+                const target = focus ? $('barPedalRows').querySelector(focus) : $('barAddChord').querySelector('summary');
+                target?.focus({preventScroll:true});
                 updateEstimate();
                 return;
             }

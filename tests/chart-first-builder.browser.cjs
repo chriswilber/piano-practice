@@ -152,6 +152,19 @@ async function run() {
         assert.deepEqual(authored.notes.filter(hit => hit.hand === 'rh' && hit.notes.includes(69))
             .map(hit => [hit.tick,hit.end]),[[0,96],[96,192]]);
         assert.deepEqual(authored.notes.filter(hit => hit.notes.includes(38)).map(hit => [hit.tick,hit.end]),[[0,384]]);
+
+        await bar(1).tap();
+        const last = build.locator('[data-event="4"]');
+        await last.locator('[data-event-label]').tap();
+        await last.locator('[data-chord-accompaniment] > summary').tap();
+        await last.locator('[data-field=unit]').selectOption('beats');
+        await last.locator('[data-field=amount]').fill('1');
+        await action('builder-bar:add').tap();
+        await bar(2).waitFor();
+        await save();
+        const extended = await resolved();
+        assert.deepEqual(extended.events.map(event => event.ticks),[192,192,96,96,96,384]);
+        assert.deepEqual(extended.pedal,authored.pedal);
         assert.deepEqual(errors,[]);
         console.log('Chart-first builder passed at 768 × 1024 with touch enabled.');
     } finally {
