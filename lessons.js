@@ -570,6 +570,7 @@ const Studio = (() => {
             </div>
             ${!presentation && part ? `<details id="builderBarDetails" ${editor.barExpanded === false ? '' : 'open'}>
                 <summary id="builderBarHeading">Bar ${(editor.chartBar || 0)+1}</summary>
+                ${builderTransport()}
                 <div id="builderBarPanes">
                     <section id="builderGuidePane" aria-label="How to play this bar">
                         <div id="builderGuidance"><h3>How to play this bar</h3><div class="chart-guidance"></div></div>
@@ -1722,6 +1723,7 @@ const Studio = (() => {
             if (!event.target.isConnected) return;
             const row = event.target;
             if (row.id === 'builderBarDetails') editor.barExpanded = row.open;
+            if (row.id === 'builderPreview') editor.previewOpen = row.open;
             if (row.matches('[data-event]')) {
                 const part = item.variations[editor.variation].sections[editor.part];
                 const chord = part.events[Number(row.dataset.event)];
@@ -1762,6 +1764,11 @@ const Studio = (() => {
         updateChartEditor();
         refreshTimedNotes();
         host.onchange = event => {
+            if (event.target.id === 'builderPreviewTempo') {
+                editor.previewTempo = event.target.value;
+                return updateChartEditor(true);
+            }
+            if (event.target.matches('[data-hint-field="key"]')) return editHintField(event.target);
             if (event.target.closest('#editorMusicalPreview, #studioPreview')) return;
             if (event.target.closest('#barFillEditor')) {
                 if (event.target.id === 'fillCount') fillPositions();
@@ -1771,10 +1778,6 @@ const Studio = (() => {
             if (event.target.id === 'barAddKind') {
                 editor.barAddKind = event.target.value;
                 return showBarAddFields(editor.barAddKind);
-            }
-            if (event.target.id === 'builderPreviewTempo') {
-                editor.previewTempo = event.target.value;
-                return updateChartEditor(true);
             }
             if (event.target.matches('[data-chord-editor]')) return setChordEditor(event.target.closest('[data-event]'),event.target.value);
             if (event.target.matches('[data-chord-onset]')) return moveChordStart(event.target);
@@ -2161,8 +2164,8 @@ const Studio = (() => {
             }
             if (editor.area !== 'presentation' && !host.querySelector('[data-action="builder-bar:delete"]'))
                 host.insertAdjacentHTML('beforeend',barOperations());
-            if (!$('editorMusicalPreview')) host.insertAdjacentHTML('afterbegin',builderTransport());
-            for (const control of $('editorMusicalPreview').querySelectorAll('button,input')) control.disabled = true;
+            if (!$('editorMusicalPreview')) host.insertAdjacentHTML('beforeend',builderTransport(previous));
+            for (const control of $('editorMusicalPreview').querySelectorAll('button,input,select')) control.disabled = true;
             if ($('builderGuidance')) $('builderGuidance').hidden = !previous;
             markEditorBars(host);
             showSelectedChords({score});
@@ -2190,12 +2193,7 @@ const Studio = (() => {
             'The music or preview key changed since this wording was last checked.'}</p>` : '';
         const presentation = editor.area === 'presentation';
         const selected = [...(editor.selectedBars || [])].filter(index => index < chart.measures.length).sort((a,b)=>a-b);
-        if (!keepControls || !host.querySelector('[data-hint-field="key"]')) host.innerHTML = `
-            <div class="studio-grid">
-                <label>Preview key <select data-hint-field="key">${options(editor.item.keys.map(key => [key,key]),chart.key)}</select></label>
-                <label>Preview tempo <select id="builderPreviewTempo"></select></label>
-            </div>
-            ${builderTransport()}
+        if (!keepControls || !$('builderSelection')) host.innerHTML = `
             <div class="chart-lines"></div>
             <div class="row">${button(editor.multiBar ? 'Finish selecting bars' : 'Select multiple bars','builder-multi',true)}
             ${presentation ? button(measure.lineBreak ? 'Remove line break' : 'Start new line at this bar','builder-line-break',true) : ''}</div>
@@ -2219,8 +2217,13 @@ const Studio = (() => {
                     <label>Custom hint<textarea id="chartHintText" rows="2"></textarea></label>
                 </div><p id="chartHintIssue" class="chart-review" role="status"></p>${button('Add hint','add-chart-hint',true)}` : barOperations()}
             <p id="builderSelection" role="status"></p>
+            ${presentation ? builderTransport(chart) : ''}
             ${presentation ? '<details id="builderGuidance"><summary>How this bar plays</summary><div class="chart-guidance"></div></details>' : ''}`;
+        const key = $('editorMusicalPreview').querySelector('[data-hint-field="key"]');
+        key.value = chart.key;
+        key.disabled = false;
         const tempo = $('builderPreviewTempo');
+        tempo.disabled = false;
         if (tempo.options.length !== chart.tempos.length ||
             chart.tempos.some(([id,label],index) => tempo.options[index].value !== id || tempo.options[index].text !== label)) {
             tempo.innerHTML = options(chart.tempos,chart.previewTempo);
@@ -2730,21 +2733,39 @@ const Studio = (() => {
         }
     }
 
-    function builderTransport() {
-        return `<div id="editorMusicalPreview" role="group" aria-label="Demo transport">
+    function builderTransport(chart) {
+        return `<details id="builderPreview" ${editor.previewOpen === false ? '' : 'open'}>
+            <summary>Preview</summary>
+            <div id="editorMusicalPreview" role="group" aria-label="Demo transport">
+            <div class="studio-grid">
+                <label>Preview key <select data-hint-field="key">${options(editor.item.keys.map(key => [key,key]),chart?.key)}</select></label>
+                <label>Preview tempo <select id="builderPreviewTempo"></select></label>
+            </div>
             <div class="row">
                 ${button('Demo','audition-bar')} ${button('Pause','pause',true)}
                 ${button('Restart','restart',true)} ${button('Stop','stop',true)}
                 <label><input type="checkbox" data-demo-loop> Loop</label>
             </div>
+            <div class="demo-range-labels">
+                <span>Start <span data-demo-start-label></span></span>
+                <span>End <span data-demo-end-label></span></span>
+            </div>
+            <div class="demo-range">
+                <input type="range" data-demo-start aria-label="Preview start" min="0" step="1" value="0">
+                <input type="range" data-demo-end aria-label="Preview end" min="0" step="1">
+            </div>
             <label>Playback position<input type="range" data-demo-seek min="0" step="1" value="0"></label>
             <span data-audition-status role="status"></span>
-            <details><summary>Preview volume</summary><div class="studio-grid">${PianoInstrument.volumeControls()}</div></details>
-        </div>`;
+            <div class="studio-grid">${PianoInstrument.volumeControls()}</div>
+            </div>
+        </details>`;
     }
 
     function auditionDraft(chart, chord, autoplay = false) {
-        if (autoplay) editor.resetBuilderDemo?.();
+        if (autoplay) {
+            editor.resetBuilderDemo?.();
+            $('builderPreview').open = true;
+        }
         const panel = $('editorMusicalPreview');
         const guide = $('builderGuidance');
         const selected = [...(editor.selectedBars || [])].filter(index => index < chart.measures.length);
@@ -2752,35 +2773,56 @@ const Studio = (() => {
         const last = selected.length ? Math.max(...selected) : first;
         const start = chord?.start ?? chart.measures[first].start;
         const end = chord?.end ?? chart.measures[last].end;
-        const slice = M.passage(chart.score,start,end);
-        slice.countTicks = chart.score.countTicks;
+        const length = end-start;
+        const previous = editor.demoRange;
+        const sameRange = !chord && previous?.variation === editor.variation &&
+            previous.start === start && previous.end === end;
+        let from = sameRange ? previous.from : 0;
+        let to = sameRange ? previous.to : length;
         const action = name => panel.querySelector('[data-action="'+name+'"]');
         const demo = action('audition-bar'), pause = action('pause'), stop = action('stop'), restart = action('restart');
         const seek = panel.querySelector('[data-demo-seek]');
+        const rangeStart = panel.querySelector('[data-demo-start]');
+        const rangeEnd = panel.querySelector('[data-demo-end]');
+        const range = rangeStart.parentElement;
         const loop = panel.querySelector('[data-demo-loop]');
         const status = panel.querySelector('[data-audition-status]');
         for (const control of panel.querySelectorAll('input')) control.disabled = false;
         const description = first === last ? 'Bar '+(first+1) : 'Bars '+(first+1)+'–'+(last+1);
         let audition;
-        let position = -slice.countTicks;
+        const count = chart.score.countTicks;
+        let position = -count;
         let shownBar = editor.chartBar;
-        let previousTick = start-.001;
-        let seeking = false;
-        seek.max = slice.ticks-1;
-        seek.value = 0;
+        let previousTick = start+from-.001;
+        let scrub;
+        let notes;
         loop.checked = Boolean(editor.demoLoop);
         demo.disabled = restart.disabled = seek.disabled = loop.disabled = false;
-        pause.disabled = stop.disabled = true;
-        pause.textContent = 'Pause';
-        status.textContent = description;
-        const location = tick => {
+        const location = (tick, subdivision = true) => {
             const {bar} = chart.score.metre;
-            return 'Bar '+(Math.floor(tick/bar)+1)+' · Beat '+M.onsetLabel(Math.floor(tick) % bar,chart.score.metre);
+            const beat = Math.floor(tick) % bar;
+            const label = subdivision ? M.onsetLabel(beat,chart.score.metre) : Math.floor(beat/chart.score.metre.beat)+1;
+            return 'Bar '+(Math.floor(tick/bar)+1)+' · Beat '+label;
         };
-        seek.setAttribute('aria-valuetext',location(start));
+        rangeStart.max = rangeEnd.max = length;
+        syncRange();
         PianoInstrument.connectVolumes(panel);
 
-        function paintGuide(tick,index) {
+        function syncRange() {
+            rangeStart.value = from;
+            rangeEnd.value = to;
+            seek.min = from;
+            seek.max = to-1;
+            range.style.setProperty('--range-start',(100*from/length)+'%');
+            range.style.setProperty('--range-end',(100*to/length)+'%');
+            for (const [control,kind,value] of [[rangeStart,'start',from],[rangeEnd,'end',to]]) {
+                const label = location(start+value);
+                control.setAttribute('aria-valuetext',label);
+                panel.querySelector('[data-demo-'+kind+'-label]').textContent = label;
+            }
+        }
+
+        function paintGuide(tick,index,live = false) {
             if (!guide?.isConnected) return;
             if (shownBar !== index) {
                 shownBar = index;
@@ -2790,7 +2832,7 @@ const Studio = (() => {
             for (const group of guide.querySelectorAll('[data-from][data-to]')) {
                 const from = Number(group.dataset.from);
                 const to = Number(group.dataset.to);
-                const crossedOnset = from >= start && from > previousTick && from <= tick;
+                const crossedOnset = live && from >= start && from > previousTick && from <= tick;
                 group.classList.toggle('is-sounding',crossedOnset || (tick >= from && tick < to));
             }
             previousTick = tick;
@@ -2800,63 +2842,79 @@ const Studio = (() => {
             $('editorChartBody')?.querySelectorAll('.chart-symbol.is-active').forEach(symbol => symbol.classList.remove('is-active'));
         }
 
-        function clear() {
-            if (audition && transport === audition) stopDemo();
+        function stopAudition() {
+            const player = audition;
             audition = undefined;
-            clearHighlight();
-            paintGuide(-1,editor.chartBar);
-            previousTick = start-.001;
+            if (player && transport === player) stopDemo();
+            return player;
+        }
+
+        function stopScrub() {
+            if (scrub?.instrument) PianoInstrument.stop();
+            scrub = undefined;
         }
 
         function reset(label = description) {
-            clear();
-            position = -slice.countTicks;
-            seek.value = 0;
-            seek.setAttribute('aria-valuetext',location(start));
+            stopAudition();
+            stopScrub();
+            clearHighlight();
+            paintGuide(-1,editor.chartBar);
+            previousTick = start+from-.001;
+            position = -count;
+            seek.value = from;
+            seek.setAttribute('aria-valuetext',location(start+from));
             status.textContent = label;
             demo.disabled = false;
             pause.disabled = stop.disabled = true;
             pause.textContent = 'Pause';
         }
         editor.resetBuilderDemo = reset;
+        reset();
 
-        function paint(here, done) {
-            if (done) {
-                if (transport === audition) transport = undefined;
-                return reset('Playback complete. '+description);
-            }
+        function paint(offset,live = false) {
             clearHighlight();
-            if (here < 0) {
-                status.textContent = 'Count-in';
-                return;
-            }
-            const local = here % slice.ticks;
-            const tick = Math.min(end-.001,start+local);
-            if (tick < previousTick) previousTick = start-.001;
+            const tick = start+offset;
+            if (tick < previousTick) previousTick = start+from-.001;
             const index = Math.floor(tick/chart.score.metre.bar);
-            paintGuide(tick,index);
+            paintGuide(tick,index,live);
             for (const segment of chart.measures[index].segments) {
                 if (tick >= segment.from && tick < segment.to)
                     $('editorChartBody').querySelector(`[data-chart-bar="${index}"] [data-chart-chord="${segment.index}"]`)?.classList.add('is-active');
             }
-            if (!seeking) seek.value = Math.floor(local);
-            const label = location(tick);
-            if (seek.getAttribute('aria-valuetext') !== label) seek.setAttribute('aria-valuetext',label);
-            const {bar,beat} = chart.score.metre;
-            const playing = 'Bar '+(index+1)+' · Beat '+(Math.floor(tick % bar / beat)+1);
+            if (live) seek.value = Math.floor(offset);
+            const playhead = location(start+Number(seek.value));
+            if (seek.getAttribute('aria-valuetext') !== playhead) seek.setAttribute('aria-valuetext',playhead);
+            const playing = location(tick,!live);
             if (status.textContent !== playing) status.textContent = playing;
+        }
+
+        function revealGuidance() {
+            const barDetails = $('builderBarDetails');
+            if (barDetails) barDetails.open = true;
+            if (guide?.matches('details')) guide.open = true;
         }
 
         async function play() {
             if (audition?.busy) return;
             try { requireCompleteTimedNotes(); }
             catch (error) { status.textContent = error.message; return; }
-            const barDetails = $('builderBarDetails');
-            if (barDetails) barDetails.open = true;
-            if (guide?.matches('details')) guide.open = true;
+            revealGuidance();
+            const slice = M.passage(chart.score,start+from,start+to);
+            slice.countTicks = count;
             const player = createTransport({
                 score:slice,stage:{completion:'reps',reps:1},sound:'both',click:true,loop:loop.checked,
-                initial:position,resumeHolds:true,update:paint,
+                initial:position,resumeHolds:true,update(here,done) {
+                    if (audition !== player) return;
+                    if (done) {
+                        if (transport === player) transport = undefined;
+                        return reset('Playback complete. '+description);
+                    }
+                    if (here < 0) {
+                        status.textContent = 'Count-in';
+                        return;
+                    }
+                    paint(from+here%slice.ticks,true);
+                },
                 report:text=>{ status.textContent = text; }
             });
             transport = audition = player;
@@ -2869,11 +2927,12 @@ const Studio = (() => {
 
         function pauseDemo() {
             if (!audition?.busy) return play();
-            const player = audition;
-            player.pause();
-            position = player.position < 0 ? player.position : player.position % slice.ticks;
-            transport = audition = undefined;
-            status.textContent = 'Paused · '+location(start+Math.max(0,Math.floor(position)));
+            const player = stopAudition();
+            position = player.position < 0 ? player.position : player.position % (to-from);
+            const offset = from+Math.max(0,position);
+            seek.value = Math.floor(offset);
+            paint(offset);
+            status.textContent = 'Paused · '+location(start+offset);
             pause.textContent = 'Resume';
             demo.disabled = false;
         }
@@ -2882,22 +2941,66 @@ const Studio = (() => {
         pause.onclick = () => pauseDemo();
         stop.onclick = () => reset();
         restart.onclick = () => { reset(); play(); };
-        seek.oninput = () => {
-            seeking = true;
-            const label = location(start+Number(seek.value));
-            seek.setAttribute('aria-valuetext',label);
-        };
-        seek.onchange = () => {
-            const wasPlaying = audition?.busy;
-            const next = Number(seek.value);
-            clear();
-            seeking = false;
-            position = next;
-            paint(position,false);
-            stop.disabled = pause.disabled = false;
-            pause.textContent = 'Resume';
-            if (wasPlaying) play();
-        };
+        function updateScrub(control) {
+            if (!scrub) {
+                scrub = {resume:Boolean(audition?.busy)};
+                const player = stopAudition();
+                if (player?.position >= 0) position = player.position % (to-from);
+                revealGuidance();
+            }
+            const value = Number(control.value);
+            const absolute = from+Math.max(0,position);
+            if (control === rangeStart) from = Math.min(value,to-1);
+            if (control === rangeEnd) to = Math.max(value,from+1);
+            if (control !== seek) {
+                if (!chord) editor.demoRange = {variation:editor.variation,start,end,from,to};
+                syncRange();
+            }
+            seek.value = Math.max(from,Math.min(to-1,control === seek ? value : absolute));
+            position = Number(seek.value)-from;
+            const offset = control === rangeStart ? from : control === rangeEnd ? to-1 : Number(seek.value);
+            paint(offset);
+            if (control === seek && scrub.resume && ac) void soundScrub(start+offset,scrub);
+        }
+
+        async function soundScrub(tick,gesture) {
+            notes ||= M.soundingHits(chart.score);
+            const pitches = [...new Set(notes.filter(hit => hit.tick <= tick && tick < (hit.soundEnd ?? hit.end))
+                .flatMap(hit => hit.notes))].sort((a,b) => a-b);
+            const signature = pitches.join(',');
+            if (gesture.signature === signature) return;
+            gesture.signature = signature;
+            gesture.pitches = pitches;
+            PianoInstrument.stop();
+            if (!pitches.length) return;
+            gesture.instrument ||= PianoInstrument.prepare(ac,() => {});
+            try {
+                const instrument = await gesture.instrument;
+                if (scrub !== gesture || gesture.pitches !== pitches || !panel.isConnected) return;
+                const at = ac.currentTime+.01;
+                for (const pitch of pitches) instrument.note(pitch,at,at+.10,.06);
+            } catch {
+                // The guide can still track the playhead if audio is unavailable.
+            }
+        }
+
+        for (const control of [seek,rangeStart,rangeEnd]) {
+            control.oninput = () => updateScrub(control);
+            control.onchange = () => {
+                if (!scrub) updateScrub(control);
+                const {resume} = scrub;
+                stopScrub();
+                paint(Number(seek.value));
+                demo.disabled = false;
+                stop.disabled = pause.disabled = false;
+                pause.textContent = 'Resume';
+                if (control !== seek && !resume && position === 0) position = -count;
+                if (resume) play();
+            };
+            control.onpointercancel = () => {
+                if (scrub) control.onchange();
+            };
+        }
         loop.onchange = () => {
             editor.demoLoop = loop.checked;
             if (!audition?.busy) return;
@@ -3463,11 +3566,15 @@ const Studio = (() => {
         const target = !cycle ? stage.minutes * 60 : stage.completion === 'reps' ? stage.reps * cycle :
             stage.exactTime ? stage.minutes*60/tickSeconds : Math.ceil(stage.minutes*60/(cycle*tickSeconds))*cycle;
         const finish = loop && cycle ? Infinity : target;
-        const repeatClickGrid = Boolean(cycle) && !score.gridOffset;
+        const gridOffset = score.gridOffset || 0;
+        const repeatClickGrid = Boolean(cycle) && (!gridOffset || loop);
         const clickGrid = score.metre || M.metres[clickMetre];
         const stepsPerBeat = clickGrid && subdivide ? clickGrid.subdivision : 1;
         const stepsPerBar = clickGrid ? clickGrid.bar/clickGrid.beat*stepsPerBeat : 1;
         const clickUnit = (score.metre?.beat ?? (60/(clickTempo || 60)))/stepsPerBeat;
+        const firstGridStep = Math.ceil(gridOffset/clickUnit);
+        const firstGridClick = firstGridStep*clickUnit-gridOffset;
+        const cycleSteps = Math.max(0,Math.ceil((cycle-firstGridClick)/clickUnit));
         const musicFrom = restartAtBar ? initial : 0;
         const countFrom = musicFrom-count;
         let position = restartAtBar ? countFrom : initial ?? countFrom;
@@ -3501,14 +3608,15 @@ const Studio = (() => {
         function schedule() {
             const until = lengthAt(ac.currentTime + .12);
             if (clickGrid) {
-                const gridOffset = score.gridOffset || 0;
-                const cycleSteps = Math.ceil(cycle/clickUnit);
-                const clickAt = index => repeatClickGrid && index >= 0
-                    ? Math.floor(index/cycleSteps)*cycle + index%cycleSteps*clickUnit-gridOffset
-                    : index*clickUnit-gridOffset;
+                const clickAt = index => {
+                    if (!repeatClickGrid) return index*clickUnit-gridOffset;
+                    if (index < 0) return index*clickUnit+firstGridClick;
+                    return cycleSteps ? Math.floor(index/cycleSteps)*cycle + index%cycleSteps*clickUnit+firstGridClick : Infinity;
+                };
                 for (let nextClick = clickAt(clickIndex); nextClick < until && nextClick < finish;
                     nextClick = clickAt(++clickIndex)) {
-                    const step = repeatClickGrid && clickIndex >= 0 ? clickIndex%cycleSteps : clickIndex;
+                    const step = !repeatClickGrid ? clickIndex :
+                        firstGridStep+(clickIndex >= 0 ? clickIndex%cycleSteps : clickIndex);
                     const accent = step % stepsPerBar === 0;
                     const main = step % stepsPerBeat === 0;
                     if (nextClick < musicFrom || click) {
@@ -3569,10 +3677,9 @@ const Studio = (() => {
                 origin = ac.currentTime + .08 - position * tickSeconds;
                 playCycle = cycle ? Math.floor(Math.max(0,position)/cycle) : 0;
                 noteIndex = 0;
-                const gridOffset = score.gridOffset || 0;
                 const clickCycle = repeatClickGrid ? playCycle : 0;
-                clickIndex = clickCycle*Math.ceil(cycle/clickUnit) +
-                    Math.ceil((position-clickCycle*cycle+gridOffset)/clickUnit);
+                clickIndex = repeatClickGrid ? clickCycle*cycleSteps+
+                    Math.ceil((position-clickCycle*cycle-firstGridClick)/clickUnit) : Math.ceil((position+gridOffset)/clickUnit);
                 started = true;
                 holdAt = sound !== 'metronome' && (resumeHolds || (restartAtBar && position <= musicFrom))
                     ? Math.max(position,musicFrom) : undefined;

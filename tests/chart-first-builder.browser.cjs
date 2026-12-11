@@ -122,7 +122,6 @@ async function run() {
         assert.equal(await guide.locator('[data-pedal-cue].is-selected').textContent(),'3 · Pedal up');
         await pedal.filter({hasText:'3 · Pedal down'}).tap();
         assert.equal(await guide.locator('[data-pedal-cue].is-selected').textContent(),'3 · Pedal down');
-        await barHeading.tap();
         await action('audition-bar').tap();
         assert(await panes.isVisible());
         assert.equal(await guide.locator('[data-pedal-cue].is-selected').textContent(),'3 · Pedal down');

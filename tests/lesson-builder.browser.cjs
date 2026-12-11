@@ -283,10 +283,8 @@ async function run() {
         await action('audition-bar').click();
         await page.waitForFunction(() => window.previewPitches.length > 0);
         await playingChord.waitFor();
-        const playbackSettings = transportPanel.locator('details');
-        await playbackSettings.locator('summary').click();
-        const pianoVolume = playbackSettings.getByRole('slider',{name:'Piano volume'});
-        const metronomeVolume = playbackSettings.getByRole('slider',{name:'Metronome volume'});
+        const pianoVolume = transportPanel.getByRole('slider',{name:'Piano volume'});
+        const metronomeVolume = transportPanel.getByRole('slider',{name:'Metronome volume'});
         assert.ok(await pianoVolume.isEnabled());
         assert.ok(await metronomeVolume.isEnabled());
         await pianoVolume.press('Home');

@@ -45,7 +45,14 @@ async function run() {
             await panel.waitFor();
         };
         await open();
-        assert((await panel.boundingBox()).y < (await bar(0).boundingBox()).y);
+        const preview = page.locator('#builderBarDetails > #builderPreview');
+        assert.equal(await preview.locator('summary').textContent(),'Preview');
+        assert((await page.getByRole('button',{name:'Add bar',exact:true}).boundingBox()).y < (await panel.boundingBox()).y);
+        assert((await panel.boundingBox()).y < (await page.locator('#builderGuidance').boundingBox()).y);
+        await preview.locator('summary').tap();
+        assert(await panel.isHidden());
+        await preview.locator('summary').tap();
+        assert(await panel.getByRole('slider',{name:'Piano volume'}).isVisible());
         const chordSpacing = () => bar(0).locator('.chart-symbols').evaluate(row => {
             const bounds = row.getBoundingClientRect();
             const chords = [...row.querySelectorAll('.chart-symbol')].map(element => {
@@ -98,7 +105,7 @@ async function run() {
 
         await bar(1).tap();
         await action('builder-area:presentation').tap();
-        assert((await panel.boundingBox()).y < (await bar(1).boundingBox()).y);
+        assert((await panel.boundingBox()).y > (await bar(1).boundingBox()).y);
         await page.locator('#chartHintPosition').fill('4');
         await page.locator('#chartHintText').fill('Play A–B♭–B');
         await action('add-chart-hint').tap();
@@ -153,6 +160,58 @@ async function run() {
         await panel.getByRole('button',{name:'Restart'}).tap();
         await page.waitForFunction(() => document.querySelector('[data-audition-status]').textContent === 'Bar 1 · Beat 1');
         await panel.getByRole('button',{name:'Stop'}).tap();
+
+        const startHandle = panel.getByRole('slider',{name:'Preview start'});
+        const endHandle = panel.getByRole('slider',{name:'Preview end'});
+        const rangeTrack = page.locator('#editorMusicalPreview .demo-range');
+        await rangeTrack.scrollIntoViewIfNeeded();
+        const track = await rangeTrack.boundingBox();
+        const touch = await page.context().newCDPSession(page);
+        const dragHandle = async (from,to,y) => {
+            await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:from,y}]});
+            await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:to,y}]});
+            await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+        };
+        await dragHandle(track.x+12,track.x+track.width/4,track.y+track.height/2-5);
+        assert(Number(await startHandle.inputValue()) > 100);
+        await dragHandle(track.x+track.width-12,track.x+track.width*3/4,track.y+track.height/2+5);
+        assert(Number(await endHandle.inputValue()) < 700);
+        await touch.detach();
+        await startHandle.press('Home');
+        await endHandle.press('End');
+        const moveSlider = (slider,value) => slider.evaluate((input,value) => {
+            input.value = value;
+            input.dispatchEvent(new Event('input',{bubbles:true}));
+        },value);
+        const finishSlider = slider => slider.dispatchEvent('change');
+        await moveSlider(seek,696);
+        assert.equal(await seek.getAttribute('aria-valuetext'),'Bar 2 · Beat 4e');
+        assert.match(await page.locator('#builderGuidance .is-sounding[data-from="696"]').textContent(),/B♭/);
+        await moveSlider(seek,288);
+        assert.equal(await seek.getAttribute('aria-valuetext'),'Bar 1 · Beat 4');
+        assert.equal(await page.locator('#builderGuidance .is-sounding[data-from="696"]').count(),0);
+        await finishSlider(seek);
+        await moveSlider(startHandle,672);
+        await finishSlider(startHandle);
+        await moveSlider(endHandle,720);
+        await finishSlider(endHandle);
+        assert.equal(await startHandle.getAttribute('aria-valuetext'),'Bar 2 · Beat 4');
+        assert.equal(await endHandle.getAttribute('aria-valuetext'),'Bar 2 · Beat 4&');
+        assert.equal(await seek.getAttribute('min'),'672');
+        assert.equal(await seek.getAttribute('max'),'719');
+        await page.evaluate(() => { window.scheduled.length = 0; });
+        await panel.getByRole('button',{name:'Restart'}).tap();
+        await page.waitForFunction(() => scheduled.filter(([pitch]) => pitch === 58).length >= 2);
+        assert.deepEqual(await page.evaluate(() => [...new Set(scheduled.map(([pitch]) => pitch))]),[57,58]);
+        await moveSlider(seek,696);
+        await page.waitForFunction(() => scheduled.some(([pitch,start,end]) => pitch === 58 && Math.abs(end-start-.10) < .001));
+        assert.match(await page.locator('#builderGuidance .is-sounding[data-from="696"]').textContent(),/B♭/);
+        await finishSlider(seek);
+        await panel.getByRole('button',{name:'Stop'}).tap();
+        await moveSlider(startHandle,767);
+        await finishSlider(startHandle);
+        assert.equal(await startHandle.inputValue(),'719');
+        assert.equal(await endHandle.inputValue(),'720');
         assert.deepEqual(await page.evaluate(() => structuredClone(data)),stored,'Demo leaves persisted practice and lesson data untouched');
 
         await action('save-exit').tap();
