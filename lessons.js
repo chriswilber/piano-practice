@@ -2758,7 +2758,7 @@ const Studio = (() => {
             </div>
             <div class="demo-range">
                 <input type="range" data-demo-start ${practice ? 'data-field="first" aria-label="Start bar"' : 'aria-label="Preview start"'} min="0" step="1" value="0">
-                <input type="range" data-demo-seek aria-label="Playback position" min="0" step="${practice ? 'any' : '1'}" value="0" ${practice ? 'disabled' : ''}>
+                <input type="range" data-demo-seek aria-label="Playback position" min="0" step="${practice ? 'any' : '1'}" value="0">
                 <input type="range" data-demo-end ${practice ? 'data-field="last" aria-label="End bar"' : 'aria-label="Preview end"'} min="0" step="1">
             </div>
         </div>`;
@@ -4015,9 +4015,9 @@ const Studio = (() => {
                 ${PianoInstrument.volumeControls(false)}
                 ${check('subdivide','Click subdivisions',state.subdivide)}
                 </div></details>`}
-            ${item.type !== 'unstructured' ? `<div id="studioBar"></div>
-                <details id="studioGuideDetails" ${state.guidanceOpen === false ? '' : 'open'}>
-                    <summary>How to play this bar</summary><div id="studioGuidance" class="chart-guidance"></div>
+            ${item.type !== 'unstructured' ? `<details id="studioGuideDetails" ${state.guidanceOpen === false ? '' : 'open'}>
+                    <summary>How to play this bar</summary>
+                    <div id="studioBar"></div><div id="studioGuidance" class="chart-guidance"></div>
                 </details>` : ''}
             ${previewState ? '' : `<div class="studio-grid">${input('completed','Cycles I completed',state.result.completed,'number','min="0" step="1"')}
                 ${check('confirmed','I completed this stage successfully',state.result.confirmed)}</div>`}
@@ -4057,6 +4057,7 @@ const Studio = (() => {
         const playhead = timeline?.querySelector('[data-demo-seek]');
         let chart, measures, guidanceBar, activeBar, activeChord;
         let score, slice, offset = 0, position = 0;
+        let scrub, startAtPlayhead = false, partialBarEnd;
         state.activity ||= previewState ? 'demo' : 'play';
         state.handMode ||= 'both';
         state.phase = 'stopped';
@@ -4096,6 +4097,9 @@ const Studio = (() => {
             const barIndex = Math.floor(tick/bar);
             const playheadBar = chart.measures[barIndex];
             playhead.value = barIndex+(tick-playheadBar.start)/(playheadBar.end-playheadBar.start);
+            const playheadLabel = 'Bar '+(barIndex+1)+' · Beat '+M.onsetLabel(Math.floor(tick)-playheadBar.start,score.metre);
+            if (playhead.getAttribute('aria-valuetext') !== playheadLabel)
+                playhead.setAttribute('aria-valuetext',playheadLabel);
             const chordIndex = chart.measures[barIndex].segments.findLast(segment => tick >= segment.from && tick < segment.to)?.index;
             const measure = measures[barIndex];
             const chord = measure.querySelector('[data-chart-chord="' + chordIndex + '"]');
@@ -4135,8 +4139,9 @@ const Studio = (() => {
         function applyDisplay() {
             if (!chartNode) return;
             chartNode.classList.toggle('hide-hints',!prefs.hints);
-            guidanceDetails.hidden = prefs.mode !== 'guided';
-            $('studioBar').hidden = status.hidden = prefs.mode === 'chart';
+            guidanceDetails.hidden = status.hidden = prefs.mode === 'chart';
+            guidanceDetails.querySelector('summary').textContent = prefs.mode === 'playalong' ? 'Beat guide' : 'How to play this bar';
+            guidanceNode.hidden = prefs.mode !== 'guided';
         }
 
 
@@ -4156,6 +4161,7 @@ const Studio = (() => {
                     ['chartMode','chartHints','pedalGuidance'].includes(name) ? false : running || (paused && !['tempo','clickTempo','first','last','repetitions','loop'].includes(name));
             });
             if (field('handMode')) field('handMode').closest('label').hidden = state.activity === 'demo';
+            if (playhead) playhead.disabled = Boolean(!previewState && capture);
             if (previewState && field('activity')) field('activity').disabled = true;
             if (!previewState && capture) host.querySelectorAll('[data-field]').forEach(el => {
                 if (!['chartMode','chartHints','pedalGuidance'].includes(el.dataset.field)) el.disabled = true;
@@ -4163,6 +4169,12 @@ const Studio = (() => {
         }
         state.refreshControls = controls;
         function display(reset = true) {
+            if (reset) {
+                position = 0;
+                scrub = undefined;
+                startAtPlayhead = false;
+                partialBarEnd = undefined;
+            }
             score = scoreFor();
             if (chartNode) {
                 chart = ChordChart.make(score,M.effectiveVariation(item,stage),stage.key);
@@ -4175,13 +4187,12 @@ const Studio = (() => {
                 field('first').max = field('last').max = playhead.max = measures.length;
                 paintRange(state.first,state.last);
                 offset = chart.measures[state.first].start;
-                if (reset) position = 0;
                 if (!reset && state.phase === 'paused') {
                     slice = M.passage(score,offset,chart.measures[state.last].end);
                 }
                 applyDisplay();
                 paint(score,offset+(slice?.ticks ? Math.max(0,position)%slice.ticks : 0),false,offset);
-            } else if (reset) position = 0;
+            }
             controls();
         }
         function stop() {
@@ -4221,6 +4232,35 @@ const Studio = (() => {
             paintRange(name === 'first' ? Math.min(first,last) : first,
                 name === 'last' ? Math.max(first,last) : last);
         };
+        if (playhead) {
+            playhead.oninput = () => {
+                if (playhead.disabled) return;
+                const value = Number(playhead.value);
+                const end = chart.measures[state.last].end;
+                const length = end-offset;
+                if (!scrub) {
+                    const resume = state.phase === 'running';
+                    stopPractice();
+                    if (resume) { state.phase = 'paused'; controls(); }
+                    const cycleStart = state.phase === 'paused' ? Math.floor(Math.max(0,position)/length)*length : 0;
+                    scrub = {resume,cycleStart};
+                }
+                const index = Math.min(state.last,Math.max(state.first,Math.floor(value)));
+                const measure = chart.measures[index];
+                const within = Math.max(0,Math.round((value-index)*(measure.end-measure.start)));
+                const tick = Math.min(end-1,measure.end-1,measure.start+within);
+                position = scrub.cycleStart+tick-offset;
+                startAtPlayhead = position > 0;
+                partialBarEnd = tick > measure.start && measure.end-measure.start === score.metre.bar
+                    ? scrub.cycleStart+measure.end-offset : undefined;
+                paint(score,tick,false,offset);
+            };
+            playhead.onchange = playhead.onpointercancel = () => {
+                const resume = scrub?.resume;
+                scrub = undefined;
+                if (resume) action('pause').click();
+            };
+        }
         if(guidanceNode) guidanceNode.onclick=e=>{const ref=e.target.closest('[data-technique-ref]');if(ref)openTechnique(ref.dataset.techniqueRef);};
         if (!previewState && state.result.position > 0) {
             position = state.result.position;
@@ -4298,6 +4338,8 @@ const Studio = (() => {
                 const demo = state.activity === 'demo';
                 const sound = demo ? state.rhythmHand || 'both' : state.handMode === 'lh-user' ? 'rh' : state.handMode === 'rh-user' ? 'lh' : 'metronome';
                 const prescription = score.ticks && (state.repetitions || !full || demo) ? {...stage,completion:'reps',reps:state.repetitions || 1} : stage;
+                const initial = resume || (startAtPlayhead && command === 'start') ? position : undefined;
+                if (initial === undefined) partialBarEnd = undefined;
                 if (!demo) {
                     state.result.prescribed = M.copy(prescribed);
                     state.result.achievedTempo = stage.tempo;
@@ -4308,7 +4350,7 @@ const Studio = (() => {
                 transport = createTransport({score:slice,stage:prescription,sound,
                     click:score.ticks ? state.click : state.timedClick,subdivide:state.subdivide,
                     clickMetre:state.clickMetre,clickTempo:state.clickTempo,loop:state.loop,
-                    initial:resume ? position : undefined,resumeHolds:true,
+                    initial,resumeHolds:true,
                     report:text=>{error.textContent=text;},
                     played(seconds,p,previous) {
                         position = p;
@@ -4317,8 +4359,13 @@ const Studio = (() => {
                         if (demo) state.result.demoSeconds = (state.result.demoSeconds || 0)+seconds;
                         else state.result.activeSeconds += seconds;
                         position = p; state.result.position = p;
-                        const passes = fullBars.reduce((sum,end) => sum + Math.max(0,
+                        let passes = fullBars.reduce((sum,end) => sum + Math.max(0,
                             Math.floor((p-end)/slice.ticks)-Math.max(-1,Math.floor((previous-end)/slice.ticks))),0);
+                        // A seek into a bar earns time played, but does not complete that bar.
+                        if (previous < partialBarEnd && p >= partialBarEnd) {
+                            passes = Math.max(0,passes-1);
+                            partialBarEnd = undefined;
+                        }
                         if (passes) {
                             active.activityBars = (active.activityBars || 0)+passes;
                             Persistence.observe();
@@ -4330,7 +4377,13 @@ const Studio = (() => {
                             const local = done ? Math.max(0,((p-.001)%slice.ticks)) : p < 0 ? p : p%slice.ticks;
                             paint(score,offset+local,done,offset);
                         } else paint(score,p,done,musicFrom);
-                        if (done) { state.phase = 'stopped'; if (!previewState && capture) stopSectionRecording(); controls(); }
+                        if (done) {
+                            state.phase = 'stopped';
+                            startAtPlayhead = false;
+                            partialBarEnd = undefined;
+                            if (!previewState && capture) stopSectionRecording();
+                            controls();
+                        }
                     }
                 });
                 await transport.start();

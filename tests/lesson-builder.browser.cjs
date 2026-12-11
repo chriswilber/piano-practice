@@ -721,10 +721,29 @@ async function run() {
         await page.setViewportSize({width:768,height:1024});
         const barGuidance = practice.locator('#studioGuideDetails');
         assert((await barGuidance.boundingBox()).y > (await settings.boundingBox()).y);
+        const playhead = practiceTimeline.getByRole('slider',{name:'Playback position'});
+        const seekPractice = value => playhead.evaluate((input,value) => {
+            input.value = value;
+            input.dispatchEvent(new Event('input',{bubbles:true}));
+            input.dispatchEvent(new Event('change',{bubbles:true}));
+        },value);
+        const practiceTotals = () => page.evaluate(() => ({
+            seconds:active.stageResults[0].activeSeconds,bars:active.activityBars || 0
+        }));
         await barGuidance.getByText('How to play this bar',{exact:true}).click();
         assert(await practice.locator('#studioGuidance').isHidden());
+        assert(await practice.locator('#studioBar').isHidden());
+        const beforeSeek = await practiceTotals();
+        await seekPractice(1.75);
+        assert.equal(await playhead.getAttribute('aria-valuetext'),'Bar 2 · Beat 4');
+        assert.equal(await practice.locator('#studioChart [aria-current="true"]').getAttribute('data-chart-bar'),'1');
+        assert(await practice.locator('#studioBar').isHidden());
         assert(await practice.locator('#studioChart').isVisible());
+        assert.deepEqual(await practiceTotals(),beforeSeek);
         await barGuidance.getByText('How to play this bar',{exact:true}).click();
+        assert.match(await practice.locator('#studioGuidance').textContent(),/Bar 2 guidance/);
+        await startBar.press('ArrowRight');
+        await startBar.press('Home');
         const pedalGuidance = toggleRow.getByRole('checkbox',{name:'Sustain pedal',exact:true});
         assert.match(await practice.locator('#studioGuidance').textContent(),/Pedal down/);
         await pedalGuidance.uncheck();
@@ -739,6 +758,26 @@ async function run() {
         assert.equal(await practiceTempo.inputValue(),'68');
         assert.equal(await settings.locator('#studioTargetTempo').textContent(),'Lesson target · 90 BPM');
         assert.equal(await settings.getByRole('slider',{name:'Piano volume'}).inputValue(),'0');
+        await endBar.evaluate(input => {
+            input.value = 2;
+            input.dispatchEvent(new Event('input',{bubbles:true}));
+            input.dispatchEvent(new Event('change',{bubbles:true}));
+        });
+        await seekPractice(1.75);
+        await practice.getByRole('button',{name:'Play',exact:true}).click();
+        await page.waitForFunction(() => document.getElementById('studioPosition').textContent === 'Playback complete.');
+        const afterSeek = await practiceTotals();
+        assert(afterSeek.seconds > beforeSeek.seconds && afterSeek.seconds-beforeSeek.seconds < 1.5);
+        assert.equal(afterSeek.bars,beforeSeek.bars);
+        await endBar.press('End');
+        await settings.locator('[data-field=count]').selectOption('0');
+        await practice.getByRole('button',{name:'Play',exact:true}).click();
+        await seekPractice(2.5);
+        await page.waitForFunction(() => {
+            const seek = document.querySelector('#practiceTimeline [data-demo-seek]');
+            return Number(seek.value) > 2.5 && Number(seek.value) < 3;
+        });
+        await practice.getByRole('button',{name:'Stop',exact:true}).click();
         await settings.locator('[data-field=count]').selectOption('1');
         await settings.locator('[data-field=click]').uncheck();
         await page.evaluate(() => {
@@ -748,6 +787,7 @@ async function run() {
         });
         await practice.locator('[data-action=record]').click();
         await page.waitForFunction(() => capture?.recorder?.state === 'recording' && window.practiceClicks > 0);
+        assert(await playhead.isDisabled());
         await settings.getByRole('slider',{name:'Piano volume'}).press('End');
         await settings.getByRole('slider',{name:'Metronome volume'}).press('Home');
         assert.equal(await page.evaluate(() => capture.recorder.state),'recording');
