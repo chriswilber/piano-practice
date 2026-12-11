@@ -2872,11 +2872,19 @@ const Studio = (() => {
         let notes;
         loop.checked = Boolean(editor.demoLoop);
         demo.disabled = restart.disabled = seek.disabled = loop.disabled = false;
+        const metre = chart.score.metre;
+        const offsets = [...M.onsetFractions.values()].map(fraction => fraction*metre.beat).sort((a,b) => a-b);
+        const stops = [];
+        for (let beat = 0; beat < length; beat += metre.beat)
+            for (const offset of offsets) if (beat+offset < length) stops.push(beat+offset);
+        stops.push(length);
         const location = (tick, subdivision = true) => {
-            const {bar} = chart.score.metre;
-            const beat = Math.floor(tick) % bar;
-            const label = subdivision ? M.onsetLabel(beat,chart.score.metre) : Math.floor(beat/chart.score.metre.beat)+1;
-            return 'Bar '+(Math.floor(tick/bar)+1)+' · Beat '+label;
+            const withinBar = Math.floor(tick)%metre.bar;
+            const withinBeat = withinBar%metre.beat;
+            const anchor = subdivision ? offsets.findLast(offset => offset <= withinBeat) : 0;
+            const label = M.onsetLabel(withinBar-withinBeat+anchor,metre);
+            const lead = subdivision && anchor !== withinBeat ? 'After beat ' : 'Beat ';
+            return 'Bar '+(Math.floor(tick/metre.bar)+1)+' · '+lead+label;
         };
         const description = () => {
             const first = Math.floor(from/chart.score.metre.bar)+1;
@@ -3033,23 +3041,30 @@ const Studio = (() => {
         pause.onclick = () => pauseDemo();
         stop.onclick = () => reset(undefined,true);
         restart.onclick = () => { reset(undefined,true); play(); };
+        function sliderStops(control) {
+            const min = control === rangeStart ? 0 : control === rangeEnd ? from+1 : from;
+            const max = control === rangeEnd ? length : to-1;
+            const available = stops.filter(tick => tick >= min && tick <= max);
+            if (control === seek && available[0] !== from) available.unshift(from);
+            return available;
+        }
+
+        function nearestStop(value,available) {
+            const index = available.findIndex(tick => tick >= value);
+            if (index < 0) return available.at(-1);
+            if (index === 0) return available[0];
+            const next = available[index], previous = available[index-1];
+            return value-previous <= next-value ? previous : next;
+        }
+
         function updateScrub(control) {
             if (!scrub) {
                 scrub = {resume:Boolean(audition?.busy)};
                 const player = stopAudition();
                 if (player?.position >= 0) position = player.position % (to-from);
             }
-            let value = control.valueAsNumber;
-            if (control === pointerControl) {
-                const {beat} = chart.score.metre;
-                const nearestBeat = Math.round(value/beat)*beat;
-                // Allow a small aiming margin for pointer input while keeping the keyboard tick-precise.
-                const tolerance = Math.min(beat/4,6*length/Math.max(1,control.clientWidth));
-                const min = control === rangeStart ? 0 : control === rangeEnd ? from+1 : from;
-                const max = control === rangeEnd ? length : to-1;
-                if (nearestBeat >= min && nearestBeat <= max && Math.abs(value-nearestBeat) <= tolerance)
-                    value = nearestBeat;
-            }
+            const raw = control.valueAsNumber;
+            const value = control === pointerControl ? nearestStop(raw,sliderStops(control)) ?? raw : raw;
             const atStart = position <= 0 && !scrub.resume;
             const absolute = from+Math.max(0,position);
             if (control === rangeStart) from = Math.min(value,to-1);
@@ -3106,6 +3121,25 @@ const Studio = (() => {
             control.onpointercancel = () => {
                 if (scrub) control.onchange();
                 pointerControl = undefined;
+            };
+            control.onkeydown = event => {
+                const key = event.key;
+                if (!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End','PageUp','PageDown'].includes(key)) return;
+                event.preventDefault();
+                pointerControl = undefined;
+                const available = sliderStops(control);
+                const current = control.valueAsNumber;
+                let next;
+                if (key === 'Home') next = available[0];
+                else if (key === 'End') next = available.at(-1);
+                else if (key === 'PageUp' || key === 'PageDown')
+                    next = nearestStop(current+(key === 'PageUp' ? metre.beat : -metre.beat),available);
+                else if (key === 'ArrowRight' || key === 'ArrowUp') next = available.find(tick => tick > current);
+                else next = available.findLast(tick => tick < current);
+                if (next === undefined || next === current) return;
+                control.value = next;
+                control.oninput();
+                control.onchange();
             };
         }
         loop.onchange = () => {

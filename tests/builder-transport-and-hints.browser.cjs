@@ -219,7 +219,13 @@ async function run() {
         await dragHandle(track.x+12,beatThree+3,track.y+track.height/2-13);
         assert.equal(await startHandle.inputValue(),'192');
         await startHandle.press('ArrowRight');
-        assert.equal(await startHandle.inputValue(),'193');
+        assert.equal(await startHandle.getAttribute('aria-valuetext'),'Bar 1 · Beat 3e');
+        await startHandle.press('ArrowRight');
+        assert.equal(await startHandle.getAttribute('aria-valuetext'),'Bar 1 · Beat 3la');
+        await startHandle.press('ArrowRight');
+        assert.equal(await startHandle.getAttribute('aria-valuetext'),'Bar 1 · Beat 3&');
+        await startHandle.press('ArrowRight');
+        assert.equal(await startHandle.getAttribute('aria-valuetext'),'Bar 1 · Beat 3li');
         await dragHandle(track.x+track.width-12,track.x+track.width*2/3,track.y+track.height/2+13);
         assert(Number(await endHandle.inputValue()) < 700);
         const [rangeFrom,rangeTo] = await Promise.all([startHandle.inputValue(),endHandle.inputValue()]);
@@ -234,6 +240,7 @@ async function run() {
         assert.equal(await seek.getAttribute('aria-valuetext'),'Bar 2 · Beat 4e');
         assert.match(await page.locator('#builderGuidance .is-sounding[data-from="696"]').textContent(),/B♭/);
         await moveSlider(seek,695);
+        assert.equal(await seek.getAttribute('aria-valuetext'),'Bar 2 · After beat 4');
         assert.equal(await page.locator('#builderGuidance .is-sounding[data-from="696"]').count(),0);
         assert.match(await page.locator('#builderGuidance .is-sounding[data-from="672"]').textContent(),/A/);
         await moveSlider(seek,288);
@@ -255,7 +262,7 @@ async function run() {
         assert.equal(await seek.getAttribute('min'),'0');
         assert.equal(await seek.getAttribute('max'),'960');
         await seek.press('End');
-        assert.equal(await seek.inputValue(),'719');
+        assert.equal(await seek.inputValue(),'704');
         await page.evaluate(() => { window.scheduled.length = 0; });
         await panel.getByRole('button',{name:'Restart'}).tap();
         await page.waitForFunction(() => scheduled.filter(([pitch]) => pitch === 58).length >= 2);
