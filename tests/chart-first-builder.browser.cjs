@@ -84,6 +84,29 @@ async function run() {
         await first.locator('[data-event-label]').tap();
         await first.locator('[data-chord-accompaniment] summary').tap();
         await first.locator('[data-field=pitches]').fill('G3 E4 A4');
+        await first.locator('[data-field=pitches]').press('Tab');
+        assert(await first.locator('[data-field=pitches]').isVisible());
+        const height = await page.evaluate(() => {
+            const chart = document.getElementById('editorChart').getBoundingClientRect();
+            return Math.ceil(document.scrollingElement.scrollHeight-window.scrollY-chart.top+32);
+        });
+        await page.setViewportSize({width:768,height});
+        await page.evaluate(() => window.scrollTo(0,document.scrollingElement.scrollHeight));
+        const chart = page.locator('#editorChart');
+        const beforeSelect = await chart.boundingBox();
+        const target = await bar(1).boundingBox();
+        await page.touchscreen.tap(target.x+target.width/2,target.y+target.height/2);
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve)));
+        assert.equal(await barHeading.textContent(),'Bar 2');
+        const afterSelect = await chart.boundingBox();
+        assert(Math.abs(afterSelect.y-beforeSelect.y) <= 1,
+            'tapping a shorter bar keeps the chart in place ('+beforeSelect.y+' → '+afterSelect.y+')');
+        assert(await page.locator('#studioFields').evaluate(fields => Boolean(fields.style.minHeight)),
+            'the shorter bar needs extra room at the bottom of the page');
+        await bar(0).press('Enter');
+        assert(await bar(0).evaluate(bar => document.activeElement === bar));
+        assert(Math.abs((await chart.boundingBox()).y-beforeSelect.y) <= 1,'keyboard selection keeps the chart in place');
+        await page.setViewportSize({width:768,height:1024});
         await barHeading.tap();
         await panes.waitFor({state:'hidden'});
         assert(await guide.isHidden());

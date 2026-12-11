@@ -132,6 +132,7 @@ label > input:is([type=checkbox],[type=radio]) { width:auto; flex:none; margin:0
 #studioEditor #variationForm button,
 #editorChartBody [data-chart-bar] { min-height: 44px; }
 #studioEditor [hidden] { display: none !important; }
+#studioEditor:has(#editorChart) { overflow-anchor: none; }
 #variationForm { padding: clamp(10px, 2vw, 20px); }
 #variationForm details,
 #studioFields > details { margin-block: 12px; }

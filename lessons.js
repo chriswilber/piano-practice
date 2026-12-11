@@ -2110,6 +2110,7 @@ const Studio = (() => {
     }
 
     function selectEditorBar(bar) {
+        const chartTop = $('editorChart').getBoundingClientRect().top;
         $('partForm')?.querySelectorAll('[data-chord-picker]').forEach(closeChordChoices);
         const index = Number(bar.dataset.chartBar);
         const {metre,sections,barCount} = editorTimeline();
@@ -2127,7 +2128,7 @@ const Studio = (() => {
             editor.part = spans[0].section;
             draw();
         } else {
-            updateChartEditor();
+            updateChartEditor(editor.area !== 'presentation');
             const fills = $('barFills');
             if (changed && fills) {
                 for (const row of fills.querySelectorAll('[data-existing-fill][open]')) row.open = false;
@@ -2135,6 +2136,18 @@ const Studio = (() => {
             }
         }
         $('editorChartBody').querySelector('[data-chart-bar="' + index + '"]')?.focus({preventScroll:true});
+
+        const fields = $('studioFields');
+        fields.style.minHeight = '';
+        const updatedChartTop = $('editorChart').getBoundingClientRect().top;
+        const currentScroll = window.scrollY;
+        const scrollTop = Math.max(0,Math.round(currentScroll+updatedChartTop-chartTop));
+        const bodyEnd = currentScroll+document.body.getBoundingClientRect().bottom;
+        const shortfall = scrollTop+document.scrollingElement.clientHeight-bodyEnd;
+        // Leave just enough room to keep the chart in place when the next bar is shorter.
+        if (scrollTop > 0 && shortfall > 0)
+            fields.style.minHeight = Math.ceil(fields.getBoundingClientRect().height+shortfall)+'px';
+        if (window.scrollY !== scrollTop) window.scrollTo(0,scrollTop);
     }
 
     function updateChartEditor(keepControls = false) {
@@ -2161,6 +2174,7 @@ const Studio = (() => {
             }
             if (!host.querySelector('[data-chart-bar]') ||
                 host.querySelectorAll('[data-chart-bar]').length !== score.barCount) {
+                editor.chartMarkup = undefined;
                 host.querySelector('.chart-lines').innerHTML = previous ? ChordChart.markup(previous,true) :
                     Array.from({length:score.barCount},(_,index) =>
                         `<button type="button" class="alt" data-chart-bar="${index}">Bar ${index+1}</button>`).join(' ');
@@ -2232,7 +2246,12 @@ const Studio = (() => {
             tempo.innerHTML = options(chart.tempos,chart.previewTempo);
         }
         tempo.value = chart.previewTempo;
-        host.querySelector('.chart-lines').innerHTML = ChordChart.markup(chart,true);
+        const lines = host.querySelector('.chart-lines');
+        const markup = ChordChart.markup(chart,true);
+        if (editor.chartMarkup?.lines !== lines || editor.chartMarkup.markup !== markup) {
+            lines.innerHTML = markup;
+            editor.chartMarkup = {lines,markup};
+        }
         markEditorBars(host);
         $('builderGuidance').hidden = false;
         $('builderSelection').textContent = selected.length ? 'Selected bars ' + selected.map(index => index+1).join(', ') : '';
