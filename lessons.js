@@ -2752,9 +2752,9 @@ const Studio = (() => {
             </div>
             <div class="demo-range">
                 <input type="range" data-demo-start aria-label="Preview start" min="0" step="1" value="0">
+                <input type="range" data-demo-seek aria-label="Playback position" min="0" step="1" value="0">
                 <input type="range" data-demo-end aria-label="Preview end" min="0" step="1">
             </div>
-            <label>Playback position<input type="range" data-demo-seek min="0" step="1" value="0"></label>
             <span data-audition-status role="status"></span>
             <div class="studio-grid">${PianoInstrument.volumeControls()}</div>
             </div>
@@ -2793,7 +2793,6 @@ const Studio = (() => {
         const count = chart.score.countTicks;
         let position = -count;
         let shownBar = editor.chartBar;
-        let previousTick = start+from-.001;
         let scrub;
         let notes;
         loop.checked = Boolean(editor.demoLoop);
@@ -2804,15 +2803,13 @@ const Studio = (() => {
             const label = subdivision ? M.onsetLabel(beat,chart.score.metre) : Math.floor(beat/chart.score.metre.beat)+1;
             return 'Bar '+(Math.floor(tick/bar)+1)+' · Beat '+label;
         };
-        rangeStart.max = rangeEnd.max = length;
+        rangeStart.max = rangeEnd.max = seek.max = length;
         syncRange();
         PianoInstrument.connectVolumes(panel);
 
         function syncRange() {
             rangeStart.value = from;
             rangeEnd.value = to;
-            seek.min = from;
-            seek.max = to-1;
             range.style.setProperty('--range-start',(100*from/length)+'%');
             range.style.setProperty('--range-end',(100*to/length)+'%');
             for (const [control,kind,value] of [[rangeStart,'start',from],[rangeEnd,'end',to]]) {
@@ -2822,7 +2819,7 @@ const Studio = (() => {
             }
         }
 
-        function paintGuide(tick,index,live = false) {
+        function paintGuide(tick,index) {
             if (!guide?.isConnected) return;
             if (shownBar !== index) {
                 shownBar = index;
@@ -2832,10 +2829,8 @@ const Studio = (() => {
             for (const group of guide.querySelectorAll('[data-from][data-to]')) {
                 const from = Number(group.dataset.from);
                 const to = Number(group.dataset.to);
-                const crossedOnset = live && from >= start && from > previousTick && from <= tick;
-                group.classList.toggle('is-sounding',crossedOnset || (tick >= from && tick < to));
+                group.classList.toggle('is-sounding',tick >= from && tick < to);
             }
-            previousTick = tick;
         }
 
         function clearHighlight() {
@@ -2859,7 +2854,6 @@ const Studio = (() => {
             stopScrub();
             clearHighlight();
             paintGuide(-1,editor.chartBar);
-            previousTick = start+from-.001;
             position = -count;
             seek.value = from;
             seek.setAttribute('aria-valuetext',location(start+from));
@@ -2873,10 +2867,9 @@ const Studio = (() => {
 
         function paint(offset,live = false) {
             clearHighlight();
-            const tick = start+offset;
-            if (tick < previousTick) previousTick = start+from-.001;
+            const tick = start+Math.floor(offset);
             const index = Math.floor(tick/chart.score.metre.bar);
-            paintGuide(tick,index,live);
+            paintGuide(tick,index);
             for (const segment of chart.measures[index].segments) {
                 if (tick >= segment.from && tick < segment.to)
                     $('editorChartBody').querySelector(`[data-chart-bar="${index}"] [data-chart-chord="${segment.index}"]`)?.classList.add('is-active');
@@ -2958,7 +2951,7 @@ const Studio = (() => {
             }
             seek.value = Math.max(from,Math.min(to-1,control === seek ? value : absolute));
             position = Number(seek.value)-from;
-            const offset = control === rangeStart ? from : control === rangeEnd ? to-1 : Number(seek.value);
+            const offset = Number(seek.value);
             paint(offset);
             if (control === seek && scrub.resume && ac) void soundScrub(start+offset,scrub);
         }

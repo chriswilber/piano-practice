@@ -97,7 +97,7 @@
 .demo-range-labels span span { font-variant-numeric: tabular-nums; }
 .demo-range {
     position: relative;
-    height: 44px;
+    height: 56px;
 }
 .demo-range::before {
     content: "";
@@ -120,10 +120,12 @@
     pointer-events: none;
 }
 .demo-range input:focus-visible { z-index: 1; }
+.demo-range [data-demo-seek] { pointer-events: auto; }
+.demo-range [data-demo-start], .demo-range [data-demo-end] { z-index: 2; }
 .demo-range input::-webkit-slider-thumb {
     appearance: none;
     width: 24px;
-    height: 32px;
+    height: 26px;
     border: 2px solid #245c4c;
     border-radius: 6px;
     background: white;
@@ -133,17 +135,27 @@
 .demo-range input::-moz-range-thumb {
     box-sizing: border-box;
     width: 24px;
-    height: 32px;
+    height: 26px;
     border: 2px solid #245c4c;
     border-radius: 6px;
     background: white;
     cursor: ew-resize;
     pointer-events: auto;
 }
-.demo-range [data-demo-start]::-webkit-slider-thumb { transform: translateY(-5px); }
-.demo-range [data-demo-end]::-webkit-slider-thumb { transform: translateY(5px); }
-.demo-range [data-demo-start]::-moz-range-thumb { transform: translateY(-5px); }
-.demo-range [data-demo-end]::-moz-range-thumb { transform: translateY(5px); }
+.demo-range [data-demo-start]::-webkit-slider-thumb { transform: translateY(-13px); }
+.demo-range [data-demo-end]::-webkit-slider-thumb { transform: translateY(13px); }
+.demo-range [data-demo-start]::-moz-range-thumb { transform: translateY(-13px); }
+.demo-range [data-demo-end]::-moz-range-thumb { transform: translateY(13px); }
+.demo-range [data-demo-seek]::-webkit-slider-thumb {
+    border: 0;
+    background: radial-gradient(circle, #262d28 6px, white 6px 8px, transparent 8px);
+    box-shadow: none;
+}
+.demo-range [data-demo-seek]::-moz-range-thumb {
+    border: 0;
+    background: radial-gradient(circle, #262d28 6px, white 6px 8px, transparent 8px);
+    box-shadow: none;
+}
 #builderBarPanes {
     display: grid;
     grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
