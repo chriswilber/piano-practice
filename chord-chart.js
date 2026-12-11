@@ -244,8 +244,16 @@ const ChordChart = (() => {
             }
             const barEnd = measure.start+chart.score.metre.bar;
             if (cursor < barEnd) columns.push({ticks:barEnd-cursor});
-            const chordGrid = columns.map(column => 'minmax(0,'+column.ticks+'fr)').join(' ');
-            const symbol = ({harmony,index,from}) => `<span class="chart-symbol" data-chart-chord="${index}">${harmony.repeat && from === harmony.start ? '/' : esc(harmony.name+(chart.recall?' · '+(harmony.inversion===1?'1st':'2nd')+' inversion':''))}</span>`;
+            const symbolText = ({harmony,from}) => harmony.repeat && from === harmony.start ?
+                '/' : harmony.name+(chart.recall ? ' · '+(harmony.inversion === 1 ? '1st' : '2nd')+' inversion' : '');
+            const symbol = segment => `<span class="chart-symbol" data-chart-chord="${segment.index}">${esc(symbolText(segment))}</span>`;
+            const chordColumns = columns.filter(column => column.segments).length;
+            const chordGrid = columns.map(({segments,ticks}) => {
+                if (!segments) return 'minmax(0,'+ticks+'fr)';
+                const letters = Math.max(...segments.map(segment => symbolText(segment).length));
+                const width = 'calc('+(letters+1)+'ch + 2 * var(--chart-symbol-inset))';
+                return 'minmax(min(calc(100% / '+chordColumns+'), '+width+'), '+ticks+'fr)';
+            }).join(' ');
             const lanes = [];
             const annotations = [...measure.annotations].sort((a,b) => a.tick-b.tick).map(hint => {
                 const {bar,beat} = chart.score.metre;

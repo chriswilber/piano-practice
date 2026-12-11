@@ -46,6 +46,25 @@ async function run() {
         };
         await open();
         assert((await panel.boundingBox()).y < (await bar(0).boundingBox()).y);
+        const chordSpacing = () => bar(0).locator('.chart-symbols').evaluate(row => {
+            const bounds = row.getBoundingClientRect();
+            const chords = [...row.querySelectorAll('.chart-symbol')].map(element => {
+                const range = document.createRange();
+                range.selectNodeContents(element);
+                const text = range.getBoundingClientRect();
+                return {left:text.left,right:text.right,lines:range.getClientRects().length};
+            });
+            return {left:chords[0].left-bounds.left,right:bounds.right-chords[1].right,
+                gap:chords[1].left-chords[0].right,lines:chords.map(chord => chord.lines)};
+        });
+        for (const width of [768,390]) {
+            await page.setViewportSize({width,height:1024});
+            const spaced = await chordSpacing();
+            assert(spaced.left >= 2 && spaced.left < 15,'opening chord sits just inside the left barline');
+            assert(spaced.right >= 3 && spaced.gap >= 3,'late chord clears both its neighbour and the barline');
+            assert.deepEqual(spaced.lines,[1,1],'both chord symbols stay on one line');
+        }
+        await page.setViewportSize({width:768,height:1024});
         const stored = await page.evaluate(() => structuredClone(data));
         await chord(0).locator('summary').first().tap();
         const start = chord(0).getByRole('textbox',{name:'Start position'});

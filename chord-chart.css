@@ -1,13 +1,15 @@
-.chart-lines { display:grid; gap:1rem; margin-block:.8rem 1.1rem; }
+.chart-lines { container-type:inline-size; display:grid; gap:1rem; margin-block:.8rem 1.1rem; }
 .chart-line { display:grid; grid-template-columns:repeat(var(--chart-columns,4),minmax(0,1fr)); align-items:stretch; }
 .chart-measure { display:grid; grid-template-rows:auto minmax(2.95rem,auto) 1fr; min-width:0; cursor:pointer; }
 .chart-measure:focus-visible { outline:2px solid #245c4c; outline-offset:2px; }
 .chart-ending { min-height:0; box-sizing:border-box; padding-inline:.3rem; font-size:.78rem; }
 .chart-ending-mark { border-top:1px solid #52665d; min-height:1.1em; }
 .chart-ending-start { border-left:1px solid #52665d; }
-.chart-symbols { display:grid; border-left:1.5px solid #52665d; align-items:stretch; position:relative; }
+.chart-symbols { --chart-symbol-inset:.25em; font-size:clamp(.95rem,2.45vw,1.45rem); display:grid; border-left:1.5px solid #52665d; align-items:stretch; position:relative; }
 .chart-measure:last-child .chart-symbols { border-right:1.5px solid #52665d; }
-.chart-symbol { display:grid; place-content:center; text-align:center; font-weight:650; font-size:clamp(.95rem,2.45vw,1.45rem); min-width:0; overflow-wrap:anywhere; line-height:1.12; padding-block:.35rem; }
+.chart-symbol { display:grid; align-content:center; text-align:left; font-weight:650; min-width:0; overflow-wrap:anywhere; line-height:1.12; padding:.35rem var(--chart-symbol-inset); }
+.chart-symbols:has(.chart-repeat-start) { padding-left:1em; }
+.chart-symbols:has(.chart-repeat-end) { padding-right:1em; }
 .chart-repeat { position:absolute; inset-block:0; display:grid; place-content:center; font-weight:700; padding-inline:.16rem; }
 .chart-repeat-start { left:0; border-left:4px double #52665d; }
 .chart-repeat-end { right:0; border-right:4px double #52665d; }
@@ -32,6 +34,10 @@
 .chart-hint-editor { padding:.55rem; border-bottom:1px solid #d9dfd8; }
 .chart-hint-editor input[type=checkbox] { width:auto; }
 #studioPlayer [hidden], #studioEditor [hidden] { display:none; }
+@container (max-width:32rem) {
+    .chart-line { grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:.6rem; }
+    .chart-measure:nth-child(2n) .chart-symbols { border-right:1.5px solid #52665d; }
+}
 @media (max-width:500px) {
     .chart-line { font-size:.9rem; }
     .chart-guidance th, .chart-guidance td { padding-inline:.2rem; }
