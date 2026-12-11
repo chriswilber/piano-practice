@@ -1150,8 +1150,7 @@ const Studio = (() => {
         const {chord,bass} = M.parseChordSymbol(panel.querySelector('[data-field="insertSymbol"]').value);
         const before = {...entry,ticks:offset};
         delete before.gapAfter;
-        const after = {...entry,chord,bass,ticks:entry.ticks-offset,custom:null,inversion:0,phase:'continue'};
-        delete after.chartBass;
+        const after = {...entry,chord,bass:'',chartBass:bass,ticks:entry.ticks-offset,custom:null,inversion:0,phase:'continue'};
         if (entry.chordRepeats) {
             before.chordRepeats = entry.chordRepeats.filter(tick => tick < offset);
             after.chordRepeats = entry.chordRepeats.filter(tick => tick > offset).map(tick => tick-offset);
@@ -1452,10 +1451,16 @@ const Studio = (() => {
         </div>`;
     }
 
+    function bassMode(event) {
+        if (event.rawBassMode !== undefined) return event.rawBassMode;
+        if (event.bassPart?.notes) return event.bassPart.notes.length ? 'custom' : 'rest';
+        const slash = event.chartBass && event.chartBass !== event.chord.root;
+        return event.bassPart || slash || (!event.voicing?.lh && event.lhInversion === undefined) ? 'preset' : 'rest';
+    }
+
     function bassPartControls(event,item) {
         const part = event.bassPart;
-        const mode = event.rawBassMode ?? (part?.notes ? part.notes.length ? 'custom' : 'rest' :
-            part || (!event.voicing?.lh && event.lhInversion === undefined) ? 'preset' : 'rest');
+        const mode = bassMode(event);
         const text = part?.notes?.map(pitch => M.pitchName(pitch,item.key)+(Math.floor(pitch/12)-1)).join(' ');
         const patterns = optionsFor(item,'lh');
         return `<fieldset data-bass-part><legend>Left-hand bass</legend><div class="studio-grid">
@@ -1464,7 +1469,7 @@ const Studio = (() => {
                 <input data-field="bassNotes" value="${esc(event.rawBassNotes ?? text ?? '')}" placeholder="C2 C3">
             </label>
             <div data-bass-preset ${mode === 'preset' ? '' : 'hidden'}>
-                ${input('bass','Bass note (blank uses chord root)',event.bass)}
+                ${input('bass','Bass note (blank uses '+(event.chartBass || 'chord root')+')',event.bass)}
                 ${input('bassOctave','Bass octave (blank uses lesson default)',event.bassOctave ?? '','number','min="0" max="6" step="1"')}
             </div>
             ${sel('bassRhythm','Bass rhythm',[
@@ -2186,6 +2191,7 @@ const Studio = (() => {
         $('builderGuidance').hidden = false;
         $('builderSelection').textContent = selected.length ? 'Selected bars ' + selected.map(index => index+1).join(', ') : '';
         ChordChart.prepareGuidance(chart,!presentation);
+        chart.bassWarnings = M.slashBassWarnings(chart.score);
         $('builderGuidance').lastElementChild.innerHTML = ChordChart.guidance(chart,editor.chartBar);
         syncBuilderPanes();
         paintSelectedPedal();
@@ -2435,8 +2441,7 @@ const Studio = (() => {
         }
         if (['rawBassMode','rawBassNotes','rawBassRhythm','rawBassLength'].some(field => event[field] !== undefined)) {
             const previous = event.bassPart;
-            const mode = event.rawBassMode ?? (previous?.notes ? previous.notes.length ? 'custom' : 'rest' :
-                previous || (!event.voicing?.lh && event.lhInversion === undefined) ? 'preset' : 'rest');
+            const mode = bassMode(event);
             const notes = mode === 'rest' ? [] : mode === 'custom' ?
                 event.rawBassNotes === undefined ? previous?.notes || [] : pitchList(event.rawBassNotes) : undefined;
             M.need(mode !== 'custom' || notes.length,'Enter bass pitches with octaves.');
@@ -2552,15 +2557,16 @@ const Studio = (() => {
                 hand.querySelector('[data-voicing-octave]').hidden = mode === 'custom' || mode === 'rest';
             }
             const bass = $('barBassItems').querySelector(`[data-bass-event="${row.dataset.event}"] [data-bass-part]`);
-            const mode = bass.querySelector('[data-field="bassMode"]').value;
-            bass.querySelector('[data-bass-preset]').hidden = mode !== 'preset';
-            bass.querySelector('[data-bass-notes]').hidden = mode !== 'custom';
+            const bassModeControl = bass.querySelector('[data-field="bassMode"]');
             const preview = row.querySelector('[data-chord-preview]');
             const summary = row.querySelector('[data-chord-summary]');
             const stale = row.querySelector('[data-chord-stale]');
             const issue = row.querySelector('[data-chord-error]');
             try {
                 const event = cleanEvent(M.copy(draft),item);
+                bassModeControl.value = bassMode(event);
+                const bassLabel = bass.querySelector('[data-field="bass"]').closest('label');
+                bassLabel.firstChild.textContent = 'Bass note (blank uses '+(event.chartBass || 'chord root')+')';
                 const notes = M.eventNotes(event,item,M.parseNote(item.key).name);
                 M.resolveFigures(event,notes,event.figures?.some(figure => figure.offset+figure.ticks > event.ticks)
                     ? timedNoteContext(Number(row.dataset.event)).arrangementRemaining : event.ticks);
@@ -2591,6 +2597,8 @@ const Studio = (() => {
                 issue.hidden = false;
                 start = null;
             }
+            bass.querySelector('[data-bass-preset]').hidden = bassModeControl.value !== 'preset';
+            bass.querySelector('[data-bass-notes]').hidden = bassModeControl.value !== 'custom';
         }
         const summary = $('sectionDurationSummary');
         start = 0;
@@ -2620,6 +2628,7 @@ const Studio = (() => {
         const guide = $('builderGuidance');
         if (guide) {
             ChordChart.prepareGuidance(chart,editor.area !== 'presentation');
+            chart.bassWarnings = M.slashBassWarnings(chart.score);
             if (guide.matches('details')) guide.open = true;
             guide.lastElementChild.innerHTML = ChordChart.guidance(chart,editor.chartBar);
             paintSelectedPedal();

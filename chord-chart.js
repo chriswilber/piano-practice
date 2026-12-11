@@ -389,7 +389,10 @@ const ChordChart = (() => {
                 <td colspan="3">${cues.map(entry => `<span data-pedal-cue="${pedalIndices.get(entry)}" data-from="${entry.tick}" data-to="${cues.find(cue => cue.tick > entry.tick)?.tick ?? end}">${esc(M.onsetLabel(entry.tick,score.metre))} · Pedal ${entry.action}</span>`).join('')}</td></tr>` : '';
             return `<tr data-guidance-start="${tick}" data-guidance-end="${end}"><th scope="row">${esc(beatLabel(tick,score.metre))}</th>${handCell('lh')}${handCell('rh')}</tr>${pedalRow}`;
         }).join('');
-        return `<h4>Bar ${barIndex+1} guidance</h4>${down ? '<p class="chart-pedal-state">Pedal already down at the start of this bar</p>' : ''}<table><thead><tr><th scope="col">Beat</th>
+        const bassWarnings = (chart.bassWarnings || []).filter(({tick}) => tick >= measure.start && tick < measure.end)
+            .map(({tick,name,pitch}) => `<p class="chart-playing-note">Beat ${esc(M.onsetLabel(tick,score.metre))} · Chart says
+                ${esc(name)}. Lowest sounding note is ${esc(pitchLabel(pitch,key))}.</p>`).join('');
+        return `<h4>Bar ${barIndex+1} guidance</h4>${bassWarnings}${down ? '<p class="chart-pedal-state">Pedal already down at the start of this bar</p>' : ''}<table><thead><tr><th scope="col">Beat</th>
             <th scope="col">Left hand${firstEvent?.explicitLH ? `<div class="chart-voicing">${esc(voicing(firstEvent,key,'lh'))}</div>` : ''}</th><th scope="col">Right hand${firstEvent ? `<div class="chart-voicing">${esc(voicing(firstEvent,key))}</div>` : ''}</th></tr></thead><tbody>${rows}</tbody></table>
             ${[...playingNotes].map(note => `<p class="chart-playing-note">${esc(note)}</p>`).join('')}`;
     }

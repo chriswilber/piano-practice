@@ -219,11 +219,12 @@ const Music = (() => {
     }
 
     function blockVoicing(event, harmony) {
-        return {...event,chord:harmony.chord,bass:harmony.bass,custom:null,inversion:0,voicing:undefined,lhInversion:undefined};
+        return {...event,chord:harmony.chord,bass:harmony.bass,chartBass:harmony.chartBass,custom:null,inversion:0,voicing:undefined,lhInversion:undefined};
     }
 
     function validateKeyboard(notes, key) {
-        need(notes.rh.every(note => integer(note,21,108)) &&
+        need((notes.inheritedSlashBass === undefined || integer(notes.inheritedSlashBass,21,108)) &&
+            notes.rh.every(note => integer(note,21,108)) &&
             (notes.explicitLH ? notes.lh.every(note => integer(note,21,108)) :
                 integer(notes.lhRoot,21,96) && integer(notes.lhBass,21,96)),
             notes.name + ': voicing or bass falls outside the keyboard in ' + key + '.');
@@ -249,7 +250,9 @@ const Music = (() => {
         const rh = event.voicing?.rh?.map(pitch => pitch+shift) ?? intervals.map(distance => rhBase + distance);
         const bassOctave = event.bassOctave ?? lesson.bassOctave;
         const lhRoot = rootAt(bassOctave);
-        const bass = event.bass ? parseNote(event.bass) : root;
+        const inheritedSlash = event.chartBass && event.chartBass !== event.chord.root && !event.bass ?
+            parseNote(event.chartBass) : null;
+        const bass = event.bass ? parseNote(event.bass) : (event.bassPart && inheritedSlash) || root;
         const lhBass = (bassOctave + 1) * 12 + bass.chromatic + shift;
         const display = (note, midi) => shift ? pitchName(midi,key) : note.name.replace('#','♯').replace('b','♭');
         const {name} = harmonyName(event.chord,event.chartBass ?? event.bass,shift,key);
@@ -265,7 +268,10 @@ const Music = (() => {
             rh, lh, bassNotes, explicitLH:event.voicing?.lh !== undefined || event.lhInversion !== undefined,
             rhRoot:base, rhTechniqueRoot:rootAt(rhTechniqueOctave ?? event.octave),
             lhRoot, lhBass, third:qualities[event.chord.quality][1],
-            bassName:display(bass,lhBass), rootPc:mod(base,12), name
+            bassName:display(bass,lhBass), rootPc:mod(base,12), name,
+            ...(inheritedSlash && !event.bassPart && (!event.lh || event.lh === '@block') ? {
+                inheritedSlashBass:(bassOctave+1)*12+inheritedSlash.chromatic+shift
+            } : {})
         };
     }
 
@@ -520,7 +526,8 @@ const Music = (() => {
         for (const {part,event,sourceStart,arrangementRemaining} of sequence.slice(first-1,last)) {
             const localStart = sourceStart-rangeStart;
             const notes = eventNotes(event,lesson,stage.key);
-            if (event.voicing || event.lhInversion !== undefined || event.rhOctave !== undefined) validateKeyboard(notes,stage.key);
+            if (notes.inheritedSlashBass !== undefined || event.voicing || event.lhInversion !== undefined ||
+                event.rhOctave !== undefined) validateKeyboard(notes,stage.key);
             const changes = harmonyChanges(event);
             const repeats = chordRepeats(event,changes);
             const timeline = [{offset:0,chord:event.chord,bass:event.bass,chartBass:event.chartBass},...changes];
@@ -829,7 +836,8 @@ const Music = (() => {
                 const bass = lane === 'bass';
                 const hand = bass ? 'lh' : lane;
                 const rhythm = event.patterns[lane];
-                const voicing = bass ? event.bassNotes : event[hand];
+                const voicing = bass ? event.bassNotes :
+                    lane === 'lh' && !event.explicitLH && event.inheritedSlashBass !== undefined ? [] : event[hand];
                 const repeats = voicing?.length && (lane === 'rh' || (lane === 'lh' && event.explicitLH)) ?
                     (event.chordRepeats || []).map(offset => event.start+offset) : [];
                 const strikes = repeats.map((tick,i) =>
@@ -918,7 +926,23 @@ const Music = (() => {
             hit.end = replacement.tick;
             return true;
         });
-        const ordered = [...patternHits,...repeatHits,...figures,...(score.fills || [])].sort((a,b) => a.tick - b.tick);
+        const combined = [...patternHits,...repeatHits,...figures,...(score.fills || [])];
+        const inherited = events.filter(event => event.inheritedSlashBass !== undefined && event.patterns.lh?.id !== 'lh-silence');
+        if (inherited.length) {
+            const lifts = (score.pedal || []).filter(entry => entry.action === 'up');
+            const defaults = [];
+            for (const event of inherited) {
+                const {start,end,inheritedSlashBass:pitch} = event;
+                const soundsAtStart = hit => hit.tick <= start && (hit.tick === start || soundingEnd(score,hit,lifts) > start);
+                const samePitchClass = note => mod(note,12) === mod(pitch,12);
+                const occupied = combined.some(hit => hit.hand === 'lh' && soundsAtStart(hit) &&
+                    (hit.bassPart || hit.notes.some(note => note <= pitch || samePitchClass(note))));
+                const sameHeldBass = defaults.some(hit => soundsAtStart(hit) && samePitchClass(hit.notes[0]));
+                if (!occupied && !sameHeldBass) defaults.push({tick:start,end,notes:[pitch],hand:'lh',accent:false,bassPart:true});
+            }
+            combined.push(...defaults);
+        }
+        const ordered = combined.sort((a,b) => a.tick - b.tick);
         const attacks = new Map();
         for (const hit of ordered) {
             for (const [index,pitch] of hit.notes.entries()) {
@@ -942,6 +966,11 @@ const Music = (() => {
         });
     }
 
+    function soundingEnd(score,note,lifts) {
+        if (!pedalDownBefore(score,note.end)) return note.end;
+        return lifts[firstAtOrAfter(lifts,note.end)]?.tick ?? score.ticks;
+    }
+
     // Keep authored key releases in hits(). Only playback uses the damper release.
     function soundingHits(score) {
         if (score.playbackHits) return score.playbackHits;
@@ -949,9 +978,20 @@ const Music = (() => {
         if (!score.pedal?.length && !score.initialPedalDown) return notes;
         const lifts = (score.pedal || []).filter(entry => entry.action === 'up');
         return notes.map(note => {
-            if (!pedalDownBefore(score,note.end)) return note;
-            const soundEnd = lifts[firstAtOrAfter(lifts,note.end)]?.tick ?? score.ticks;
+            const soundEnd = soundingEnd(score,note,lifts);
             return soundEnd > note.end ? {...note,soundEnd} : note;
+        });
+    }
+
+    function slashBassWarnings(score) {
+        const slashes = score.harmonies.filter(harmony => !harmony.repeat && harmony.bass !== harmony.root);
+        if (!slashes.length) return [];
+        const hits = soundingHits(score);
+        return slashes.flatMap(({start,name,bass}) => {
+            const sounding = hits.filter(hit => hit.tick <= start && (hit.soundEnd ?? hit.end) > start);
+            if (!sounding.some(hit => hit.hand === 'lh')) return [];
+            const lowest = Math.min(...sounding.flatMap(hit => hit.notes));
+            return mod(lowest,12) === parseNote(bass).pc ? [] : [{tick:start,name,pitch:lowest}];
         });
     }
 
@@ -974,5 +1014,5 @@ const Music = (() => {
     }
 
     return {version,metres,units,qualities,allowances,copy,need,number,integer,get,parseNote,parseChord,parseChordSymbol,durationTicks,leftPitch,transpose,
-        pitchName,eventNotes,harmonyChanges,chordRepeats,resolveFigures,validateTechnique,techniqueFigures,parsePattern,rhythmEvents,compatible,stageDefaults,effectiveVariation,defaultRhythm,resolve,estimate,planStages,validateState,validationReport,hits,soundingHits,passage,pedalActions,sectionPedalActions,sectionTicks,spanTicks,fillHits,pedalDownBefore,onsetLabel,onsetFractions,validateChartLayout,validateChartHints};
+        pitchName,eventNotes,harmonyChanges,chordRepeats,resolveFigures,validateTechnique,techniqueFigures,parsePattern,rhythmEvents,compatible,stageDefaults,effectiveVariation,defaultRhythm,resolve,estimate,planStages,validateState,validationReport,hits,soundingHits,slashBassWarnings,passage,pedalActions,sectionPedalActions,sectionTicks,spanTicks,fillHits,pedalDownBefore,onsetLabel,onsetFractions,validateChartLayout,validateChartHints};
 })();

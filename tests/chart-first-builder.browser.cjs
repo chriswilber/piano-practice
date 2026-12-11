@@ -142,6 +142,7 @@ async function run() {
         await first.locator('[data-field=chord]').fill('Cadd9/E');
         await first.locator('[data-field=chord]').press('Tab');
         assert.match(await bar(0).textContent(),/Cadd9\/E/);
+        assert.match(await guide.textContent(),/Chart says\s+Cadd9\/E. Lowest sounding note is D₂/);
         await save();
         await open();
         const authored = await resolved();

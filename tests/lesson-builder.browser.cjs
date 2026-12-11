@@ -579,7 +579,7 @@ async function run() {
         assert.equal(authoredEvents[7].chord.quality,'add9');
         assert.equal(authoredEvents[7].ticks,192);
         assert.deepEqual(authoredEvents[8].chord,{root:'G',quality:''});
-        assert.equal(authoredEvents[8].bass,'B');
+        assert.equal(authoredEvents[8].chartBass,'B');
         assert.equal(authoredEvents[8].inversion,1);
         assert.equal(authoredEvents[8].phase,'continue');
         assert.equal(authoredEvents[8].ticks,192);

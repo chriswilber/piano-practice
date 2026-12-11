@@ -44,3 +44,9 @@ The chart-first browser test runs with `CHROMIUM_PATH` and `BUILDER_TEST_URL` se
 - Enter a slash symbol such as `G/B` in **Chord symbol**. The written bass is saved as optional `chartBass` and transposes with the harmony. Older lessons without the field retain their existing chart spelling. Editing **Bass** preserves that spelling. Set the actual bass pitch in **Bass**.
 - Choose **Add to bar → Chord repeat** and enter a beat or subdivision inside the preceding chord's duration. That chord can hold across several beats while its repeat marks trigger fresh attacks in each voiced chord hand. The repeat offsets follow the source chord and do not create additional chord spans or restart the bass pattern. You can remove an individual repeat from the chord detail.
 - For `Cadd9 / / Cmaj7` in 4/4, start the Cmaj7 on beat 4 and add repeats on beats 2 and 3 inside the Cadd9. The two slashes stay linked to the Cadd9 voicing. Chart-only legacy harmony changes require an authored chord change before adding a repeat under the new symbol.
+
+## Release 114 slash-bass playback
+
+A written slash such as `G/B` supplies B at the chord onset when the bass is inherited. The default uses the bass octave and is resolved at playback without adding an authored bass entry. Explicit bass pitches, rhythms and silence take precedence. A bass already sounding at the change can supply the inversion without a fresh bass attack.
+
+The playing guide compares the written slash with the lowest sounding pitch at the chord change, including key and pedal holds. It shows an advisory for a disagreement and plays the authored notes. Later passing notes and explicit silence do not trigger the advisory.

@@ -483,3 +483,41 @@ test('two explicit repeat slashes reattack both chord hands while a bass holds',
     span.chordRepeats = [96,96];
     assert.throws(() => M.resolve(stage,lesson,[]),/distinct onset/);
 });
+
+test('slash bass defaults at the chord onset and reports authored disagreement without changing playback', () => {
+    const {lesson,stage,span} = fixture();
+    delete span.harmonyChanges;
+    span.chord = {root:'G',quality:''};
+    span.bass = '';
+    span.chartBass = 'B';
+    span.bassOctave = 2;
+    span.voicing = {lh:[],rh:[55,59,62]};
+    span.lh = span.rh = '@block';
+    const resolve = () => M.resolve(stage,lesson,[]);
+    const left = score => serial(M.hits(score).filter(hit => hit.hand === 'lh').map(hit => [hit.tick,hit.notes]));
+    assert.deepEqual(left(resolve()),[[0,[47]]]);
+    assert.deepEqual(serial(M.slashBassWarnings(resolve())),[]);
+    span.bassPart = {notes:[40],rhythm:'@block'};
+    assert.deepEqual(left(resolve()),[[0,[40]]]);
+    assert.deepEqual(serial(M.slashBassWarnings(resolve())),[{tick:0,name:'G/B',pitch:40}]);
+    span.bassPart = {notes:[]};
+    assert.deepEqual(left(resolve()),[]);
+    assert.deepEqual(serial(M.slashBassWarnings(resolve())),[]);
+    delete span.bassPart;
+
+    const section = lesson.variations[0].sections[0];
+    section.events = [
+        {...span,chartBass:'',ticks:96,bassPart:{notes:[47],rhythm:'@block',ticks:192}},
+        {...span,ticks:288}
+    ];
+    section.fills = [{offset:144,hand:'LH',unit:'quaver',slots:[['E2']]}];
+    assert.deepEqual(left(resolve()),[[0,[47]],[144,[40]]]);
+    assert.deepEqual(serial(M.slashBassWarnings(resolve())),[]);
+    section.events[0].bassPart = {notes:[40],rhythm:'@block'};
+    section.pedalActions = [{offset:0,action:'down'},{offset:120,action:'up'}];
+    assert.deepEqual(left(resolve()),[[0,[40]],[144,[40]]]);
+    assert.deepEqual(serial(M.slashBassWarnings(resolve())),[{tick:96,name:'G/B',pitch:40}]);
+    section.pedalActions[1].offset = 96;
+    assert.deepEqual(left(resolve()),[[0,[40]],[96,[47]],[144,[40]]]);
+    assert.deepEqual(serial(M.slashBassWarnings(resolve())),[]);
+});
