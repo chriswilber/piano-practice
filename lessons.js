@@ -2868,6 +2868,7 @@ const Studio = (() => {
         let position = -count;
         let shownBar = editor.chartBar;
         let scrub;
+        let pointerControl;
         let notes;
         loop.checked = Boolean(editor.demoLoop);
         demo.disabled = restart.disabled = seek.disabled = loop.disabled = false;
@@ -3038,7 +3039,17 @@ const Studio = (() => {
                 const player = stopAudition();
                 if (player?.position >= 0) position = player.position % (to-from);
             }
-            const value = Number(control.value);
+            let value = control.valueAsNumber;
+            if (control === pointerControl) {
+                const {beat} = chart.score.metre;
+                const nearestBeat = Math.round(value/beat)*beat;
+                // Allow a small aiming margin for pointer input while keeping the keyboard tick-precise.
+                const tolerance = Math.min(beat/4,6*length/Math.max(1,control.clientWidth));
+                const min = control === rangeStart ? 0 : control === rangeEnd ? from+1 : from;
+                const max = control === rangeEnd ? length : to-1;
+                if (nearestBeat >= min && nearestBeat <= max && Math.abs(value-nearestBeat) <= tolerance)
+                    value = nearestBeat;
+            }
             const atStart = position <= 0 && !scrub.resume;
             const absolute = from+Math.max(0,position);
             if (control === rangeStart) from = Math.min(value,to-1);
@@ -3077,9 +3088,12 @@ const Studio = (() => {
         }
 
         for (const control of [seek,rangeStart,rangeEnd]) {
+            control.onpointerdown = () => { pointerControl = control; };
+            control.onpointerup = control.onlostpointercapture = () => { pointerControl = undefined; };
             control.oninput = () => updateScrub(control);
             control.onchange = () => {
                 if (!scrub) updateScrub(control);
+                pointerControl = undefined;
                 const {resume} = scrub;
                 stopScrub();
                 paint(Number(seek.value));
@@ -3091,6 +3105,7 @@ const Studio = (() => {
             };
             control.onpointercancel = () => {
                 if (scrub) control.onchange();
+                pointerControl = undefined;
             };
         }
         loop.onchange = () => {

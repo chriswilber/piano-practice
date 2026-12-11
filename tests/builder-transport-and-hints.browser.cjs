@@ -215,8 +215,11 @@ async function run() {
             await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:to,y}]});
             await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
         };
-        await dragHandle(track.x+12,track.x+track.width/4,track.y+track.height/2-13);
-        assert(Number(await startHandle.inputValue()) > 100);
+        const beatThree = track.x+12+(track.width-24)*192/960;
+        await dragHandle(track.x+12,beatThree+3,track.y+track.height/2-13);
+        assert.equal(await startHandle.inputValue(),'192');
+        await startHandle.press('ArrowRight');
+        assert.equal(await startHandle.inputValue(),'193');
         await dragHandle(track.x+track.width-12,track.x+track.width*2/3,track.y+track.height/2+13);
         assert(Number(await endHandle.inputValue()) < 700);
         const [rangeFrom,rangeTo] = await Promise.all([startHandle.inputValue(),endHandle.inputValue()]);
