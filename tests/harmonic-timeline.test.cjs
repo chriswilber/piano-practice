@@ -10,7 +10,7 @@ const {Music:M,ContentLibrary:C,ChordChart:Chart} = vm.runInNewContext(
     '\nconst esc = value => String(value); ({Music,ContentLibrary,ChordChart})'
 );
 const serial = value => JSON.parse(JSON.stringify(value));
-const bundle = () => JSON.parse(read('content/studio-v1.json'));
+const bundle = () => JSON.parse(read('tests/fixtures/previous-starter.json'));
 const fixture = () => {
     const lesson = bundle().lessons.find(item => item.id === 'lesson-harmonic-timeline');
     const section = lesson.variations[0].sections[0];

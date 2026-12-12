@@ -12,7 +12,7 @@ async function run() {
         await page.goto(process.env.BUILDER_TEST_URL || 'http://localhost:8766');
         const name = 'Builder transport and hint fixture';
         await page.evaluate(async name => {
-            const library = await fetch('./content/studio-v1.json').then(response => response.json());
+            const library = await fetch('./tests/fixtures/previous-starter.json').then(response => response.json());
             const lesson = library.lessons.find(lesson => lesson.id === 'lesson-harmonic-timeline');
             const section = lesson.variations[0].sections[0];
             const base = section.events[0];

@@ -12,7 +12,7 @@ async function run() {
         await page.goto(process.env.BUILDER_TEST_URL || 'http://localhost:8766');
         const name = 'Chart-first timing fixture';
         await page.evaluate(async name => {
-            const starter = await fetch('./content/studio-v1.json').then(response => response.json());
+            const starter = await fetch('./tests/fixtures/previous-starter.json').then(response => response.json());
             const lesson = starter.lessons.find(lesson => lesson.id === 'lesson-harmonic-timeline');
             const section = lesson.variations[0].sections[0];
             const base = section.events[0];

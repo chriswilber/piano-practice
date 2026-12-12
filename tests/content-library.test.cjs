@@ -8,7 +8,7 @@ const read = file => fs.readFileSync(path.join(__dirname,'..',file),'utf8');
 const {Music,ContentLibrary} = vm.runInNewContext(
     read('music.js') + '\n' + read('content-library.js') + '\n({Music,ContentLibrary})'
 );
-const starter = () => JSON.parse(read('content/studio-v1.json'));
+const starter = () => JSON.parse(read('tests/fixtures/previous-starter.json'));
 const element = (state,kind,id) => state[kind].find(item => item.id === id);
 
 test('legacy exercises and weekly snapshots migrate without changing recorded history', () => {

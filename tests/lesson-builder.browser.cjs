@@ -15,7 +15,7 @@ async function run() {
         await page.goto(url);
         await page.evaluate(async () => {
             await (await document.fonts.ready);
-            const bundle = await fetch('./content/studio-v1.json').then(response=>response.json());
+            const bundle = await fetch('./tests/fixtures/previous-starter.json').then(response=>response.json());
             const template = Music.copy(bundle.lessons.find(lesson=>lesson.id === 'lesson-harmonic-timeline'));
             const variation = template.variations[0];
             const part = variation.sections[0];

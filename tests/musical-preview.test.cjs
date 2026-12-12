@@ -8,7 +8,7 @@ const read = file => fs.readFileSync(path.join(__dirname,'..',file),'utf8');
 const Music = vm.runInNewContext(read('music.js') + '\nMusic');
 
 test('a passage inherits resolved rhythm phase, held notes and timed figures', () => {
-    const bundle = JSON.parse(read('content/studio-v1.json'));
+    const bundle = JSON.parse(read('tests/fixtures/previous-starter.json'));
     const lesson = bundle.lessons.find(item => item.id === 'lesson-six-eight');
     const events = lesson.variations[0].sections[0].events;
     events[0].ticks = 72;

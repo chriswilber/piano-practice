@@ -14,7 +14,7 @@ async function run() {
         await page.evaluate(async () => {
             const rhythm = (id,hand,unit,notation) => ({id,name:id,description:'',hand,metre:'4/4',
                 unit,notation,bars:1,sizes:[],accents:[],archived:false});
-            const starter = await fetch('./content/studio-v1.json').then(response => response.json());
+            const starter = await fetch('./tests/fixtures/previous-starter.json').then(response => response.json());
             const rhythms = [...data.music.rhythms,
                 ...starter.rhythms.filter(rhythm => ['lh-highest-offbeat','rh-all-each-beat'].includes(rhythm.id)),
                 rhythm('Alternate LH notes','LH','crotchet','1 2 (1+2) .'),

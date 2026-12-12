@@ -28,8 +28,9 @@ Home is the launcher. Open a dedicated module and use Home to change tasks. An u
 
 ## Build a lesson and plan
 
-1. Open **Lesson library**. If you imported the starter material, try **Classic
-   Ballad Progression**, the example song, or the 6/8 exercise. Choose **New lesson** to write an
+1. Open **Lesson library**. If you imported the starter material, start with
+   **Build major and minor triads**, then try **Keep common notes in chord changes** and
+   **Build an accompaniment pulse**. Choose **New lesson** to write an
    exercise or song, or create a timed lesson with written instructions.
 2. In a structured lesson, set the key, metre, tempo, and count-in. Add
    voicing variations and sections, then enter chords in order. Give each
@@ -144,10 +145,10 @@ For older lesson exports, see [Converting lessons to v4](docs/LESSON-CONVERSION-
 For authoring outside the app, start with the [example content file](example-content.json)
 and use the [content schema](content-schema.json) for field names.
 The app also checks musical compatibility and references when importing.
-A fresh install starts with an empty library. To add the original exercises and
-other supplied material, download the [optional starter JSON](content/studio-v1.json)
-and import it under **Data & review**. The app saves imported material locally
-for subsequent sessions and offline use.
+A fresh install starts with an empty library. Choose **Import optional starter material** under **Import into library**
+to preview eight lessons, eight rhythms and two techniques. You can also import
+the [starter JSON](content/studio-v1.json) from a file. The app saves imported
+material locally for subsequent sessions and offline use.
 The example includes a song with changing accompaniment and a slash-chord
 plan. The slash-chord example plays G/B and D/F♯ for two beats each, then
 offers a transposed voicing stage, a passing bass note, and a four-bar D chord.
