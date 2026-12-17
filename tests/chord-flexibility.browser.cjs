@@ -93,8 +93,9 @@ async function run() {
         assert.equal(await chord(1).locator('[data-field=amount]').inputValue(),'2');
         assert.equal(await onset.inputValue(),'4');
         assert.match(await chord(1).locator('[data-event-label]').textContent(),/Beat 4/);
-        const bassRow = index => page.locator(`#barBassItems [data-bass-event="${index}"]`);
+        const bassRow = index => page.locator(`#barMusicItems [data-bass-event="${index}"]`);
         const openBass = async index => {
+            await openChord(index);
             const row = bassRow(index);
             if (!(await row.evaluate(node => node.open))) await row.locator('summary').click();
         };
@@ -167,7 +168,7 @@ async function run() {
         await field(0,'instructions').fill('D4 may be omitted on beats 2 and 3 if the pedal carries it.');
         const addMusic = page.locator('#barAddChord');
         await addMusic.locator('summary').click();
-        assert.deepEqual(await addMusic.locator('#barAddTarget option').allTextContents(),['Beat 1 · Chord Cadd9 · EGD','Beat 4 · Chord Cmaj7 · EGB']);
+        assert.deepEqual(await addMusic.locator('#barAddTarget option').allTextContents(),['Beat 1 · Cadd9','Beat 4 · Cmaj7']);
         assert(await action('bar-add-music:technique').isHidden());
         await addMusic.getByRole('combobox',{name:'What to add'}).selectOption('technique');
         assert(await action('event-insert').isHidden());
@@ -216,7 +217,7 @@ async function run() {
         const fillSummary = fillRow.locator('summary');
         assert.equal(await fillSummary.textContent(),'Beat 4 · Fill · Right hand');
         assert.deepEqual(await page.locator('#barMusicItems > details:visible > summary').allTextContents(),
-            ['Beat 1 · Chord F · CF']);
+            ['Beat 1 · F']);
         await fillSummary.click();
         assert(await page.locator('#fillStart').isHidden());
         await fillSummary.click();

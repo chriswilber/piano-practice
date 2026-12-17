@@ -40,9 +40,9 @@ Home is the launcher. Open a dedicated module and use Home to change tasks. An u
    In **Accompaniment and voicing**, choose a preset, **Explicit notes**, or
    **No notes** for each hand. Enter pitches with octaves, such as `F#4 A4 C5`.
 3. Assign each hand a rhythm. Use **Rhythm library** to create or preview patterns.
-   Enter one event per subdivision. `*` plays all the notes, `(1+2)` plays
-   the two lowest notes together, `–` sustains, and `.` rests. Left-hand bass
-   presets use `B` for bass, `R` for root, `F` for fifth, `T` for third and
+   Choose a subdivision and slot count, then set each slot to Play, Hold or Rest.
+   A Play slot with no note selector plays the whole voicing. `(1+2)` plays the two
+   lowest notes together. Left-hand bass presets use `B` for bass, `R` for root, `F` for fifth, `T` for third and
    `O` for the octave above the bass.
 4. Give the lesson default practice stages and preview them. In **Practice
    planner**, add the lesson with its default stages, then choose the

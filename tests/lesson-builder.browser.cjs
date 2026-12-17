@@ -135,7 +135,7 @@ async function run() {
         const issue = openingChord.locator('[data-chord-error]');
         const previewSummary = () => preview.locator('[data-chord-summary]').textContent();
         await expandChord(openingChord);
-        await openingChord.getByText('Voicing and timing',{exact:true}).click();
+        await openingChord.getByText('Chord voicing and timing',{exact:true}).click();
         const initialSummary = await previewSummary();
         assert.match(initialSummary,/Cadd9.*Bar 1, beat 1/s);
         await fields.locator('[data-field=inversion]').selectOption('1');
@@ -382,7 +382,7 @@ async function run() {
         delete reviewHint.basis;
         assert.deepEqual(reviewed,editedBundle.lessons[0],'review should only update the wording fingerprint');
         await secondBar.click();
-        const secondBarAccompaniment = page.locator('[data-event="1"]').getByText('Voicing and timing',{exact:true});
+        const secondBarAccompaniment = page.locator('[data-event="1"]').getByText('Chord voicing and timing',{exact:true});
         await expandChord(page.locator('[data-event="1"]'));
         await secondBarAccompaniment.click();
         await page.locator('[data-lesson-rhythm="event-1:lh"]').selectOption('lh-octave');
@@ -484,7 +484,7 @@ async function run() {
         }
         const openingPicker = chord.locator('[data-chord-picker=chord]');
         const symbol = openingPicker.getByRole('combobox');
-        const accompaniment = chord.getByText('Voicing and timing',{exact:true});
+        const accompaniment = chord.getByText('Chord voicing and timing',{exact:true});
         const initialTop = await accompaniment.evaluate(summary => summary.getBoundingClientRect().top+scrollY);
         await symbol.fill('C');
         assert(await openingPicker.getByRole('option',{name:'Cadd9',exact:true}).isVisible());
@@ -507,7 +507,7 @@ async function run() {
         assert.equal(await defaultRhythm.inputValue(),existingRhythm);
         assert.equal(await page.locator('#editorChartBody [data-chart-bar]').count(),8);
 
-        await chord.getByText('Voicing and timing',{exact:true}).click();
+        await chord.getByText('Chord voicing and timing',{exact:true}).click();
         const override = chord.locator('[data-lesson-rhythm="event-7:lh"]');
         const leftVoicing = chord.getByRole('combobox',{name:'Left-hand voicing',exact:true});
         const rightVoicing = chord.getByRole('combobox',{name:'Right-hand voicing',exact:true});
@@ -564,7 +564,7 @@ async function run() {
         assert.equal(await page.locator('#editorChartBody [data-chart-bar]').count(),8);
         const nextChord = page.locator('#partForm [data-event="8"]');
         assert.equal(await page.locator('#partForm [data-event]:visible').count(),2);
-        assert.match(await nextChord.locator('[data-event-label]').textContent(),/^Beat 3 · Chord G\/B/);
+        assert.match(await nextChord.locator('[data-event-label]').textContent(),/^Beat 3 · G\/B/);
         assert(await nextChord.locator('[data-chord-accompaniment][open]').isVisible());
         assert(await nextChord.locator('[data-field=chord]').evaluate(input=>input===document.activeElement));
         await nextChord.getByRole('combobox',{name:'Right-hand voicing'}).selectOption('1');

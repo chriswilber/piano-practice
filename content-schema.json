@@ -138,10 +138,10 @@
             "metre",
             "unit",
             "notation",
-            "bars",
             "accents",
             "sizes"
           ],
+          "anyOf": [{"required": ["slots"]}, {"required": ["bars"]}],
           "properties": {
             "hand": {
               "enum": [
@@ -175,6 +175,11 @@
             },
             "holdToChordEnd": {
               "type": "boolean"
+            },
+            "slots": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 512
             },
             "bars": {
               "type": "integer",
