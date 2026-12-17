@@ -81,7 +81,8 @@ async function run() {
         const bass = page.locator('[data-bass-event="0"]');
         assert.equal(await bass.locator('[data-field=bassLength]').inputValue(),'4');
         const first = page.locator('[data-event="0"]');
-        await first.locator('[data-event-label]').tap();
+        assert(await first.evaluate(row => row.open));
+        assert.equal(await first.locator('[data-bass-event]').count(),1);
         await first.locator('[data-chord-accompaniment] summary').tap();
         await first.locator('[data-field=pitches]').fill('G3 E4 A4');
         await first.locator('[data-field=pitches]').press('Tab');
@@ -133,6 +134,7 @@ async function run() {
         assert.deepEqual(afterChordEdit.pedal,initial.pedal);
 
         await open();
+        await first.locator('[data-event-label]').tap();
         await bass.locator('summary').tap();
         await bass.locator('[data-field=bassNotes]').fill('D2');
         await save();

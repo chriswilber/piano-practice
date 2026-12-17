@@ -12,6 +12,19 @@ async function run() {
         await page.goto(process.env.BUILDER_TEST_URL || 'http://localhost:8766');
         const action = name => page.locator('button[data-action="'+name+'"]:visible');
         const field = name => page.locator('#studioFields [data-field="'+name+'"]:visible');
+        const enterSlots = async pattern => {
+            const tokens = pattern.split(' ');
+            await field('slots').fill(String(tokens.length));
+            await field('slots').press('Tab');
+            const slots = page.locator('[data-rhythm-slot]');
+            assert.equal(await slots.count(),tokens.length);
+            for (const [index,token] of tokens.entries()) {
+                const slot = slots.nth(index);
+                const action = token === '.' ? 'rest' : token === '–' ? 'hold' : 'play';
+                await slot.locator('[data-field="slotAction"]').selectOption(action);
+                if (action === 'play') await slot.locator('[data-field="slotNotes"]').fill(token === '*' ? '' : token);
+            }
+        };
         const saved = () => page.evaluate(()=>structuredClone(data.music));
         const preview = page.locator('#studioPreview');
         const chooseInstrument = name => page.evaluate(kind => localStorage.setItem('piano-studio:instrument',kind),name);
@@ -65,24 +78,40 @@ async function run() {
         await field('hand').selectOption('LH');
         await field('unit').selectOption('quaver');
         await field('previewChord').fill('F');
-        await field('notation').fill('. X . F . F – –');
+        await enterSlots('. X . F . F – –');
         await action('preview').click();
         assert.match(await page.locator('#studioMessage').textContent(),/Invalid left-hand event: X/);
         assert.equal(await preview.locator('#studioPlayer').count(),0);
-        await field('notation').fill(fifth);
+        await enterSlots(fifth);
         await expectPreview('synth',leftNotes);
         assert(!(await saved()).rhythms.some(rhythm=>rhythm.notation===fifth),'preview must not save an unnamed rhythm');
         await field('name').fill('Original left hand');
-        await field('notation').fill('. B . B . B – –');
+        await enterSlots('. B . B . B – –');
         await action('save-exit').click();
         await action('new').click();
         await field('name').fill('Original right hand');
         await field('unit').selectOption('quaver');
         await field('previewChord').fill('F');
-        await field('notation').fill(arpeggio);
+        await enterSlots(arpeggio);
         await expectPreview('grand',rightNotes);
-        await field('notation').fill('L . L . L – – –');
+        await enterSlots('L . L . L – – –');
         await action('save-exit').click();
+        for (const [hand,pattern,expected] of [
+            ['LH','B B . B',[[53,0,.5],[53,.5,.5],[53,1.5,.5]]],
+            ['RH','. . * –',[[65,1,1],[69,1,1],[72,1,1]]]
+        ]) {
+            await action('new').click();
+            await field('name').fill('Half bar '+hand);
+            await field('hand').selectOption(hand);
+            await field('unit').selectOption('quaver');
+            await field('previewChord').fill('F');
+            await enterSlots(pattern);
+            await expectPreview('synth',expected);
+            await action('save-exit').click();
+            const rhythm = (await saved()).rhythms.find(item => item.name === 'Half bar '+hand);
+            assert.equal(rhythm.slots,4);
+            assert.equal(rhythm.notation,pattern);
+        }
         const before = await saved();
         const originals = before.rhythms.filter(rhythm=>rhythm.name.startsWith('Original'));
 
@@ -103,10 +132,7 @@ async function run() {
         await field('name').fill('Octave on three offbeats');
         await field('hand').selectOption('LH');
         await field('unit').selectOption('quaver');
-        await field('notation').fill('. O . O . O');
-        await action('save').click();
-        assert.match(await page.locator('#studioMessage').textContent(),/has 6 events and needs 8/);
-        await field('notation').fill('. O . O . O . .');
+        await enterSlots('. O . O');
         await action('save-exit').click();
         assert.match(await page.locator('#studioMessage').textContent(),/Choose Right hand/);
         assert(!(await saved()).rhythms.some(rhythm=>rhythm.name==='Octave on three offbeats'));
@@ -114,7 +140,7 @@ async function run() {
         await page.locator('[data-lesson-rhythm="event-0:lh"]').selectOption({label:'Create new rhythm…'});
         await field('name').fill('Octave on three offbeats');
         await field('unit').selectOption('quaver');
-        await field('notation').fill('. O . O . O . .');
+        await enterSlots('. O . O . O . .');
         await action('save-exit').click();
         const octave = (await saved()).rhythms.find(rhythm=>rhythm.name==='Octave on three offbeats');
         assert(octave);
@@ -127,7 +153,7 @@ async function run() {
             const entry = page.locator('.library-list article').filter({has:page.getByRole('heading',{name,exact:true})});
             await entry.getByRole('button',{name:'Copy',exact:true}).click();
             assert.equal(await field('name').inputValue(),name+' (copy)');
-            await field('notation').fill(notation);
+            await enterSlots(notation);
             await field('previewChord').fill('F');
             await expectPreview(instrument,notes);
             assert.deepEqual((await saved()).rhythms.filter(rhythm=>rhythm.name.startsWith('Original')&&!rhythm.name.endsWith('(copy)')),originals);

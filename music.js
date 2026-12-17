@@ -397,11 +397,18 @@ const Music = (() => {
         need(object(rhythm) && label(rhythm.id) && label(rhythm.name) && ['LH','RH'].includes(rhythm.hand), 'Give the rhythm a name and hand.');
         if (rhythm.id === 'lh-silence') return [];
         need(rhythm.holdToChordEnd === undefined || typeof rhythm.holdToChordEnd === 'boolean', rhythm.name + ': invalid chord hold setting.');
-        need(owns(metres,rhythm.metre) && owns(units,rhythm.unit) && integer(rhythm.bars,1,32),
-            rhythm.name + ': specify metre, subdivision and 1–32 bars.');
+        need(owns(metres,rhythm.metre) && owns(units,rhythm.unit),
+            rhythm.name + ': specify a metre and subdivision.');
+        const slotsPerBar = metres[rhythm.metre].bar / units[rhythm.unit];
+        let slots = rhythm.slots;
+        if (slots === undefined) {
+            need(integer(rhythm.bars,1,32), rhythm.name + ': specify 1–32 bars.');
+            slots = slotsPerBar * rhythm.bars;
+            need(Number.isInteger(slots), rhythm.name + ': choose a subdivision that fits evenly in this metre and pattern length.');
+        }
+        need(integer(slots,1,32*slotsPerBar),
+            rhythm.name + ': specify between 1 and ' + Math.floor(32*slotsPerBar) + ' slots.');
         const events = parsePattern(rhythm.notation,rhythm.hand);
-        const slots = metres[rhythm.metre].bar * rhythm.bars / units[rhythm.unit];
-        need(Number.isInteger(slots), rhythm.name + ': choose a subdivision that fits evenly in this metre and pattern length.');
         need(events.length === slots,
             rhythm.name + ': the pattern has ' + events.length + ' events and needs ' + slots +
             '. Use a dot for each rest.');

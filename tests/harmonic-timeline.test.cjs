@@ -521,3 +521,21 @@ test('slash bass defaults at the chord onset and reports authored disagreement w
     assert.deepEqual(left(resolve()),[[0,[40]],[96,[47]],[144,[40]]]);
     assert.deepEqual(serial(M.slashBassWarnings(resolve())),[]);
 });
+
+test('four quaver slots restart with a chord on beat 3 in 4/4', () => {
+    const {lesson,stage,span} = fixture();
+    const {harmonyChanges,...base} = span;
+    const opening = {...base,ticks:192};
+    const second = {...base,chord:{root:'F',quality:''},bass:'C',chartBass:'C',
+        ticks:192,phase:'restart',lh:'half-bass',rh:'half-chord'};
+    lesson.variations[0].sections[0].events = [opening,second];
+    const common = {metre:'4/4',unit:'quaver',slots:4,accents:[],sizes:[]};
+    const rhythms = [
+        {...common,id:'half-bass',name:'Half-bar bass',hand:'LH',notation:'B B . B'},
+        {...common,id:'half-chord',name:'Half-bar chord',hand:'RH',notation:'. . * –'}
+    ];
+    const score = M.resolve({...stage,mode:'authored'},lesson,rhythms);
+    const secondHalf = M.hits(score).filter(hit => hit.tick >= 192);
+    assert.deepEqual(serial(secondHalf.map(({hand,tick,end}) => [hand,tick,end])),
+        [['lh',192,240],['lh',240,288],['rh',288,384],['lh',336,384]]);
+});
