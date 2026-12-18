@@ -563,6 +563,8 @@ const Studio = (() => {
             ${presentation ? '' : arrangementSettings(variation)}
             <div id="builderSectionControls">${builderSectionControls(variation,part,presentation)}</div>
             <div id="editorChart">
+                ${variation.sections.length > 1 ? `<label class="studio-check"><input type="checkbox" id="builderWholeArrangement"
+                    ${editor.wholeArrangement ? 'checked' : ''}> Whole arrangement</label>` : ''}
                 <div id="editorChartBody"><div class="chart-lines"></div></div>
                 <p id="builderChartError" role="alert"></p>
             </div>
@@ -1806,6 +1808,13 @@ const Studio = (() => {
             }
             if (event.target.dataset.field === 'slotAction')
                 event.target.closest('[data-rhythm-slot]').querySelector('[data-play-notes]').hidden = event.target.value !== 'play';
+            if (event.target.id === 'builderWholeArrangement') {
+                const chartTop = $('editorChart').getBoundingClientRect().top;
+                editor.wholeArrangement = event.target.checked;
+                renderBuilderChart(editor.chartValid ? editor.liveChart : editor.fallbackChart);
+                keepBuilderChartPosition(chartTop);
+                return;
+            }
             if (event.target.id === 'builderPreviewTempo') {
                 editor.previewTempo = event.target.value;
                 return updateChartEditor(true);
@@ -2217,6 +2226,30 @@ const Studio = (() => {
         if (window.scrollY !== scrollTop) window.scrollTo(0,scrollTop);
     }
 
+    function renderBuilderChart(chart, timeline = editorTimeline()) {
+        const host = $('editorChartBody');
+        const {sections,barCount,metre} = timeline;
+        const section = sections[editor.part];
+        const scoped = section && !editor.wholeArrangement;
+        const first = scoped ? Math.floor(section.start/metre.bar) : 0;
+        const end = scoped ? Math.min(barCount,Math.ceil(section.end/metre.bar)) : barCount;
+        const lines = host.querySelector('.chart-lines');
+        const markup = chart ? ChordChart.markup(chart,true,first,end) :
+            Array.from({length:Math.max(0,end-first)},(_,offset) => {
+                const index = first+offset;
+                return `<button type="button" class="alt" data-chart-bar="${index}">Bar ${index+1}</button>`;
+            }).join(' ');
+        if (editor.chartMarkup?.lines !== lines || editor.chartMarkup.markup !== markup) {
+            lines.innerHTML = markup;
+            editor.chartMarkup = {lines,markup};
+        }
+        markEditorBars(host);
+        const range = $('builderTimeline');
+        if (chart && range) paintPassage(host,chart.measures,
+            Number(range.querySelector('[data-demo-start]').value),
+            Number(range.querySelector('[data-demo-end]').value),metre.bar);
+    }
+
     function updateChartEditor(keepControls = false) {
         const host = $('editorChartBody');
         if (!host) return;
@@ -2239,13 +2272,8 @@ const Studio = (() => {
                 errorNode.textContent = message;
                 if (action) errorNode.insertAdjacentHTML('beforeend',' ' + button('Edit this rhythm',action,true));
             }
-            if (!host.querySelector('[data-chart-bar]') ||
-                host.querySelectorAll('[data-chart-bar]').length !== score.barCount) {
-                editor.chartMarkup = undefined;
-                host.querySelector('.chart-lines').innerHTML = previous ? ChordChart.markup(previous,true) :
-                    Array.from({length:score.barCount},(_,index) =>
-                        `<button type="button" class="alt" data-chart-bar="${index}">Bar ${index+1}</button>`).join(' ');
-            }
+            editor.fallbackChart = previous;
+            renderBuilderChart(previous,score);
             if (editor.area !== 'presentation' && !host.querySelector('[data-action="builder-bar:delete"]'))
                 host.insertAdjacentHTML('beforeend',barOperations());
             if (!$('builderTimeline')) host.querySelector('.chart-lines').insertAdjacentHTML('afterend',passageTimeline('builderTimeline'));
@@ -2314,13 +2342,7 @@ const Studio = (() => {
             tempo.innerHTML = options(chart.tempos,chart.previewTempo);
         }
         tempo.value = chart.previewTempo;
-        const lines = host.querySelector('.chart-lines');
-        const markup = ChordChart.markup(chart,true);
-        if (editor.chartMarkup?.lines !== lines || editor.chartMarkup.markup !== markup) {
-            lines.innerHTML = markup;
-            editor.chartMarkup = {lines,markup};
-        }
-        markEditorBars(host);
+        renderBuilderChart(chart);
         $('builderGuidance').hidden = false;
         ChordChart.prepareGuidance(chart,!presentation);
         chart.bassWarnings = M.slashBassWarnings(chart.score);
@@ -2348,6 +2370,7 @@ const Studio = (() => {
             initialiseBarEditor();
             updateChordPreviews();
             refreshTimedNotes();
+            if (!editor.wholeArrangement) renderBuilderChart(chart);
         }
         const fills = $('barFills');
         for (const row of fills.querySelectorAll('[data-existing-fill][open]')) row.open = false;

@@ -215,13 +215,14 @@ const ChordChart = (() => {
         return {score,key,measures,hints,rhythm};
     }
 
-    function markup(chart, interactive = false) {
+    function markup(chart, interactive = false, firstBar = 0, endBar = chart.measures.length) {
         const lines = [];
         let line;
         let lineEnd = 0;
-        for (const [index,measure] of chart.measures.entries()) {
+        for (let index = firstBar; index < endBar; index++) {
+            const measure = chart.measures[index];
             if (!line || index === lineEnd || measure.lineBreak) {
-                const upcoming = chart.measures.slice(index+1,index+9).findIndex(bar => bar.lineBreak);
+                const upcoming = chart.measures.slice(index+1,Math.min(index+9,endBar)).findIndex(bar => bar.lineBreak);
                 lineEnd = index + (upcoming < 0 ? 4 : upcoming+1);
                 line = [];
                 lines.push(line);

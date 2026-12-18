@@ -572,3 +572,17 @@ test('left-hand rhythm hints include bass accompaniment when the chord hand is s
     const chart = Chart.make(M.resolve(stage,lesson,[bass]),variation,lesson.key);
     assert.match(Chart.markup(chart),/LH on 3, 3&(?:amp;)?, 4&(?:amp;)?</);
 });
+
+test('a section chart preserves arrangement bar indices and labels', () => {
+    const {lesson,stage,span} = fixture();
+    const variation = lesson.variations[0];
+    const section = variation.sections[0];
+    const chord = {...span,ticks:384,harmonyChanges:[]};
+    section.events = [chord];
+    variation.sections.push({...section,id:'bridge',name:'Bridge',events:[chord,chord]});
+    const chart = Chart.make(M.resolve(stage,lesson,[]),variation,lesson.key);
+    const scoped = Chart.markup(chart,true,1,3);
+    assert.deepEqual([...scoped.matchAll(/data-chart-bar="(\d+)"/g)].map(match => match[1]),['1','2']);
+    assert.match(scoped,/aria-label="Bar 2,/);
+    assert.match(scoped,/aria-label="Bar 3,/);
+});

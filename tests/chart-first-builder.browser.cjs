@@ -197,6 +197,27 @@ async function run() {
         const extended = await resolved();
         assert.deepEqual(extended.events.map(event => event.ticks),[192,192,96,96,96,384]);
         assert.deepEqual(extended.pedal,authored.pedal);
+        await open();
+        await page.locator('#builderSection').selectOption('@new');
+        const whole = page.getByRole('checkbox',{name:'Whole arrangement'});
+        const chartBars = page.locator('#editorChartBody [data-chart-bar]');
+        assert.equal(await whole.isChecked(),false);
+        const scopedBars = await chartBars.evaluateAll(bars => bars.map(bar => bar.dataset.chartBar));
+        const currentBar = page.locator('#editorChartBody [aria-current="true"][data-chart-bar]');
+        const originalIndex = await currentBar.getAttribute('data-chart-bar');
+        assert.ok(Number(originalIndex) > 0,'section view retains arrangement bar numbers');
+        const start = page.getByRole('slider',{name:'Preview start'});
+        const end = page.getByRole('slider',{name:'Preview end'});
+        await end.press('ArrowLeft');
+        const range = [await start.inputValue(),await end.inputValue()];
+        await whole.check();
+        assert.ok(await chartBars.count() > scopedBars.length);
+        assert.equal(await currentBar.getAttribute('data-chart-bar'),originalIndex);
+        assert.deepEqual([await start.inputValue(),await end.inputValue()],range);
+        await whole.uncheck();
+        assert.deepEqual(await chartBars.evaluateAll(bars => bars.map(bar => bar.dataset.chartBar)),scopedBars);
+        assert.equal(await currentBar.getAttribute('data-chart-bar'),originalIndex);
+        assert.deepEqual([await start.inputValue(),await end.inputValue()],range);
         assert.deepEqual(errors,[]);
         console.log('Chart-first builder passed at 768 × 1024 with touch enabled.');
     } finally {
