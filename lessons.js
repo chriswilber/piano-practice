@@ -21,7 +21,10 @@ const Studio = (() => {
         if (use) { const item = M.get(current()[ctx.kind] || [],ctx.selected); M.need(item && ctx.compatible(item),'Choose a compatible resource.'); ctx.apply(item); }
         contexts.pop(); editor = ctx.parent; draw();
         if (ctx.returnTo) {
-            const select = $('studioFields').querySelector('[data-lesson-rhythm="'+ctx.returnTo+'"]');
+            const [scope] = ctx.returnTo.split(':');
+            const select = $('studioFields').querySelector(scope.startsWith('bass-') ?
+                '[data-event="'+scope.slice(5)+'"] [data-field="bassRhythm"]' :
+                '[data-lesson-rhythm="'+ctx.returnTo+'"]');
             for (let ancestor = select?.parentElement; ancestor; ancestor = ancestor.parentElement) {
                 if (ancestor.matches('details')) ancestor.open = true;
             }
@@ -462,35 +465,65 @@ const Studio = (() => {
             ${item[field].includes(pattern.id) ? 'selected' : ''}>${esc(pattern.name)}${pattern.archived ? ' (archived)' : ''}</option>`).join('');
     }
 
-    function changeLessonRhythm(control) {
-        const [scope,hand] = control.dataset.lessonRhythm.split(':');
-        const binding = lessonRhythmBinding(scope,hand);
-        const metre = editor.item.metre;
-        const prepare = rhythm => {
+    function prepareLessonRhythm(metre,hand) {
+        return rhythm => {
             rhythm.hand = hand.toUpperCase();
             rhythm.metre = metre;
             rhythm.unit = metre === '6/8' ? 'quaver' : 'crotchet';
             rhythm.notation = Array(M.metres[metre].bar / M.units[rhythm.unit]).fill('*').join(' ');
             rhythm.sizes = [];
         };
+    }
+
+    function createLessonRhythm(prepare,returnTo,compatible,apply) {
+        const item = newItem('rhythms');
+        prepare(item);
+        contexts.push({kind:'rhythms',parent:editor,scroll:window.scrollY,applyOnSave:true,returnTo,compatible,apply});
+        openEditor('rhythms',item);
+        window.scrollTo(0,0);
+    }
+
+    function changeLessonRhythm(control) {
+        const [scope,hand] = control.dataset.lessonRhythm.split(':');
+        const binding = lessonRhythmBinding(scope,hand);
+        const prepare = prepareLessonRhythm(editor.item.metre,hand);
         const selected = control.selectedOptions[0];
         if (selected?.hasAttribute('data-browse-rhythm')) {
             return selectResource('rhythms',binding.value,pattern => !pattern.archived && binding.fits(pattern),
                 pattern => binding.apply(pattern?.id || ''),prepare,control.dataset.lessonRhythm);
         }
-        if (selected?.hasAttribute('data-create-rhythm')) {
-            const item = newItem('rhythms');
-            prepare(item);
-            contexts.push({kind:'rhythms',parent:editor,scroll:window.scrollY,applyOnSave:true,
-                returnTo:control.dataset.lessonRhythm,compatible:binding.fits,apply:binding.apply});
-            openEditor('rhythms',item);
-            window.scrollTo(0,0);
-            return;
-        }
+        if (selected?.hasAttribute('data-create-rhythm'))
+            return createLessonRhythm(prepare,control.dataset.lessonRhythm,binding.fits,binding.apply);
         binding.apply(control.value);
         refreshLessonRhythmOptions();
         refreshRhythmPermissionList(hand);
         updateEstimate();
+    }
+
+    function createBassRhythm(control) {
+        const {item,variation,part} = editor;
+        const arrangement = item.variations[variation];
+        const index = Number(control.closest('[data-event]').dataset.event);
+        const event = arrangement.sections[part].events[index];
+        try {
+            const chord = cleanEvent({...M.copy(event),rawBassRhythm:'@block'},item);
+            M.need(bassMode(chord) !== 'rest','Choose a bass voicing before creating a bass rhythm.');
+            const {bassNotes,rootPc} = M.eventNotes(chord,item,item.key);
+            const compatible = rhythm => {
+                try {
+                    M.compatible(rhythm,'LH',item.metre,{lh:bassNotes,rootPc,explicitLH:chord.bassPart.notes !== undefined},
+                        chord.chord.quality);
+                    return true;
+                } catch { return false; }
+            };
+            return createLessonRhythm(prepareLessonRhythm(item.metre,'lh'),'bass-'+index+':lh',compatible,id => {
+                registerAssignedRhythm(item,'lh',id,arrangement.lhAllowed);
+                event.rawBassRhythm = id;
+            });
+        } catch (error) {
+            updateChordPreviews();
+            msg(error);
+        }
     }
 
     function lessonForm(item) {
@@ -1592,7 +1625,8 @@ const Studio = (() => {
             </div>
             ${sel('bassRhythm','Bass rhythm',[
                 ...(inherited ? [['@inherit',inherited]] : []),['@block','Held bass'],
-                ...pairs(patterns).map(([id,name]) => [id,name.trim().toLowerCase() === 'held bass' ? name+' (rhythm pattern)' : name])
+                ...pairs(patterns).map(([id,name]) => [id,name.trim().toLowerCase() === 'held bass' ? name+' (rhythm pattern)' : name]),
+                ['@create','Create new rhythm…']
             ],value === '@inherit' && !inherited ? '@block' : value)}
             ${input('bassLength','Hold length (tempo beats, optional)',
                 event.rawBassLength ?? (part?.ticks ? part.ticks/M.units[item.beatUnit] : ''),'number','min=".001" step="any" placeholder="Until end of chord span"')}
@@ -1919,6 +1953,8 @@ const Studio = (() => {
             if (event.target.matches('[data-pedal-field]')) return editPedalControl(event.target);
 
             if (event.target.matches('[data-lesson-rhythm]')) return changeLessonRhythm(event.target);
+            if (event.target.matches('[data-field="bassRhythm"]') && event.target.value === '@create')
+                return createBassRhythm(event.target);
             if (!event.target.dataset.field || event.target.dataset.field === 'insertSymbol') return;
             const previousMetre = item.metre;
             const previousType = item.type;

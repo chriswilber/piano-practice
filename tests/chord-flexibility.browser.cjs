@@ -385,7 +385,33 @@ async function run() {
         await chord(5).locator('[data-chord-accompaniment] summary').click();
         assert.equal(await field(5,'pitches').inputValue(),'Ab3 B3 D4');
         assert.match(await page.locator('#builderGuidance').textContent(),/A♭₃ B₃ D₄/);
+        await openBass(5);
+        await field(5,'bassMode').selectOption('custom');
+        await field(5,'bassNotes').fill('F2 C3');
+        const lastBassRhythm = field(5,'bassRhythm');
+        const beforeCreate = await lastBassRhythm.inputValue();
+        await lastBassRhythm.selectOption({label:'Create new rhythm…'});
+        await page.getByRole('heading',{name:'Rhythm editor',exact:true}).waitFor();
+        page.once('dialog',dialog => dialog.accept());
         await action('cancel').click();
+        assert.equal(await lastBassRhythm.inputValue(),beforeCreate);
+        await lastBassRhythm.selectOption({label:'Create new rhythm…'});
+        const rhythmEditor = page.locator('#studioFields');
+        assert.equal(await rhythmEditor.locator('[data-field="hand"]').inputValue(),'LH');
+        assert.equal(await rhythmEditor.locator('[data-field="metre"]').inputValue(),'4/4');
+        await rhythmEditor.locator('[data-field="name"]').fill('Created for bass accompaniment');
+        await action('save-exit').click();
+        assert.equal(await lastBassRhythm.locator('option:checked').textContent(),'Created for bass accompaniment');
+        assert(await lastBassRhythm.evaluate(select => select === document.activeElement));
+        await action('save-exit').click();
+        const assignment = await page.evaluate(name => {
+            const lesson = data.music.lessons.find(lesson => lesson.name === name);
+            const event = lesson.variations[0].sections[0].events[5];
+            const rhythm = data.music.rhythms.find(rhythm => rhythm.name === 'Created for bass accompaniment');
+            return {bass:event.bassPart.rhythm,chord:event.lh,created:rhythm.id};
+        },name);
+        assert.equal(assignment.bass,assignment.created);
+        assert.notEqual(assignment.chord,assignment.created);
         assert.deepEqual(errors,[]);
         console.log('Browser chord flexibility checks passed.');
     } finally {
