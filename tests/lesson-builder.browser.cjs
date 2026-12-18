@@ -500,6 +500,25 @@ async function run() {
         await symbol.press('Enter');
         assert.equal(await symbol.inputValue(),'Cadd9');
         assert.equal(await symbol.getAttribute('aria-expanded'),'false');
+        await symbol.fill('Cad');
+        const addNine = openingPicker.getByRole('option',{name:'Cadd9',exact:true});
+        await addNine.evaluate(option => {
+            const send = (type,y) => {
+                const touch = new Touch({identifier:1,target:option,clientX:20,clientY:y});
+                option.dispatchEvent(new TouchEvent(type,{bubbles:true,cancelable:true,
+                    touches:type === 'touchend' ? [] : [touch],changedTouches:[touch]}));
+            };
+            send('touchstart',60);
+            send('touchmove',30);
+            send('touchend',30);
+        });
+        assert.equal(await symbol.inputValue(),'Cad','scrolling the suggestions does not choose a chord');
+        await addNine.scrollIntoViewIfNeeded();
+        const symbolTop = await symbol.evaluate(input => input.getBoundingClientRect().top);
+        await addNine.tap();
+        assert.equal(await symbol.inputValue(),'Cadd9');
+        assert(Math.abs(await symbol.evaluate(input => input.getBoundingClientRect().top)-symbolTop) < 2);
+        assert.match(await chord.locator('[data-chord-summary]').textContent(),/Cadd9/);
         await chord.getByText('Chord voicing and timing',{exact:true}).click();
         const override = chord.locator('[data-lesson-rhythm="event-7:lh"]');
         const leftVoicing = chord.getByRole('combobox',{name:'Left-hand voicing',exact:true});
@@ -554,8 +573,12 @@ async function run() {
         await insertion.getByRole('textbox',{name:'Starts at'}).fill('3');
         const newSymbol = insertion.getByRole('combobox',{name:'New chord symbol'});
         await newSymbol.fill('G/');
-        await insertion.getByRole('option',{name:'G/B',exact:true}).tap();
+        const slashChoice = insertion.getByRole('option',{name:'G/B',exact:true});
+        // iPad can dismiss the keyboard and swallow the synthesized click.
+        await slashChoice.evaluate(option => option.addEventListener('click',event => event.stopPropagation(),{once:true}));
+        await slashChoice.tap();
         assert.equal(await newSymbol.inputValue(),'G/B');
+        assert.equal(await newSymbol.getAttribute('aria-expanded'),'false');
         await action('event-insert').click();
         assert.match(await page.locator('[data-chart-bar="7"]').textContent(),/G\/B/);
         assert.equal(await page.locator('#editorChartBody [data-chart-bar]').count(),8);

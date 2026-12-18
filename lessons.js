@@ -1477,14 +1477,18 @@ const Studio = (() => {
     function chooseChord(option) {
         const picker = option.closest('[data-chord-picker]');
         const control = picker.querySelector('input');
+        const top = control.getBoundingClientRect().top;
         control.value = option.dataset.chordChoice;
         closeChordChoices(picker);
         control.focus({preventScroll:true});
-        if (control.dataset.field === 'insertSymbol') return;
-        readLessonControl(control);
-        refreshLessonRhythmOptions(control.closest('[data-event]'));
-        updateEstimate();
-        refreshTimedNotes();
+        if (control.dataset.field !== 'insertSymbol') {
+            readLessonControl(control);
+            refreshLessonRhythmOptions(control.closest('[data-event]'));
+            updateEstimate();
+            refreshTimedNotes();
+        }
+        if (control.isConnected && Math.abs(control.getBoundingClientRect().top-top) >= 1)
+            keepBuilderPosition(control,top);
     }
 
     function chordPickerKey(event) {
@@ -1977,6 +1981,32 @@ const Studio = (() => {
             }
             if (event.pointerType === 'mouse' && event.target.closest('[data-chord-choice]')) event.preventDefault();
         };
+        let chordTap;
+        const movedFromChord = touch =>
+            Math.hypot(touch.clientX-chordTap.x,touch.clientY-chordTap.y) > 10;
+        host.addEventListener('touchstart',event => {
+            const option = event.target.closest('[data-chord-choice]');
+            const touch = event.touches[0];
+            chordTap = option && event.touches.length === 1 ?
+                {option,id:touch.identifier,x:touch.clientX,y:touch.clientY} : undefined;
+        },{passive:true});
+        host.addEventListener('touchmove',event => {
+            if (chordTap && [...event.changedTouches].some(touch =>
+                touch.identifier === chordTap.id && movedFromChord(touch))) chordTap = undefined;
+        },{passive:true});
+        host.addEventListener('touchcancel',() => { chordTap = undefined; },{passive:true});
+        host.addEventListener('touchend',event => {
+            if (!chordTap) return;
+            const {option,id} = chordTap;
+            const touch = [...event.changedTouches].find(touch => touch.identifier === id);
+            const select = touch && !movedFromChord(touch) && option.isConnected &&
+                !option.closest('.builder-chord-popup').hidden;
+            chordTap = undefined;
+            if (!select) return;
+            // A tap can dismiss the software keyboard before Safari delivers a click.
+            event.preventDefault();
+            chooseChord(option);
+        },{passive:false});
         host.onfocusout = event => {
             const picker = event.target.closest('[data-chord-picker]');
             if (picker && event.relatedTarget && !picker.contains(event.relatedTarget) &&
