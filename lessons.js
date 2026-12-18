@@ -9,10 +9,10 @@ const Studio = (() => {
     let editor;
     const contexts = [];
     const context = () => contexts[contexts.length-1];
-    function selectResource(kind, selected, compatible, apply, prepare, returnTo) {
+    function selectResource(kind, selected, compatible, apply, prepare, returnTo, inheritLabel = 'Use inherited rhythm') {
         // editAction has already read the originating form. Reading it again replaces
         // permitted-rhythm arrays captured by the selection callback.
-        contexts.push({kind, selected, compatible, apply, prepare, returnTo, parent:editor, scroll:window.scrollY});
+        contexts.push({kind, selected, compatible, apply, prepare, returnTo, inheritLabel, parent:editor, scroll:window.scrollY});
         stopTransport(); listView(kind); window.scrollTo(0,0);
     }
     function returnResource(use) {
@@ -234,7 +234,7 @@ const Studio = (() => {
         const copyRhythms = selecting && kind === 'rhythms';
         const tool = kind === 'plans' ? 'plan' : kind === 'rhythms' ? 'rhythm' : kind === 'techniques' ? 'technique' : 'lesson';
         $('view').innerHTML = `<section id="studioEditor" class="library-screen"><header class="library-heading"><h2>${titles[kind]}</h2>${button('+ New ' + tool,'new')}</header>
-            ${selecting ? `<p>Choose for ${esc(ctx.parent.item.name || 'unsaved draft')}</p>${button('Return without selection','return',true)} ${button('Use selected ' + tool,'use')}${kind === 'rhythms' ? button('Use inherited rhythm','inherit',true) : ''}` : ''}
+            ${selecting ? `<p>Choose for ${esc(ctx.parent.item.name || 'unsaved draft')}</p>${button('Return without selection','return',true)} ${button('Use selected ' + tool,'use')}${kind === 'rhythms' && ctx.inheritLabel ? button(ctx.inheritLabel,'inherit',true) : ''}` : ''}
             ${kind === 'plans' ? button('Learning allowances','allowances',true) : ''}
             <input class="library-search" data-field="filter" type="search" aria-label="Search ${tool}s" placeholder="Search ${tool}s…">
             <p id="studioMessage" role="status"></p>
@@ -500,14 +500,14 @@ const Studio = (() => {
         updateEstimate();
     }
 
-    function createBassRhythm(control) {
+    function openBassRhythms(control) {
         const {item,variation,part} = editor;
         const arrangement = item.variations[variation];
         const index = Number(control.closest('[data-event]').dataset.event);
         const event = arrangement.sections[part].events[index];
         try {
             const chord = cleanEvent({...M.copy(event),rawBassRhythm:'@block'},item);
-            M.need(bassMode(chord) !== 'rest','Choose a bass voicing before creating a bass rhythm.');
+            M.need(bassMode(chord) !== 'rest','Choose a bass voicing before browsing or creating a bass rhythm.');
             const {bassNotes,rootPc} = M.eventNotes(chord,item,item.key);
             const compatible = rhythm => {
                 try {
@@ -516,10 +516,16 @@ const Studio = (() => {
                     return true;
                 } catch { return false; }
             };
-            return createLessonRhythm(prepareLessonRhythm(item.metre,'lh'),'bass-'+index+':lh',compatible,id => {
-                registerAssignedRhythm(item,'lh',id,arrangement.lhAllowed);
+            const prepare = prepareLessonRhythm(item.metre,'lh');
+            const returnTo = 'bass-'+index+':lh';
+            const apply = id => {
+                if (id !== '@inherit') registerAssignedRhythm(item,'lh',id,arrangement.lhAllowed);
                 event.rawBassRhythm = id;
-            });
+            };
+            if (control.value === '@browse') return selectResource('rhythms',bassRhythmValue(event),
+                rhythm => !rhythm.archived && compatible(rhythm),rhythm => apply(rhythm?.id ?? '@inherit'),
+                prepare,returnTo,arrangement.sections[part].lh ? 'Use section left-hand rhythm' : '');
+            return createLessonRhythm(prepare,returnTo,compatible,apply);
         } catch (error) {
             updateChordPreviews();
             msg(error);
@@ -1626,7 +1632,7 @@ const Studio = (() => {
             ${sel('bassRhythm','Bass rhythm',[
                 ...(inherited ? [['@inherit',inherited]] : []),['@block','Held bass'],
                 ...pairs(patterns).map(([id,name]) => [id,name.trim().toLowerCase() === 'held bass' ? name+' (rhythm pattern)' : name]),
-                ['@create','Create new rhythm…']
+                ['@browse','Browse or copy rhythms…'],['@create','Create new rhythm…']
             ],value === '@inherit' && !inherited ? '@block' : value)}
             ${input('bassLength','Hold length (tempo beats, optional)',
                 event.rawBassLength ?? (part?.ticks ? part.ticks/M.units[item.beatUnit] : ''),'number','min=".001" step="any" placeholder="Until end of chord span"')}
@@ -1953,8 +1959,8 @@ const Studio = (() => {
             if (event.target.matches('[data-pedal-field]')) return editPedalControl(event.target);
 
             if (event.target.matches('[data-lesson-rhythm]')) return changeLessonRhythm(event.target);
-            if (event.target.matches('[data-field="bassRhythm"]') && event.target.value === '@create')
-                return createBassRhythm(event.target);
+            if (event.target.matches('[data-field="bassRhythm"]') && ['@browse','@create'].includes(event.target.value))
+                return openBassRhythms(event.target);
             if (!event.target.dataset.field || event.target.dataset.field === 'insertSymbol') return;
             const previousMetre = item.metre;
             const previousType = item.type;

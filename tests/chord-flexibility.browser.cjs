@@ -403,11 +403,24 @@ async function run() {
         await action('save-exit').click();
         assert.equal(await lastBassRhythm.locator('option:checked').textContent(),'Created for bass accompaniment');
         assert(await lastBassRhythm.evaluate(select => select === document.activeElement));
+        await lastBassRhythm.selectOption({label:'Browse or copy rhythms…'});
+        const list = page.locator('.library-list');
+        assert.equal(await list.getByRole('heading',{name:'Three notes only',exact:true}).count(),0);
+        assert.equal(await page.getByRole('button',{name:'Use inherited rhythm',exact:true}).count(),0);
+        const original = list.locator('article').filter({has:page.getByRole('heading',{name:'Alternate LH notes',exact:true})});
+        await original.getByRole('button',{name:'Copy',exact:true}).click();
+        assert.equal(await rhythmEditor.locator('[data-field="name"]').inputValue(),'Alternate LH notes (copy)');
+        await action('save-exit').click();
+        const copy = list.locator('article').filter({has:page.getByRole('heading',{name:'Alternate LH notes (copy)',exact:true})});
+        assert(await copy.getByRole('radio').isChecked());
+        await page.getByRole('button',{name:'Use selected rhythm',exact:true}).click();
+        assert.equal(await lastBassRhythm.locator('option:checked').textContent(),'Alternate LH notes (copy)');
+        assert(await lastBassRhythm.evaluate(select => select === document.activeElement));
         await action('save-exit').click();
         const assignment = await page.evaluate(name => {
             const lesson = data.music.lessons.find(lesson => lesson.name === name);
             const event = lesson.variations[0].sections[0].events[5];
-            const rhythm = data.music.rhythms.find(rhythm => rhythm.name === 'Created for bass accompaniment');
+            const rhythm = data.music.rhythms.find(rhythm => rhythm.name === 'Alternate LH notes (copy)');
             return {bass:event.bassPart.rhythm,chord:event.lh,created:rhythm.id};
         },name);
         assert.equal(assignment.bass,assignment.created);
