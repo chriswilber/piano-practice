@@ -67,6 +67,14 @@ async function run() {
         assert.equal((await rhBeat(96).locator('.chart-group').textContent()).trim(),'');
         assert.deepEqual(initial.notes.filter(hit => hit.hand === 'rh' && hit.tick >= 384 && hit.tick < 576)
             .map(hit => [hit.tick,hit.end]),[[384,480],[480,576]]);
+        const keyboard = page.locator('#builderKeyboard');
+        assert.equal(await keyboard.locator('[data-preview-pitch]').count(),88);
+        assert.deepEqual(await keyboard.locator('small').allTextContents(),
+            ['C1','C2','C3','C4','C5','C6','C7','C8']);
+        const playhead = page.getByRole('slider',{name:'Playback position'});
+        await playhead.press('ArrowRight');
+        assert.equal(await keyboard.locator('[data-preview-pitch="36"]').getAttribute('data-playing'),'pressed');
+        assert.equal(await keyboard.locator('[data-preview-pedal]').textContent(),'Pedal down');
         await bar(1).tap();
         assert.match(await rhBeat(384).textContent(),/GE/);
         assert.match(await rhBeat(480).textContent(),/GE/);
@@ -210,6 +218,7 @@ async function run() {
         const end = page.getByRole('slider',{name:'Preview end'});
         const sectionMin = await start.getAttribute('min');
         assert.equal(Number(sectionMin),Number(originalIndex)*384);
+        assert.equal(await end.inputValue(),await end.getAttribute('max'),'section selection previews through its end');
         await end.press('ArrowLeft');
         const range = [await start.inputValue(),await end.inputValue()];
         await whole.check();

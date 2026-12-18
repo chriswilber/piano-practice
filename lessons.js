@@ -2182,6 +2182,26 @@ const Studio = (() => {
             ${button('Add bar','builder-bar:add',true)} ${button('Copy bar','builder-bar:copy',true)}
             ${button('Delete bar','builder-bar:delete',true)} ${button('Move bar earlier','builder-bar:earlier',true)}
             ${button('Move bar later','builder-bar:later',true)}
+        </div>${builderKeyboard()}`;
+    }
+
+    function builderKeyboard() {
+        const white = [], black = [];
+        for (let pitch = 21; pitch <= 108; pitch++) {
+            const pitchClass = pitch % 12;
+            const name = M.pitchName(pitch,'C') + (Math.floor(pitch/12)-1);
+            const attributes = `data-preview-pitch="${pitch}" title="${esc(name)}"`;
+            if ([1,3,6,8,10].includes(pitchClass)) {
+                black.push(`<span class="preview-black-key" ${attributes} style="--key-position:${white.length}"></span>`);
+            } else {
+                white.push(`<span class="preview-white-key" ${attributes}>${pitchClass === 0 ? `<small>${name}</small>` : ''}</span>`);
+            }
+        }
+        return `<div id="builderKeyboard" class="preview-keyboard">
+            <div class="preview-keys" role="img" aria-label="88-key piano, A0 to C8. Blue keys show notes sounding in preview.">
+                ${white.join('')}${black.join('')}
+            </div>
+            <div class="preview-pedal" data-preview-pedal>Pedal up</div>
         </div>`;
     }
 
@@ -2946,6 +2966,13 @@ const Studio = (() => {
         const {first,end} = builderChartBars();
         const visibleStart = chart.measures[first]?.start ?? measure.start;
         const visibleEnd = chart.measures[end-1]?.end ?? measure.end;
+        if (!chord && editor.previewSelectedSection) {
+            const section = editorTimeline().sections[editor.part];
+            if (section?.end > section.start) editor.demoRange = {
+                variation:editor.variation,length,from:section.start,to:Math.min(length,section.end)
+            };
+            editor.previewSelectedSection = false;
+        }
         const previous = editor.demoRange;
         const sameRange = !chord && previous?.length === length &&
             previous.variation === editor.variation;
@@ -2963,6 +2990,11 @@ const Studio = (() => {
         const range = rangeStart.parentElement;
         const loop = panel.querySelector('[data-demo-loop]');
         const status = panel.querySelector('[data-audition-status]');
+        const keyboard = $('builderKeyboard');
+        const keys = new Map(Array.from(keyboard?.querySelectorAll('[data-preview-pitch]') || [],
+            key => [Number(key.dataset.previewPitch),key]));
+        const pedal = keyboard?.querySelector('[data-preview-pedal]');
+        let lit = new Map();
         for (const control of panel.querySelectorAll('input')) control.disabled = false;
         let audition;
         const count = chart.score.countTicks;
@@ -3026,6 +3058,30 @@ const Studio = (() => {
             }
         }
 
+        function paintKeyboard(tick) {
+            if (!pedal) return;
+            const playing = new Map();
+            if (tick >= 0) {
+                notes ||= M.soundingHits(chart.score);
+                for (const hit of notes) {
+                    if (hit.tick > tick) break;
+                    if ((hit.soundEnd ?? hit.end) <= tick) continue;
+                    for (const pitch of hit.notes) playing.set(pitch,tick < hit.end || playing.get(pitch) === true);
+                }
+            }
+            for (const pitch of lit.keys()) if (!playing.has(pitch)) {
+                keys.get(pitch)?.removeAttribute('data-playing');
+            }
+            for (const [pitch,pressed] of playing) if (lit.get(pitch) !== pressed) {
+                keys.get(pitch)?.setAttribute('data-playing',pressed ? 'pressed' : 'sustained');
+            }
+            lit = playing;
+            const down = tick >= 0 && M.pedalDownBefore(chart.score,tick+1);
+            const label = down ? 'Pedal down' : 'Pedal up';
+            if (pedal.textContent !== label) pedal.textContent = label;
+            pedal.toggleAttribute('data-pedal-down',down);
+        }
+
         function clearHighlight() {
             $('editorChartBody')?.querySelectorAll('.chart-symbol.is-active').forEach(symbol => symbol.classList.remove('is-active'));
         }
@@ -3046,6 +3102,7 @@ const Studio = (() => {
             stopAudition();
             stopScrub();
             clearHighlight();
+            paintKeyboard(-1);
             let chartTop;
             if (followStart) {
                 chartTop = followBuilderBar(chart,Math.floor(from/chart.score.metre.bar));
@@ -3075,6 +3132,7 @@ const Studio = (() => {
         function paint(offset,live = false) {
             clearHighlight();
             const tick = Math.floor(offset);
+            paintKeyboard(tick);
             if (!chord && editor.demoRange) editor.demoRange.tick = tick;
             const index = Math.floor(tick/chart.score.metre.bar);
             const chartTop = followBuilderBar(chart,index);
@@ -3114,6 +3172,7 @@ const Studio = (() => {
                     }
                     if (here < 0) {
                         status.textContent = 'Count-in';
+                        paintKeyboard(-1);
                         return;
                     }
                     paint(from+here%slice.ticks,true);
@@ -3262,6 +3321,7 @@ const Studio = (() => {
         editor.part = index;
         editor.chartBar = bar;
         editor.demoRange = undefined;
+        editor.previewSelectedSection = true;
         draw();
         if (rename) {
             const settings = $('sectionSettings');
