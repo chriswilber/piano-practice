@@ -1812,6 +1812,10 @@ const Studio = (() => {
                 const chartTop = $('editorChart').getBoundingClientRect().top;
                 editor.wholeArrangement = event.target.checked;
                 renderBuilderChart(editor.chartValid ? editor.liveChart : editor.fallbackChart);
+                if (editor.chartValid) {
+                    editor.resetBuilderDemo?.();
+                    auditionDraft(editor.liveChart);
+                }
                 keepBuilderChartPosition(chartTop);
                 return;
             }
@@ -2226,13 +2230,15 @@ const Studio = (() => {
         if (window.scrollY !== scrollTop) window.scrollTo(0,scrollTop);
     }
 
-    function renderBuilderChart(chart, timeline = editorTimeline()) {
-        const host = $('editorChartBody');
-        const {sections,barCount,metre} = timeline;
+    function builderChartBars({sections,barCount,metre} = editorTimeline()) {
         const section = sections[editor.part];
-        const scoped = section && !editor.wholeArrangement;
-        const first = scoped ? Math.floor(section.start/metre.bar) : 0;
-        const end = scoped ? Math.min(barCount,Math.ceil(section.end/metre.bar)) : barCount;
+        if (!section || editor.wholeArrangement) return {first:0,end:barCount};
+        return {first:Math.floor(section.start/metre.bar),end:Math.min(barCount,Math.ceil(section.end/metre.bar))};
+    }
+
+    function renderBuilderChart(chart, timeline) {
+        const host = $('editorChartBody');
+        const {first,end} = builderChartBars(timeline);
         const lines = host.querySelector('.chart-lines');
         const markup = chart ? ChordChart.markup(chart,true,first,end) :
             Array.from({length:Math.max(0,end-first)},(_,offset) => {
@@ -2247,7 +2253,7 @@ const Studio = (() => {
         const range = $('builderTimeline');
         if (chart && range) paintPassage(host,chart.measures,
             Number(range.querySelector('[data-demo-start]').value),
-            Number(range.querySelector('[data-demo-end]').value),metre.bar);
+            Number(range.querySelector('[data-demo-end]').value),chart.score.metre.bar);
     }
 
     function updateChartEditor(keepControls = false) {
@@ -2937,11 +2943,18 @@ const Studio = (() => {
         const chartNode = $('editorChartBody');
         const measure = chart.measures[editor.chartBar];
         const length = chart.score.ticks;
+        const {first,end} = builderChartBars();
+        const visibleStart = chart.measures[first]?.start ?? measure.start;
+        const visibleEnd = chart.measures[end-1]?.end ?? measure.end;
         const previous = editor.demoRange;
         const sameRange = !chord && previous?.length === length &&
             previous.variation === editor.variation;
-        let from = sameRange ? previous.from : chord?.start ?? measure.start;
-        let to = sameRange ? previous.to : chord?.end ?? measure.end;
+        let from = Math.max(visibleStart,sameRange ? previous.from : chord?.start ?? measure.start);
+        let to = Math.min(visibleEnd,sameRange ? previous.to : chord?.end ?? measure.end);
+        if (from >= to) {
+            from = measure.start;
+            to = measure.end;
+        }
         const action = name => panel.querySelector('[data-action="'+name+'"]');
         const demo = action('audition-bar'), pause = action('pause'), stop = action('stop'), restart = action('restart');
         const seek = timeline.querySelector('[data-demo-seek]');
@@ -2980,7 +2993,8 @@ const Studio = (() => {
             return first === last ? 'Bar '+first : 'Bars '+first+'–'+last;
         };
         rangeStart.disabled = rangeEnd.disabled = false;
-        rangeStart.max = rangeEnd.max = seek.max = length;
+        rangeStart.min = rangeEnd.min = seek.min = visibleStart;
+        rangeStart.max = rangeEnd.max = seek.max = visibleEnd;
         syncRange();
         PianoInstrument.connectVolumes(panel);
 
@@ -2988,8 +3002,9 @@ const Studio = (() => {
             paintPassage(chartNode,chart.measures,from,to,chart.score.metre.bar);
             rangeStart.value = from;
             rangeEnd.value = to;
-            range.style.setProperty('--range-start',(100*from/length)+'%');
-            range.style.setProperty('--range-end',(100*to/length)+'%');
+            const visibleLength = visibleEnd-visibleStart;
+            range.style.setProperty('--range-start',(100*(from-visibleStart)/visibleLength)+'%');
+            range.style.setProperty('--range-end',(100*(to-visibleStart)/visibleLength)+'%');
             for (const [control,kind,value] of [[rangeStart,'start',from],[rangeEnd,'end',to]]) {
                 const label = location(value);
                 control.setAttribute('aria-valuetext',label);
@@ -3051,7 +3066,7 @@ const Studio = (() => {
             if (audition?.busy) pauseDemo(Number(seek.value)-from);
         };
         reset();
-        if (sameRange && Number.isInteger(previous.tick)) {
+        if (sameRange && Number.isInteger(previous.tick) && previous.tick >= from && previous.tick < to) {
             seek.value = previous.tick;
             position = previous.tick-from;
             paint(previous.tick);
@@ -3130,8 +3145,8 @@ const Studio = (() => {
         stop.onclick = () => reset(undefined,true);
         restart.onclick = () => { reset(undefined,true); play(); };
         function sliderStops(control) {
-            const min = control === rangeStart ? 0 : control === rangeEnd ? from+1 : from;
-            const max = control === rangeEnd ? length : to-1;
+            const min = control === rangeStart ? visibleStart : control === rangeEnd ? from+1 : from;
+            const max = control === rangeEnd ? visibleEnd : to-1;
             const available = stops.filter(tick => tick >= min && tick <= max);
             if (control === seek && available[0] !== from) available.unshift(from);
             return available;

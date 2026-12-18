@@ -208,16 +208,23 @@ async function run() {
         assert.ok(Number(originalIndex) > 0,'section view retains arrangement bar numbers');
         const start = page.getByRole('slider',{name:'Preview start'});
         const end = page.getByRole('slider',{name:'Preview end'});
+        const sectionMin = await start.getAttribute('min');
+        assert.equal(Number(sectionMin),Number(originalIndex)*384);
         await end.press('ArrowLeft');
         const range = [await start.inputValue(),await end.inputValue()];
         await whole.check();
         assert.ok(await chartBars.count() > scopedBars.length);
+        assert.equal(await start.getAttribute('min'),'0');
         assert.equal(await currentBar.getAttribute('data-chart-bar'),originalIndex);
         assert.deepEqual([await start.inputValue(),await end.inputValue()],range);
         await whole.uncheck();
         assert.deepEqual(await chartBars.evaluateAll(bars => bars.map(bar => bar.dataset.chartBar)),scopedBars);
+        assert.equal(await start.getAttribute('min'),sectionMin);
         assert.equal(await currentBar.getAttribute('data-chart-bar'),originalIndex);
         assert.deepEqual([await start.inputValue(),await end.inputValue()],range);
+        await start.press('Home');
+        assert.equal(await start.inputValue(),sectionMin);
+        assert.equal(await currentBar.getAttribute('data-chart-bar'),originalIndex);
         assert.deepEqual(errors,[]);
         console.log('Chart-first builder passed at 768 × 1024 with touch enabled.');
     } finally {
