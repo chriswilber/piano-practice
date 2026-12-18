@@ -580,7 +580,7 @@ const Music = (() => {
                     compatible(rhythm,hand.toUpperCase(),lesson.metre,lane === 'bass' ?
                         {lh:notes.bassNotes,rootPc:notes.rootPc,explicitLH:event.bassPart.notes !== undefined} : notes,event.chord.quality);
                     need(lane !== 'bass' || !rhythm || !event.bassPart.ticks,
-                        'Choose Play bass notes once to enter a bass hold.');
+                        'Choose Play once (optional custom hold) to set a bass hold length.');
                 } catch (error) {
                     const bar = Math.floor(sourceStart/metre.bar)+1;
                     const beat = onsetLabel(sourceStart%metre.bar,metre);

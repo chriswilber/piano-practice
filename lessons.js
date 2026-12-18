@@ -1534,10 +1534,10 @@ const Studio = (() => {
                 ${input('bassOctave','Bass octave (blank uses lesson default)',event.bassOctave ?? '','number','min="0" max="6" step="1"')}
             </div>
             ${sel('bassRhythm','Bass rhythm',[
-                ['@inherit', 'Use section or lesson left-hand rhythm'],['@block','Play bass notes once'],...pairs(patterns)
+                ['@inherit', 'Use section or lesson left-hand rhythm'],['@block','Play once (optional custom hold)'],...pairs(patterns)
             ],part?.rhythm ?? (part?.followHand || !part ? event.lh || '@inherit' : '@block'))}
-            ${input('bassLength','Bass hold (tempo beats, play once only)',
-                event.rawBassLength ?? (part?.ticks ? part.ticks/M.units[item.beatUnit] : ''),'number','min=".001" step="any"')}
+            ${input('bassLength','Hold length for Play once (tempo beats)',
+                event.rawBassLength ?? (part?.ticks ? part.ticks/M.units[item.beatUnit] : ''),'number','min=".001" step="any" placeholder="Until end of chord span"')}
         </div></fieldset>`;
     }
 
@@ -2658,7 +2658,7 @@ const Studio = (() => {
                 '@block' : selected;
             const ticks = event.rawBassLength === undefined ? previous?.ticks :
                 event.rawBassLength === '' ? undefined : M.durationTicks(event.rawBassLength,'beats',item);
-            M.need(mode === 'rest' || !ticks || rhythm === '@block', 'Choose Play bass notes once to enter a bass hold.');
+            M.need(mode === 'rest' || !ticks || rhythm === '@block', 'Choose Play once (optional custom hold) to set a bass hold length.');
             if (!previous && !event.voicing?.lh && event.lhInversion === undefined) event.lh = '';
             event.bassPart = mode === 'rest' ? {notes:[]} :
                 {...(notes !== undefined ? {notes} : {}),rhythm,

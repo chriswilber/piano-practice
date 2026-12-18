@@ -385,6 +385,7 @@ const ChordChart = (() => {
                     attacks.some(g=>g.tick!==tick);
                 const compactNote=p=>hand==='rh'&&!ambiguous.has(p)&&(event.rh.includes(p)|| (event.rh.length&&p>=Math.min(...event.rh)&&p<=Math.max(...event.rh)))?M.pitchName(p,key):note(p);
                 const displayNotes = group => group.notes.map((p,i) => group.labels[i] || compactNote(p));
+                const subdivision=t=>{const part=(t%score.metre.beat)/score.metre.beat;return part===0?beatLabel(t,score.metre):part===.25?'e':part===.5?'&':part===.75?'a':part===1/3?'la':part===2/3?'li':String(Math.round(part*1000)/1000);};
                 let body;
                 if(complex) {
                     const lanes=[];
@@ -411,7 +412,6 @@ const ChordChart = (() => {
                         width = Math.max(width,(label.length*.75+.2)*(end-tick)/(next-start));
                     }
                     const labels=[...new Set([tick,...attacks.map(g=>g.tick)])].sort((a,b)=>a-b);
-                    const subdivision=t=>{const part=(t%score.metre.beat)/score.metre.beat;return part===0?beatLabel(t,score.metre):part===.25?'e':part===.5?'&':part===.75?'a':part===1/3?'la':part===2/3?'li':String(Math.round(part*1000)/1000);};
                     if (width > 10 && !relevant.some(held)) {
                         body = '<div class="chart-wrapped-strikes">'+attacks.map(group =>
                             '<span class="chart-wrapped-strike"><span class="chart-group" '+attrs(group)+'>'+
@@ -423,6 +423,9 @@ const ChordChart = (() => {
                     }
                 } else {
                     body=attacks.map(g=>'<span class="chart-group" '+attrs(g)+'>'+ esc(g.notes.length>1?'('+displayNotes(g).join('')+')':displayNotes(g)[0])+'</span>').join(' ')||'<span title="'+(groups.length?'Previous note continues':'No new strike')+'">–</span>';
+                }
+                if (!complex && hand === 'rh' && attacks.length) {
+                    body += '<div class="chart-subdivision-label">'+esc(subdivision(attacks[0].tick))+'</div>';
                 }
                 return '<td>'+((hand==='rh'||event.explicitLH)&&tick===from&&tick!==measure.start?'<div class="chart-voicing">'+esc(voicing(event,key,hand))+'</div>':'')+(!complex&&hints.size?hintLine:'')+'<div class="chart-rhythm'+(complex?' chart-rhythm-complex':'')+'">'+body+'</div></td>';
             }
