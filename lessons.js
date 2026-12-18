@@ -3063,17 +3063,24 @@ const Studio = (() => {
             const playing = new Map();
             if (tick >= 0) {
                 notes ||= M.soundingHits(chart.score);
+                const strikeTicks = .085 / chart.score.secondsPerTick;
                 for (const hit of notes) {
                     if (hit.tick > tick) break;
                     if ((hit.soundEnd ?? hit.end) <= tick) continue;
-                    for (const pitch of hit.notes) playing.set(pitch,tick < hit.end || playing.get(pitch) === true);
+                    const state = tick >= hit.end ? 'sustained' :
+                        tick - hit.tick < strikeTicks ? 'struck' : 'pressed';
+                    for (const pitch of hit.notes) {
+                        const current = playing.get(pitch);
+                        if (!current || state === 'struck' || (state === 'pressed' && current === 'sustained'))
+                            playing.set(pitch,state);
+                    }
                 }
             }
             for (const pitch of lit.keys()) if (!playing.has(pitch)) {
                 keys.get(pitch)?.removeAttribute('data-playing');
             }
-            for (const [pitch,pressed] of playing) if (lit.get(pitch) !== pressed) {
-                keys.get(pitch)?.setAttribute('data-playing',pressed ? 'pressed' : 'sustained');
+            for (const [pitch,state] of playing) if (lit.get(pitch) !== state) {
+                keys.get(pitch)?.setAttribute('data-playing',state);
             }
             lit = playing;
             const down = tick >= 0 && M.pedalDownBefore(chart.score,tick+1);

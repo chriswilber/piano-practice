@@ -128,6 +128,7 @@
     border-radius:0 0 .12rem .12rem;
 }
 .preview-keys [data-playing="pressed"] { background:#3785db; }
+.preview-keys [data-playing="struck"] { background:#1457ad; box-shadow:inset 0 -.25rem #0b356d; }
 .preview-keys [data-playing="sustained"] { background:#91c3f5; }
 .preview-pedal {
     display:inline-block;
