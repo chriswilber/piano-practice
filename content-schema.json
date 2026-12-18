@@ -355,6 +355,13 @@
             "maximum": 96
           }
         },
+        "noteSpellings": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "items": {"type": "string"},
+          "description": "Authored note names with octaves, in the same order as the note intervals."
+        },
         "fingers": {
           "type": "array",
           "items": {

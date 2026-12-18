@@ -124,7 +124,7 @@ const ChordChart = (() => {
                 const suspension = !intervals.some(interval => interval === 3 || interval === 4) &&
                     intervals.includes(7) && (intervals.includes(2) ? 'Sus2' : intervals.includes(5) ? 'Sus4' : '');
                 const text = figure.hand === 'LH' && figure.pitches.length === 1 ?
-                    M.pitchName(figure.pitches[0],key) + ' on ' + beat :
+                    (figure.noteLabels?.[0]?.replace(/-?\d+$/,'') ?? M.pitchName(figure.pitches[0],key)) + ' on ' + beat :
                     (figure.hand === 'RH' && suspension ? suspension : figure.hand) + ' fill on ' + beat;
                 add('figure:' + (figure.id ?? figureIndex),text,figure.offset,
                     [event.chord,event.octave,event.sourceBassOctave,event.sourceStart,figure.hand,figure.mode,figure.offset,figure.ticks,figure.notes]);

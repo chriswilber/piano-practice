@@ -432,10 +432,10 @@ async function run() {
         await action('fill-add:1').click();
         await newRow.getByRole('textbox',{name:'Onset'}).fill('4&');
         await newRow.getByRole('textbox',{name:'Length'}).fill('0.5');
-        await newRow.getByRole('textbox',{name:'Notes'}).fill('B3');
+        await newRow.getByRole('textbox',{name:'Notes'}).fill('Bb3');
         await newRow.getByRole('textbox',{name:'Notes'}).press('Tab');
         const guidance = page.locator('#builderGuidance');
-        assert.match(await guidance.textContent(),/B/);
+        assert.match(await guidance.textContent(),/B♭₃/);
         await page.locator('[data-chart-bar="2"]').click();
         await showNotes(longPlacement);
         const longOnset = longPlacement.getByRole('textbox',{name:'Onset'});
@@ -467,6 +467,9 @@ async function run() {
         assert.equal(await midOnset.inputValue(),'4e');
         assert.equal(await midPlacement.getByRole('group',{name:'Timed note 2',exact:true})
             .getByRole('textbox',{name:'Onset'}).inputValue(),'4&');
+        assert.equal(await midPlacement.getByRole('group',{name:'Timed note 2',exact:true})
+            .getByRole('textbox',{name:'Notes'}).inputValue(),'Bb3');
+        assert.match(await guidance.textContent(),/B♭₃/);
         await action('cancel').click();
         await page.setViewportSize({width:768,height:1024});
         const authoringStarted = Date.now();

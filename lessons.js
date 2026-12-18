@@ -905,10 +905,10 @@ const Studio = (() => {
 
     function figurePitches(event,item,figure) {
         const base = figureBase(event,item,figure.hand);
-        return figure.notes.map(interval => {
-            const note = base+interval;
-            return M.pitchName(note,item.key)+(Math.floor(note/12)-1);
-        }).join(' ');
+        const pitches = figure.notes.map(interval => base+interval);
+        const labels = M.figureNoteLabels(figure,pitches);
+        return pitches.map((note,i) => labels?.[i] ??
+            M.pitchName(note,item.key)+(Math.floor(note/12)-1)).join(' ');
     }
 
     function pendingTimedNotes(event) {
@@ -1034,11 +1034,14 @@ const Studio = (() => {
             M.need(/^(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(values.length),'Enter a length in tempo beats.');
             const ticks = M.durationTicks(Number(values.length),'beats',item);
             const base = figureBase(draft,item,values.hand);
-            const notes = values.notes.split(/\s+/).filter(Boolean).map(note => M.parseNote(note,true)-base);
+            const spellings = values.notes.split(/\s+/).filter(Boolean);
+            const notes = spellings.map(note => M.parseNote(note,true)-base);
             M.need(notes.length,'Enter at least one note, for example A3 F4.');
             const figureIndex = key === 'new' ? figures.length : key;
             const previous = key === 'new' ? {id:uid()} : figures[key];
-            figures[figureIndex] = {...previous,hand:values.hand,mode:values.mode,offset,ticks,notes};
+            const figure = {...previous,hand:values.hand,mode:values.mode,offset,ticks,notes};
+            if (key === 'new' || control.dataset.noteField === 'notes') figure.noteSpellings = spellings;
+            figures[figureIndex] = figure;
             M.resolveFigures(draft,M.eventNotes(draft,item,item.key),timing.arrangementRemaining);
             event.figures = figures;
             pending.delete(key);

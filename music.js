@@ -344,6 +344,15 @@ const Music = (() => {
         return {figures,windows};
     }
 
+    function figureNoteLabels(figure,pitches) {
+        const names = figure.noteSpellings;
+        if (names === undefined) return undefined;
+        need(list(names) && names.length === pitches.length && names.every(name => typeof name === 'string'),
+            'Provide one spelling for each timed note.');
+        const labels = names.map((name,i) => parseNote(name,true) === pitches[i] ? name : undefined);
+        return labels.some(Boolean) ? labels : undefined;
+    }
+
     function resolveFigures(event, notes, arrangementRemaining = event.ticks) {
         const figures = event.figures ?? [];
         need(list(figures) && figures.length <= 64, 'Use up to 64 timed figures per chord.');
@@ -358,7 +367,8 @@ const Music = (() => {
             const root = figure.hand === 'RH' ? notes.rhRoot : notes.lhRoot;
             const pitches = figure.notes.map(interval => root + interval);
             need(pitches.every(pitch => integer(pitch,21,108)), notes.name + ': timed figure falls outside the keyboard.');
-            return {...figure,pitches};
+            const noteLabels = figureNoteLabels(figure,pitches);
+            return {...figure,pitches,...(noteLabels ? {noteLabels} : {})};
         });
     }
 
@@ -960,7 +970,8 @@ const Music = (() => {
         });
         const figures = score.events.flatMap(event => (event.figures || []).map(figure => ({
             tick:event.start + figure.offset,end:Math.min(score.ticks,event.start + figure.offset + figure.ticks),
-            notes:figure.pitches,hand:figure.hand.toLowerCase(),accent:false,mode:figure.mode,fingers:figure.fingers,technique:figure.technique
+            notes:figure.pitches,hand:figure.hand.toLowerCase(),accent:false,mode:figure.mode,fingers:figure.fingers,technique:figure.technique,
+            ...(figure.noteLabels ? {noteLabels:figure.noteLabels} : {})
         }))).sort((a,b) => a.tick-b.tick);
         const replacements = [...figures.filter(figure => figure.mode === 'replace' && !figure.technique),...score.events.flatMap(event => (event.techniqueWindows || []).map(w => ({hand:w.hand.toLowerCase(),tick:event.start+w.offset,end:event.start+w.offset+w.ticks})))];
         const patternHits = output.filter(hit => {
@@ -1059,5 +1070,5 @@ const Music = (() => {
     }
 
     return {version,metres,units,qualities,allowances,copy,need,number,integer,get,parseNote,parseChord,parseChordSymbol,durationTicks,leftPitch,transpose,
-        pitchName,eventNotes,harmonyChanges,chordRepeats,resolveFigures,validateTechnique,techniqueFigures,parsePattern,rhythmEvents,compatible,stageDefaults,effectiveVariation,defaultRhythm,resolve,estimate,planStages,validateState,validationReport,hits,soundingHits,slashBassWarnings,passage,pedalActions,sectionPedalActions,sectionSpans,sectionTicks,spanTicks,fillHits,pedalDownBefore,onsetLabel,onsetFractions,validateChartLayout,validateChartHints};
+        pitchName,eventNotes,harmonyChanges,chordRepeats,figureNoteLabels,resolveFigures,validateTechnique,techniqueFigures,parsePattern,rhythmEvents,compatible,stageDefaults,effectiveVariation,defaultRhythm,resolve,estimate,planStages,validateState,validationReport,hits,soundingHits,slashBassWarnings,passage,pedalActions,sectionPedalActions,sectionSpans,sectionTicks,spanTicks,fillHits,pedalDownBefore,onsetLabel,onsetFractions,validateChartLayout,validateChartHints};
 })();
