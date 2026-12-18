@@ -1555,9 +1555,10 @@ const Studio = (() => {
                 ${input('bassOctave','Bass octave (blank uses lesson default)',event.bassOctave ?? '','number','min="0" max="6" step="1"')}
             </div>
             ${sel('bassRhythm','Bass rhythm',[
-                ['@inherit', 'Use section or lesson left-hand rhythm'],['@block','Play once (optional custom hold)'],...pairs(patterns)
+                ['@inherit','Use section or lesson left-hand rhythm'],['@block','Held bass'],
+                ...pairs(patterns).map(([id,name]) => [id,name.trim().toLowerCase() === 'held bass' ? name+' (rhythm pattern)' : name])
             ],part?.rhythm ?? (part?.followHand || !part ? event.lh || '@inherit' : '@block'))}
-            ${input('bassLength','Hold length for Play once (tempo beats)',
+            ${input('bassLength','Hold length (tempo beats, optional)',
                 event.rawBassLength ?? (part?.ticks ? part.ticks/M.units[item.beatUnit] : ''),'number','min=".001" step="any" placeholder="Until end of chord span"')}
         </div></fieldset>`;
     }
@@ -2736,9 +2737,9 @@ const Studio = (() => {
             const selected = event.rawBassRhythm ?? previous?.rhythm ?? (previous?.followHand || !previous ? event.lh || '@inherit' : '@block');
             const rhythm = mode === 'custom' && event.rawBassRhythm === undefined && event.rawBassMode === 'custom' ?
                 '@block' : selected;
-            const ticks = event.rawBassLength === undefined ? previous?.ticks :
+            const ticks = rhythm !== '@block' || mode === 'rest' ? undefined :
+                event.rawBassLength === undefined ? previous?.ticks :
                 event.rawBassLength === '' ? undefined : M.durationTicks(event.rawBassLength,'beats',item);
-            M.need(mode === 'rest' || !ticks || rhythm === '@block', 'Choose Play once (optional custom hold) to set a bass hold length.');
             if (!previous && !event.voicing?.lh && event.lhInversion === undefined) event.lh = '';
             event.bassPart = mode === 'rest' ? {notes:[]} :
                 {...(notes !== undefined ? {notes} : {}),rhythm,
@@ -2905,6 +2906,8 @@ const Studio = (() => {
             }
             bass.querySelector('[data-bass-preset]').hidden = bassModeControl.value !== 'preset';
             bass.querySelector('[data-bass-notes]').hidden = bassModeControl.value !== 'custom';
+            bass.querySelector('[data-field="bassLength"]').closest('label').hidden =
+                bassModeControl.value === 'rest' || bass.querySelector('[data-field="bassRhythm"]').value !== '@block';
         }
         const summary = $('sectionDurationSummary');
         try { for (const event of events) cleanEvent(M.copy(event),item); }
