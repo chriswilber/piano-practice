@@ -74,8 +74,8 @@ const Studio = (() => {
         const rounded = Math.round(seconds);
         return Math.floor(rounded/60) + 'm ' + String(rounded%60).padStart(2,'0') + 's';
     };
-    const notesText = (notes, rootPc, key) => notes.map(note => {
-        const name = M.pitchName(note,key) + (Math.floor(note/12)-1);
+    const notesText = (notes, rootPc, key, spellings) => notes.map((note,index) => {
+        const name = esc(spellings?.[index] ?? M.pitchName(note,key) + (Math.floor(note/12)-1));
         return note % 12 === rootPc ? `<strong>${name}</strong>` : name;
     }).join(' ');
     const msg = error => { const target = $('studioMessage'); if (target) target.textContent = error?.message || error; };
@@ -1082,7 +1082,7 @@ const Studio = (() => {
     }
 
     let musicalClipboard;
-    const chordCopyFields = ['chord','chartBass','bass','bassOctave','bassPart','octave','lhOctave','rhOctave','inversion','lhInversion',
+    const chordCopyFields = ['chord','chartBass','bass','bassOctave','bassPart','octave','lhOctave','rhOctave','inversion','lhInversion','noteSpellings',
         'custom','voicing','lh','rh','phase','carry'];
 
     function pasteMusicButton(kind,index,label) {
@@ -1195,7 +1195,14 @@ const Studio = (() => {
             before.chordRepeats = entry.chordRepeats.filter(tick => tick < offset);
             after.chordRepeats = entry.chordRepeats.filter(tick => tick > offset).map(tick => tick-offset);
         }
-        if (entry.bassPart?.ticks) after.bassPart = {notes:[]};
+        if (entry.bassPart?.ticks) {
+            after.bassPart = {notes:[]};
+            if (after.noteSpellings) {
+                after.noteSpellings = {...after.noteSpellings};
+                delete after.noteSpellings.bass;
+                if (!Object.keys(after.noteSpellings).length) delete after.noteSpellings;
+            }
+        }
         if (before.ticks !== entry.ticks) {
             delete before.durationAmount;
             delete before.durationUnit;
@@ -1523,7 +1530,8 @@ const Studio = (() => {
         const presets = [[0,'Root position'],[1,'First inversion'],[2,'Second inversion'],[3,'Third inversion'],[4,'Fourth inversion']];
         const pitches = explicit ?? (!left && event.custom ?
             M.eventNotes({...event,voicing:undefined},item,item.key).rh : []);
-        const text = pitches.map(pitch => M.pitchName(pitch,item.key)+(Math.floor(pitch/12)-1)).join(' ');
+        const text = event.noteSpellings?.[hand]?.join(' ') ??
+            pitches.map(pitch => M.pitchName(pitch,item.key)+(Math.floor(pitch/12)-1)).join(' ');
         return `<div data-hand-voicing="${hand}">
             ${sel(modeField,(left ? 'Left' : 'Right')+'-hand voicing',
                 [...presets,['custom','Explicit notes'],['rest','No notes']],mode)}
@@ -1549,7 +1557,8 @@ const Studio = (() => {
     function bassPartControls(event,item) {
         const part = event.bassPart;
         const mode = bassMode(event);
-        const text = part?.notes?.map(pitch => M.pitchName(pitch,item.key)+(Math.floor(pitch/12)-1)).join(' ');
+        const text = event.noteSpellings?.bass?.join(' ') ??
+            part?.notes?.map(pitch => M.pitchName(pitch,item.key)+(Math.floor(pitch/12)-1)).join(' ');
         const patterns = optionsFor(item,'lh');
         return `<fieldset data-bass-part><legend>Left-hand bass</legend><div class="studio-grid">
             ${sel('bassMode','Bass voicing',[['preset','Bass preset'],['custom','Explicit notes'],['rest','No notes']],mode)}
@@ -2741,8 +2750,12 @@ const Studio = (() => {
             event.chord = chord;
             if (bass !== (event.chartBass ?? event.bass ?? '')) event.chartBass = bass;
         }
-        const pitchList = text => text.trim().split(/\s+/).filter(Boolean)
-            .map(note => M.parseNote(note,true)).sort((a,b)=>a-b);
+        const spelledPitches = (text,lane) => {
+            const entries = text.trim().split(/\s+/).filter(Boolean)
+                .map(label => ({label,pitch:M.parseNote(label,true)})).sort((a,b) => a.pitch-b.pitch);
+            (event.noteSpellings ||= {})[lane] = entries.map(({label}) => label);
+            return entries.map(({pitch}) => pitch);
+        };
         if (!event.bassPart && !event.voicing?.lh && event.lhInversion === undefined && event.rawLHVoicing !== undefined) {
             event.bassPart = {followHand:true,...(event.lh ? {rhythm:event.lh} : {})};
             event.lh = '';
@@ -2751,8 +2764,9 @@ const Studio = (() => {
             const previous = event.bassPart;
             const mode = bassMode(event);
             const notes = mode === 'rest' ? [] : mode === 'custom' ?
-                event.rawBassNotes === undefined ? previous?.notes || [] : pitchList(event.rawBassNotes) : undefined;
+                event.rawBassNotes === undefined ? previous?.notes || [] : spelledPitches(event.rawBassNotes,'bass') : undefined;
             M.need(mode !== 'custom' || notes.length,'Enter bass pitches with octaves.');
+            if (mode !== 'custom' && event.noteSpellings) delete event.noteSpellings.bass;
             const selected = event.rawBassRhythm ?? previous?.rhythm ?? (previous?.followHand || !previous ? event.lh || '@inherit' : '@block');
             const rhythm = mode === 'custom' && event.rawBassRhythm === undefined && event.rawBassMode === 'custom' ?
                 '@block' : selected;
@@ -2771,10 +2785,11 @@ const Studio = (() => {
             const explicit = event.voicing?.[hand];
             const mode = rawMode ?? (explicit || rawPitches !== undefined ? 'custom' : event.inversion);
             if (hand === 'lh') delete event.lhInversion;
+            if (mode !== 'custom' && event.noteSpellings) delete event.noteSpellings[hand];
             if (mode === 'custom' || mode === 'rest') {
                 const pitches = mode === 'rest' ? [] : rawPitches === undefined ? explicit ??
                     (hand === 'rh' && event.custom ? M.eventNotes(event,item,item.key).rh : []) :
-                    rawPitches.trim().split(/\s+/).filter(Boolean).map(note => M.parseNote(note,true)).sort((a,b)=>a-b);
+                    spelledPitches(rawPitches,hand);
                 const handName = hand === 'lh' ? 'Left-hand' : 'Right-hand';
                 M.need(mode === 'rest' || pitches.length,
                     handName + ' voicing is set to Explicit notes. Enter notes with octaves or choose No notes.');
@@ -2798,6 +2813,7 @@ const Studio = (() => {
                 }
             }
         }
+        if (event.noteSpellings && !Object.keys(event.noteSpellings).length) delete event.noteSpellings;
         if (event.voicing && !Object.keys(event.voicing).length) delete event.voicing;
         applyDraftDuration(event,item);
         if (event.rawHarmonyChanges) {
@@ -2902,12 +2918,12 @@ const Studio = (() => {
                 const where = ' · Bar ' + (Math.floor(start / metre.bar)+1) +
                     ', beat ' + beatText(1 + (start % metre.bar)/metre.beat);
                 const left = event.bassPart ?
-                    'LH '+(notesText(notes.lh,notes.rootPc,item.key) || 'rest')+
-                    ' · Bass '+(notesText(notes.bassNotes,notes.rootPc,item.key) || 'rest') :
-                    notes.explicitLH ? 'LH '+(notesText(notes.lh,notes.rootPc,item.key) || 'rest') :
+                    'LH '+(notesText(notes.lh,notes.rootPc,item.key,notes.noteSpellings?.lh) || 'rest')+
+                    ' · Bass '+(notesText(notes.bassNotes,notes.rootPc,item.key,notes.noteSpellings?.bass) || 'rest') :
+                    notes.explicitLH ? 'LH '+(notesText(notes.lh,notes.rootPc,item.key,notes.noteSpellings?.lh) || 'rest') :
                     'Bass '+esc(notes.bassName);
                 summary.innerHTML = `<b>${esc(notes.name)}</b> · ${left} ·
-                    RH ${notesText(notes.rh,notes.rootPc,item.key) || 'rest'} ·
+                    RH ${notesText(notes.rh,notes.rootPc,item.key,notes.noteSpellings?.rh) || 'rest'} ·
                     ${esc(beatText(event.ticks/M.units[item.beatUnit]))} tempo beats${where}${event.figures?.length ?
                     ' · ' + event.figures.length + ' timed figure(s)' : ''}`;
                 lastValid.set(draft,summary.innerHTML);

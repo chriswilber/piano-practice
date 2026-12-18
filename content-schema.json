@@ -483,6 +483,16 @@
             "followHand": {"type": "boolean", "description": "Preserve legacy left-hand rhythm inheritance and replacement behaviour."}
           }
         },
+        "noteSpellings": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Authored note names, in the same order as the explicit pitches.",
+          "properties": {
+            "lh": {"type": "array", "items": {"type": "string"}, "maxItems": 16},
+            "rh": {"type": "array", "items": {"type": "string"}, "maxItems": 16},
+            "bass": {"type": "array", "items": {"type": "string"}, "maxItems": 16}
+          }
+        },
         "voicing": {
           "type": "object",
           "additionalProperties": false,

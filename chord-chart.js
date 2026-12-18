@@ -27,9 +27,12 @@ const ChordChart = (() => {
         try { localStorage.setItem(preferenceKey,JSON.stringify(display)); } catch {}
     }
 
+    const displaySpelling = label => label?.replace(/b/g,'♭').replace(/#/g,'♯').replace(/-?\d+$/,subscript);
+
     function voicing(event,key,hand = 'rh') {
         const notes = event[hand];
-        if (event.voicing?.[hand]) return notes.map(pitch => pitchLabel(pitch,key)).join(' ');
+        if (event.voicing?.[hand]) return notes.map((pitch,index) =>
+            displaySpelling(event.noteSpellings?.[hand]?.[index]) ?? pitchLabel(pitch,key)).join(' ');
         const closeTriad = ['','m','dim','aug','sus2','sus4'].includes(event.chord.quality) &&
             notes.length === 3 && notes[2] - notes[0] < 12 &&
             M.qualities[event.chord.quality].every(interval => notes.some(pitch => pitch % 12 === (event.rootPc + interval) % 12));
@@ -368,14 +371,14 @@ const ChordChart = (() => {
                         const held = chart.independent[hand].has(g.tick + ':' + g.end + ':' + pitch);
                         let strike = strikes.find(x => x.tick === g.tick && x.end === g.end && x.held === held && x.bass === Boolean(g.bassPart));
                         if (!strike) {
-                            strike = {tick:g.tick,end:g.end,held,bass:Boolean(g.bassPart),notes:[],fingers:[],labels:[]};
+                            strike = {tick:g.tick,end:g.end,held,bass:Boolean(g.bassPart),notes:[],fingers:[],labels:[],voicingLabels:[]};
                             strikes.push(strike);
                         }
                         strike.notes.push(pitch);
                         strike.fingers.push(g.fingers?.[i]);
                         const label = g.noteLabels?.[i];
-                        strike.labels.push(label && label.replace(/b/g,'♭').replace(/#/g,'♯')
-                            .replace(/-?\d+$/,subscript));
+                        strike.labels.push(displaySpelling(label));
+                        strike.voicingLabels.push(g.voicingLabels ? label : undefined);
                     });
                 }
                 const held = g => g.held;
@@ -384,8 +387,13 @@ const ChordChart = (() => {
                 const complex = relevant.some(held) ||
                     attacks.some((g,i)=>attacks.some((h,j)=>i!==j&&g.tick===h.tick&&g.end!==h.end)) ||
                     attacks.some(g=>g.tick!==tick);
-                const compactNote=p=>hand==='rh'&&!ambiguous.has(p)&&(event.rh.includes(p)|| (event.rh.length&&p>=Math.min(...event.rh)&&p<=Math.max(...event.rh)))?M.pitchName(p,key):note(p);
-                const displayNotes = group => group.notes.map((p,i) => group.labels[i] || compactNote(p));
+                const compactPitch = p => hand === 'rh' && !ambiguous.has(p) &&
+                    (event.rh.includes(p) || (event.rh.length && p >= Math.min(...event.rh) && p <= Math.max(...event.rh)));
+                const displayNotes = group => group.notes.map((p,i) => {
+                    const spelling = group.voicingLabels[i];
+                    if (spelling && compactPitch(p)) return displaySpelling(spelling.replace(/-?\d+$/,''));
+                    return group.labels[i] || (compactPitch(p) ? M.pitchName(p,key) : note(p));
+                });
                 const subdivision=t=>{const part=(t%score.metre.beat)/score.metre.beat;return part===0?beatLabel(t,score.metre):part===.25?'e':part===.5?'&':part===.75?'a':part===1/3?'la':part===2/3?'li':String(Math.round(part*1000)/1000);};
                 let body;
                 if(complex) {

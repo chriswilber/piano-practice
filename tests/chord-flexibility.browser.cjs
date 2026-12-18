@@ -363,6 +363,21 @@ async function run() {
         await action('save-exit').click();
         assert.equal(await page.evaluate(name => Music.sectionTicks(
             data.music.lessons.find(lesson => lesson.name === name).variations[0].sections[0]),name),1536);
+        await editLastF();
+        await openChord(5);
+        await chord(5).locator('[data-chord-accompaniment] summary').click();
+        await field(5,'chord').fill('E7');
+        await field(5,'pitches').fill('Ab3 B3 D4');
+        await field(5,'pitches').press('Tab');
+        assert.match(await chord(5).locator('[data-chord-summary]').textContent(),/RH Ab3 B3 D4/);
+        assert.match(await page.locator('#builderGuidance').textContent(),/A♭₃ B₃ D₄/);
+        await action('save-exit').click();
+        await editLastF();
+        await openChord(5);
+        await chord(5).locator('[data-chord-accompaniment] summary').click();
+        assert.equal(await field(5,'pitches').inputValue(),'Ab3 B3 D4');
+        assert.match(await page.locator('#builderGuidance').textContent(),/A♭₃ B₃ D₄/);
+        await action('cancel').click();
         assert.deepEqual(errors,[]);
         console.log('Browser chord flexibility checks passed.');
     } finally {

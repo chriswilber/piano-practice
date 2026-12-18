@@ -229,7 +229,8 @@ const Music = (() => {
     }
 
     function blockVoicing(event, harmony) {
-        return {...event,chord:harmony.chord,bass:harmony.bass,chartBass:harmony.chartBass,custom:null,inversion:0,voicing:undefined,lhInversion:undefined};
+        return {...event,chord:harmony.chord,bass:harmony.bass,chartBass:harmony.chartBass,custom:null,inversion:0,voicing:undefined,lhInversion:undefined,
+            noteSpellings:event.noteSpellings?.bass ? {bass:event.noteSpellings.bass} : undefined};
     }
 
     function validateKeyboard(notes, key) {
@@ -275,7 +276,8 @@ const Music = (() => {
         const bassNotes = event.bassPart ? event.bassPart.notes?.map(pitch => pitch+shift) ?? [lhBass] : [];
         need(bassNotes.every(pitch => integer(pitch,21,108)),name + ': bass part falls outside the keyboard in ' + key + '.');
         return {
-            rh, lh, bassNotes, explicitLH:event.voicing?.lh !== undefined || event.lhInversion !== undefined,
+            rh, lh, bassNotes, ...(event.noteSpellings ? {noteSpellings:shift ? undefined : event.noteSpellings} : {}),
+            explicitLH:event.voicing?.lh !== undefined || event.lhInversion !== undefined,
             rhRoot:base, rhTechniqueRoot:rootAt(rhTechniqueOctave ?? event.octave),
             lhRoot, lhBass, third:qualities[event.chord.quality][1],
             bassName:display(bass,lhBass), rootPc:mod(base,12), name,
@@ -706,6 +708,13 @@ const Music = (() => {
                                     pitches.every((pitch,index) => integer(pitch,21,108) && (!index || pitch > pitches[index-1]))),
                                 'Use up to 16 distinct ascending piano pitches per hand.');
                             }
+                            if (event.noteSpellings !== undefined) {
+                                const pitches = {lh:event.voicing?.lh,rh:event.voicing?.rh,bass:event.bassPart?.notes};
+                                need(object(event.noteSpellings) && Object.entries(event.noteSpellings).every(([lane,names]) =>
+                                    owns(pitches,lane) && list(names) && names.length === pitches[lane]?.length &&
+                                    names.every((name,i) => typeof name === 'string' && parseNote(name,true) === pitches[lane][i])),
+                                    'Explicit note spellings must match the saved pitches.');
+                            }
                             if (event.bassPart !== undefined) {
                                 const {notes,rhythm,ticks} = event.bassPart || {};
                                 need(object(event.bassPart) && (notes === undefined || list(notes) && notes.length <= 16 &&
@@ -867,10 +876,15 @@ const Music = (() => {
                 const rhythm = event.patterns[lane];
                 const voicing = bass ? event.bassNotes :
                     lane === 'lh' && !event.explicitLH && event.inheritedSlashBass !== undefined ? [] : event[hand];
+                const spellings = event.noteSpellings?.[lane];
+                const labelsFor = notes => spellings ? {
+                    noteLabels:notes.map(pitch => spellings[voicing.indexOf(pitch)]),
+                    voicingLabels:true
+                } : {};
                 const repeats = voicing?.length && (lane === 'rh' || (lane === 'lh' && event.explicitLH)) ?
                     (event.chordRepeats || []).map(offset => event.start+offset) : [];
                 const strikes = repeats.map((tick,i) =>
-                    ({tick,end:repeats[i+1] ?? event.end,notes:voicing,hand,accent:false}));
+                    ({tick,end:repeats[i+1] ?? event.end,notes:voicing,hand,accent:false,...labelsFor(voicing)}));
                 repeatHits.push(...strikes);
                 const emit = (tick,end,notes,hand,accent = false) => {
                     const prior = strikes.findLast(strike => strike.tick <= tick);
@@ -880,7 +894,7 @@ const Music = (() => {
                     }
                     if (prior && prior.end > tick) prior.end = tick;
                     const next = repeats.find(onset => onset > tick);
-                    output.push({tick,end:Math.min(end,next ?? end),notes,hand,accent});
+                    output.push({tick,end:Math.min(end,next ?? end),notes,hand,accent,...labelsFor(notes)});
                 };
                 if (!rhythm) {
                     last[lane] = null;
