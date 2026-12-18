@@ -545,7 +545,11 @@ async function run() {
         const selectorBounds = await voicing.boundingBox();
         const notesBounds = await customNotes.boundingBox();
         assert.ok(notesBounds.y > selectorBounds.y);
+        await customNotes.fill('');
+        assert.match(await page.locator('#builderChartError').textContent(),
+            /Bar \d+, beat \d+ · .+\. Right-hand voicing is set to Explicit notes/);
         await customNotes.fill('E4 G4 C5 D5');
+        assert.equal(await page.locator('#builderChartError').textContent(),'');
         assert.match(await chord.locator('[data-chord-summary]').textContent(),/RH E4 G4 C5 D5/);
         await page.setViewportSize({width:390,height:844});
         assert.ok((await customNotes.boundingBox()).y > (await voicing.boundingBox()).y);

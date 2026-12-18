@@ -1746,6 +1746,14 @@ const Studio = (() => {
             <div class="row">${button('Save','save')}${button('Save & exit','save-exit',true)}${button('Cancel','cancel',true)}</div></section>`;
         syncBack();
         const host = $('studioEditor');
+        host.addEventListener('click', event => {
+            const summary = event.target.closest('#partForm details[open] > summary');
+            if (!summary || event.defaultPrevented || event.target.closest('button, a, input, select, textarea')) return;
+            event.preventDefault();
+            const top = summary.getBoundingClientRect().top;
+            summary.parentElement.open = false;
+            keepBuilderPosition(summary,top);
+        });
         host.addEventListener('toggle', event => {
             if (!event.target.isConnected) return;
             const row = event.target;
@@ -2192,11 +2200,15 @@ const Studio = (() => {
     }
 
     function keepBuilderChartPosition(chartTop) {
+        keepBuilderPosition($('editorChart'),chartTop);
+    }
+
+    function keepBuilderPosition(anchor,top) {
         const fields = $('studioFields');
         fields.style.minHeight = '';
-        const updatedChartTop = $('editorChart').getBoundingClientRect().top;
+        const updatedTop = anchor.getBoundingClientRect().top;
         const currentScroll = window.scrollY;
-        const scrollTop = Math.max(0,Math.round(currentScroll+updatedChartTop-chartTop));
+        const scrollTop = Math.max(0,Math.round(currentScroll+updatedTop-top));
         const bodyEnd = currentScroll+document.body.getBoundingClientRect().bottom;
         const shortfall = scrollTop+document.scrollingElement.clientHeight-bodyEnd;
         // Leave just enough room to keep the chart in place when the next bar is shorter.
@@ -2675,7 +2687,9 @@ const Studio = (() => {
                 const pitches = mode === 'rest' ? [] : rawPitches === undefined ? explicit ??
                     (hand === 'rh' && event.custom ? M.eventNotes(event,item,item.key).rh : []) :
                     rawPitches.trim().split(/\s+/).filter(Boolean).map(note => M.parseNote(note,true)).sort((a,b)=>a-b);
-                M.need(mode === 'rest' || pitches.length,'Enter pitches with octaves or choose No notes.');
+                const handName = hand === 'lh' ? 'Left-hand' : 'Right-hand';
+                M.need(mode === 'rest' || pitches.length,
+                    handName + ' voicing is set to Explicit notes. Enter notes with octaves or choose No notes.');
                 M.need(pitches.length <= 16 && pitches.every(pitch => M.integer(pitch,21,108)) &&
                     new Set(pitches).size === pitches.length,'Use up to 16 distinct piano pitches.');
                 (event.voicing ||= {})[hand] = pitches;
@@ -2717,10 +2731,27 @@ const Studio = (() => {
         delete item.techniqueDefinitions;
         if (item.type === 'unstructured') return item;
 
+        const metre = M.metres[item.metre];
         for (const variation of item.variations) {
+            let sectionStart = 0;
             for (const part of variation.sections) {
-                for (const event of part.events) cleanEvent(event,item);
+                let next = 0;
+                for (const event of part.events) {
+                    const start = event.startTick ?? next;
+                    const chord = writtenChord(event);
+                    try {
+                        cleanEvent(event,item);
+                        next = start + M.spanTicks(event);
+                    } catch (error) {
+                        const tick = sectionStart + start;
+                        const bar = Math.floor(tick / metre.bar) + 1;
+                        const arrangement = item.variations.length > 1 ? variation.name + ' · ' : '';
+                        throw new Error(arrangement + 'Bar ' + bar + ', beat ' + M.onsetLabel(tick,metre) +
+                            ' · ' + chord + '. ' + error.message, {cause:error});
+                    }
+                }
                 M.need(!part.pedalActions?.some(entry => entry.onset !== undefined),'Enter a valid pedal onset within the bar.');
+                sectionStart += M.sectionTicks(part);
             }
         }
         return item;

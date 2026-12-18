@@ -540,3 +540,35 @@ test('four quaver slots restart with a chord on beat 3 in 4/4', () => {
     assert.deepEqual(serial(secondHalf.map(({hand,tick,end}) => [hand,tick,end])),
         [['lh',192,240],['lh',240,288],['rh',288,384],['lh',336,384]]);
 });
+
+test('chart rhythm hints use played beats for equivalent crotchet and quaver patterns', () => {
+    const {lesson,stage,span} = fixture();
+    const variation = lesson.variations[0];
+    const chord = {...span,ticks:384,harmonyChanges:[],figures:[],chartHints:[]};
+    variation.sections[0].events = [
+        {...chord,rh:'@block'}, {...chord,rh:'crotchets'}, {...chord,rh:'quavers'}
+    ];
+    const pattern = (id,unit,notation) => ({id,name:id,hand:'RH',metre:'4/4',unit,
+        bars:1,notation,accents:[],sizes:[]});
+    const chart = Chart.make(M.resolve(stage,lesson,[
+        pattern('crotchets','crotchet','* * . *'),
+        pattern('quavers','quaver','* – * – . . * –')
+    ]),variation,lesson.key);
+    const html = Chart.markup(chart);
+    assert.equal((html.match(/RH on 1, 2, 4/g) || []).length,2);
+    assert.doesNotMatch(html,/Crotchets|Quavers/);
+});
+
+test('left-hand rhythm hints include bass accompaniment when the chord hand is silent', () => {
+    const {lesson,stage,span} = fixture();
+    const variation = lesson.variations[0];
+    const chord = {...span,ticks:192,harmonyChanges:[],figures:[],chartHints:[],voicing:{lh:[],rh:[53,57,60]}};
+    variation.sections[0].events = [
+        {...chord,bassPart:{notes:[],rhythm:'@block'}},
+        {...chord,bassPart:{notes:[36,48],rhythm:'bass-strikes'}}
+    ];
+    const bass = {id:'bass-strikes',name:'Bass strikes',hand:'LH',metre:'4/4',unit:'quaver',
+        bars:1,notation:'* * . * . . . .',accents:[],sizes:[]};
+    const chart = Chart.make(M.resolve(stage,lesson,[bass]),variation,lesson.key);
+    assert.match(Chart.markup(chart),/LH on 3, 3&(?:amp;)?, 4&(?:amp;)?</);
+});

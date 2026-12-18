@@ -85,18 +85,18 @@ const ChordChart = (() => {
                 for (const hand of ['rh','lh']) {
                     const pattern = event.patterns[hand];
                     const before = previous.patterns[hand];
-                    if (pattern?.id === before?.id) continue;
-                    if (!pattern || pattern.id === 'lh-silence') {
-                        add(hand + '-rhythm',hand === 'rh' ? 'RH block' : pattern ? 'LH rest' : 'LH bass',0,
-                            [rhythmBasis(before),rhythmBasis(pattern)]);
-                        continue;
-                    }
-                    const subdivision = {semiquaver:'16ths',quaver:'Quavers',crotchet:'Crotchets',
-                        'dotted crotchet':'Dotted crotchets',minim:'Minims',semibreve:'Semibreves'}[pattern.unit];
-                    if (pattern.unit !== before?.unit) add(hand + '-rhythm',
-                        (hand === 'lh' ? 'LH ' : '') + subdivision,0,[rhythmBasis(before),rhythmBasis(pattern)]);
-                    else add(hand + '-rhythm',(hand === 'lh' ? 'LH · ' : '') + pattern.name,0,
-                        [rhythmBasis(before),rhythmBasis(pattern),pattern.name]);
+                    const bassPattern = hand === 'lh' ? event.patterns.bass : null;
+                    const beforeBass = hand === 'lh' ? previous.patterns.bass : null;
+                    if (pattern?.id === before?.id && bassPattern?.id === beforeBass?.id) continue;
+                    const onsets = [...new Set(rhythm.hits
+                        .filter(hit => hit.hand === hand && hit.tick >= event.start && hit.tick < event.end)
+                        .map(hit => hit.tick))];
+                    const counts = onsets.map(tick => M.onsetLabel(tick,score.metre,
+                        Math.floor(event.start/score.metre.bar) !== Math.floor((event.end-1)/score.metre.bar)));
+                    const label = hand.toUpperCase();
+                    const text = counts.length ? label + ' on ' + counts.slice(0,4).join(', ') +
+                        (counts.length > 4 ? ', …' : '') : label + ' · no new notes';
+                    add(hand + '-rhythm',text,0,[rhythmBasis(before),rhythmBasis(pattern),rhythmBasis(beforeBass),rhythmBasis(bassPattern),onsets]);
                 }
                 const distance = event.rh[0] - previous.rh[0];
                 if (Math.abs(distance) >= 12) add('rh-register','RH ' + (distance < 0 ? '↓' : '↑') +
