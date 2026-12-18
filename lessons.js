@@ -317,7 +317,8 @@ const Studio = (() => {
 
     function editTechnique(item) {
         return input('name','Name',item.name) + input('category','Category',item.category) +
-            ['description','instructions','purpose','applicability','reference','hint'].map(k=>area(k,k,item[k] || '')).join('') +
+            ['description','instructions','purpose','applicability','reference'].map(k=>area(k,k,item[k] || '')).join('') +
+            area('hint','Chart hint (optional)',item.hint || '') +
             sel('lesson','Example lesson',pairs(current().lessons),item.lesson) +
             sel('hand','Hand',[['RH','Right hand'],['LH','Left hand']],item.hand) +
             input('ticks','Duration in ticks',item.ticks,'number') +
@@ -356,6 +357,7 @@ const Studio = (() => {
             ${input('accents','Accented events (numbers, optional)',item.accents.join(' '))}
             ${input('sizes','Compatible voicing sizes (blank for any)',item.sizes.join(' '))}
             </div>${area('description','Playing instructions',item.description)}
+            ${area('hint','Chart hint (optional)',item.hint || '')}
             <div class="studio-grid" id="rhythmSlots">${rhythmSlotFields(tokens,Math.min(gridCount,maxRhythmSlots))}</div>
             ${check('holdToChordEnd','Let notes ring until the chord changes',item.holdToChordEnd)}
             <p class="muted">Use * for all notes or numbered positions such as (1+2), counting from the lowest note.
@@ -2141,7 +2143,7 @@ const Studio = (() => {
             return;
         }
         if (kind === 'rhythms') {
-            take(host,item,['name','description','hand','metre','unit','slots','holdToChordEnd']);
+            take(host,item,['name','description','hint','hand','metre','unit','slots','holdToChordEnd']);
             const tokens = [...$('rhythmSlots').children].map(row => {
                 const action = fieldReader(row,'slotAction');
                 if (action === 'hold') return '–';
@@ -2457,7 +2459,7 @@ const Studio = (() => {
         const spans = [...new Set(measure.segments.map(segment => segment.harmony.spanIndex))];
         const chordHints = spans.flatMap(index => chart.hints[index].filter(hint => {
             const tick = chart.score.events[index].start + hint.offset;
-            return hint.orphan || (tick >= measure.start && tick < measure.end);
+            return tick >= measure.start && tick < measure.end;
         }));
         let hints = [...chordHints,...(chart.score.positionedHints || []).filter(hint =>
             hint.tick >= measure.start && hint.tick < measure.start+chart.score.metre.bar)];
@@ -2465,9 +2467,7 @@ const Studio = (() => {
             const ordered = editor.chartHints.map(previous => hints.find(hint => hint.id === previous.id && hint.index === previous.index));
             if (ordered.every(Boolean)) hints = ordered;
         }
-        const mark = hint => hint.review ? `<p class="chart-review">${hint.orphan ?
-            'The musical event for this hint has changed or disappeared.' :
-            'The music or preview key changed since this wording was last checked.'}</p>` : '';
+        const mark = hint => hint.review ? '<p class="chart-review">The music, library hint or preview key changed since this wording was last checked.</p>' : '';
         const presentation = editor.area === 'presentation';
         const layoutControl = presentation ? '#chartHintPosition' : '[data-action="builder-bar:add"]';
         if (!keepControls || !$('builderTimeline') || !host.querySelector(layoutControl)) host.innerHTML = `
@@ -2476,19 +2476,19 @@ const Studio = (() => {
             ${presentation ? `
                 <div class="row">${button(measure.lineBreak ? 'Remove line break' : 'Start new line at this bar','builder-line-break',true)}</div>
                 <h4>Bar ${editor.chartBar+1} hints</h4>
-                ${chordHints.length ? '<p class="muted">Moving a hint outside its chord attaches it to the bar.</p>' : ''}
+                ${chordHints.length ? '<p class="muted">A hint placed beyond its chord stays on that beat if you move or delete the chord.</p>' : ''}
                 ${hints.map((hint,i) => `<div class="chart-hint-editor" data-hint-index="${i}">
                     <strong>${esc(chart.score.events[hint.index]?.name ?? 'Bar hint')}</strong>
-                    ${hint.automatic ? `<small> · Generated: ${esc(hint.automatic)}</small>` : ''}
+                    ${hint.automatic ? `<small> · Library hint: ${esc(hint.automatic)}</small>` : ''}
                     ${mark(hint)}
                     <label>Position in bar<input data-hint-field="position" aria-describedby="hint-position-issue-${i}"
                         value="${esc(M.onsetLabel(Math.max(0,(hint.tick ?? chart.score.events[hint.index].start+hint.offset)-measure.start),chart.score.metre))}"></label>
                     <p id="hint-position-issue-${i}" data-hint-issue class="chart-review" role="status"></p>
                     <label>Wording<textarea data-hint-field="text" rows="2">${esc(hint.text)}</textarea></label>
                     <label><input type="checkbox" data-hint-field="show" ${hint.hidden ? '' : 'checked'}> Show on chart</label>
-                    ${hint.review && !hint.orphan ? button('Keep wording','keep-chart-hint:'+i,true) : ''}
-                    ${button(hint.automatic ? 'Restore generated wording' : 'Remove hint','restore-chart-hint:' + i,true)}
-                    ${hint.orphan && hint.text ? button('Rebind at this bar','rebind-chart-hint:'+i,true) : ''}</div>`).join('')}
+                    ${hint.review ? button('Keep wording','keep-chart-hint:'+i,true) : ''}
+                    ${button(hint.automatic ? 'Restore library wording' : 'Remove hint','restore-chart-hint:' + i,true)}
+                    </div>`).join('')}
                 <div class="studio-grid">
                     <label>Position in bar<input id="chartHintPosition" placeholder="e.g. 4, 4e or 4&amp;" value="1" aria-describedby="chartHintIssue"></label>
                     <label>Custom hint<textarea id="chartHintText" rows="2"></textarea></label>
@@ -2782,13 +2782,8 @@ const Studio = (() => {
         const hints = event.chartHints ||= [];
         const previous = hints.find(entry => entry.id === hint?.id);
         const decision = previous || {id:hint?.id ?? 'custom:' + uid()};
-        if (command === 'rebind-chart-hint') {
-            if (previous) hints.splice(hints.indexOf(previous),1);
-            const offset = Math.max(0,chart.measures[editor.chartBar].start-chart.score.events[index].start);
-            hints.push({id:'custom:'+uid(),text:hint.text,hidden:hint.hidden,offset,
-                basis:ChordChart.customBasis(chart.score.events[index]),key:chart.key});
-        } else if (command === 'keep-chart-hint') {
-            M.need(previous?.text && hint.review && !hint.orphan,'Choose wording that needs review.');
+        if (command === 'keep-chart-hint') {
+            M.need(previous?.text && hint.review,'Choose wording that needs review.');
             previous.basis = hint.basis;
             previous.key = chart.key;
         } else if (command === 'restore-chart-hint') {
@@ -3727,7 +3722,7 @@ const Studio = (() => {
             if (ctx?.kind === kind && ctx.compatible(item)) ctx.selected = item.id;
             return show(returnView);
         }
-        if (['add-chart-hint','restore-chart-hint','rebind-chart-hint','keep-chart-hint'].includes(command)) {
+        if (['add-chart-hint','restore-chart-hint','keep-chart-hint'].includes(command)) {
             const row = command !== 'add-chart-hint' ?
                 $('editorChartBody').querySelectorAll('[data-hint-index]')[i] : null;
             return changeChartHint(command,row);

@@ -541,25 +541,27 @@ test('four quaver slots restart with a chord on beat 3 in 4/4', () => {
         [['lh',192,240],['lh',240,288],['rh',288,384],['lh',336,384]]);
 });
 
-test('chart rhythm hints use played beats for equivalent crotchet and quaver patterns', () => {
+test('chart displays authored rhythm hints once per run and skips blank hints', () => {
     const {lesson,stage,span} = fixture();
     const variation = lesson.variations[0];
     const chord = {...span,ticks:384,harmonyChanges:[],figures:[],chartHints:[]};
     variation.sections[0].events = [
-        {...chord,rh:'@block'}, {...chord,rh:'crotchets'}, {...chord,rh:'quavers'}
+        {...chord,rh:'crotchets'}, {...chord,rh:'crotchets'}, {...chord,rh:'quavers'},
+        {...chord,rh:'crotchets'}
     ];
     const pattern = (id,unit,notation) => ({id,name:id,hand:'RH',metre:'4/4',unit,
         bars:1,notation,accents:[],sizes:[]});
     const chart = Chart.make(M.resolve(stage,lesson,[
-        pattern('crotchets','crotchet','* * . *'),
+        {...pattern('crotchets','crotchet','* * . *'),hint:'Let the last chord ring'},
         pattern('quavers','quaver','* – * – . . * –')
     ]),variation,lesson.key);
     const html = Chart.markup(chart);
-    assert.equal((html.match(/RH on 1, 2, 4/g) || []).length,2);
-    assert.doesNotMatch(html,/Crotchets|Quavers/);
+    assert.deepEqual(serial(chart.measures.map(bar => bar.annotations.map(hint => [hint.tick,hint.text]))),
+        [[[0,'Let the last chord ring']],[],[],[[1152,'Let the last chord ring']]]);
+    assert.doesNotMatch(html,/RH on|crotchets|quavers/);
 });
 
-test('left-hand rhythm hints include bass accompaniment when the chord hand is silent', () => {
+test('bass rhythm hints appear even when the left-hand chord part is silent', () => {
     const {lesson,stage,span} = fixture();
     const variation = lesson.variations[0];
     const chord = {...span,ticks:192,harmonyChanges:[],figures:[],chartHints:[],voicing:{lh:[],rh:[53,57,60]}};
@@ -567,10 +569,28 @@ test('left-hand rhythm hints include bass accompaniment when the chord hand is s
         {...chord,bassPart:{notes:[],rhythm:'@block'}},
         {...chord,bassPart:{notes:[36,48],rhythm:'bass-strikes'}}
     ];
-    const bass = {id:'bass-strikes',name:'Bass strikes',hand:'LH',metre:'4/4',unit:'quaver',
+    const bass = {id:'bass-strikes',name:'Bass strikes',hint:'Keep the bass light',hand:'LH',metre:'4/4',unit:'quaver',
         bars:1,notation:'* * . * . . . .',accents:[],sizes:[]};
     const chart = Chart.make(M.resolve(stage,lesson,[bass]),variation,lesson.key);
-    assert.match(Chart.markup(chart),/LH on 3, 3&(?:amp;)?, 4&(?:amp;)?</);
+    assert.deepEqual(serial(chart.measures[0].annotations.map(hint => [hint.tick,hint.text])),
+        [[192,'Keep the bass light']]);
+});
+
+test('technique hints use library wording at the technique onset and keep edited chart wording', () => {
+    const {lesson,stage,span} = fixture();
+    const variation = lesson.variations[0];
+    const technique = {id:'fill',name:'Fill',lesson:lesson.id,hand:'RH',ticks:48,category:'Fill',
+        description:'',instructions:'',purpose:'',qualities:['add9'],inversions:[0],
+        notes:[{offset:0,ticks:24,interval:7},{offset:24,ticks:24,interval:9}]};
+    lesson.techniqueDefinitions = [technique];
+    span.techniques = [{id:'use',technique:'fill',hand:'RH',offset:96,ticks:48}];
+    const annotations = () => serial(Chart.make(M.resolve(stage,lesson,[]),variation,lesson.key)
+        .measures[0].annotations.map(hint => [hint.tick,hint.text]));
+    assert.deepEqual(annotations(),[]);
+    technique.hint = 'Keep the fill light';
+    assert.deepEqual(annotations(),[[96,'Keep the fill light']]);
+    span.chartHints = [{id:'suspension',offset:48,text:'My own reminder'},{id:'rh-register',hidden:true}];
+    assert.deepEqual(annotations(),[[96,'Keep the fill light'],[48,'My own reminder']]);
 });
 
 test('a section chart preserves arrangement bar indices and labels', () => {

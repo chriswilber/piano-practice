@@ -294,6 +294,7 @@ const Music = (() => {
     function validateTechnique(t) {
         need(object(t) && label(t.id) && label(t.name) && label(t.lesson) &&
             ['RH','LH'].includes(t.hand) && integer(t.ticks,1,98304) &&
+            (t.hint === undefined || typeof t.hint === 'string') &&
             ['category','description','instructions','purpose'].every(k => typeof t[k] === 'string') &&
             list(t.qualities) && t.qualities.length && t.qualities.every(q => owns(qualities,q)) &&
             list(t.inversions) && t.inversions.length && t.inversions.every(i => integer(i,0,3)) &&
@@ -338,7 +339,7 @@ const Music = (() => {
                 need(integer(pitch,21,108),t.name + ': note outside keyboard.');
                 figures.push({id:'technique:'+a.id+':'+i,hand:a.hand,mode:'replace',offset:a.offset+n.offset,
                     ticks:n.ticks,notes:[n.interval],pitches:[pitch],fingers:[n.fingeringByRoot?.[spelling] ?? n.finger ?? null],
-                    technique:t.id,techniqueName:t.hint || t.name,application:a.id,applicationOffset:a.offset});
+                    technique:t.id,techniqueName:t.hint || t.name,techniqueHint:t.hint?.trim(),application:a.id,applicationOffset:a.offset});
             }
         }
         return {figures,windows};
@@ -407,6 +408,7 @@ const Music = (() => {
 
     function rhythmEvents(rhythm) {
         need(object(rhythm) && label(rhythm.id) && label(rhythm.name) && ['LH','RH'].includes(rhythm.hand), 'Give the rhythm a name and hand.');
+        need(rhythm.hint === undefined || typeof rhythm.hint === 'string', rhythm.name + ': chart hint must be text.');
         if (rhythm.id === 'lh-silence') return [];
         need(rhythm.holdToChordEnd === undefined || typeof rhythm.holdToChordEnd === 'boolean', rhythm.name + ': invalid chord hold setting.');
         need(owns(metres,rhythm.metre) && owns(units,rhythm.unit),

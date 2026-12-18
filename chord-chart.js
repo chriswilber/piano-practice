@@ -40,95 +40,32 @@ const ChordChart = (() => {
             pitchLabel(pitch,key) : M.pitchName(pitch,key)).join(' ');
     }
 
-    function bassPositions(slots) {
-        return [...new Set(slots.flatMap(slot => slot.token.match(/[BRFTO]/g) || []))];
-    }
-
-    function rhythmData(score) {
-        const slots = [];
-        const hits = M.hits(score,slot => slots.push(slot));
-        const notesByStart = new Map(hits.filter(hit => !hit.mode).map(hit => [hit.hand + ':' + hit.tick,hit]));
-        const bass = score.events.map(() => []);
-        for (const slot of slots) {
-            if (slot.hand !== 'lh' || !notesByStart.has('lh:' + slot.tick)) continue;
-            bass[slot.index].push(slot);
-        }
-        return {slots,hits,notesByStart,bass};
-    }
-
     function rhythmBasis(rhythm) {
         return rhythm ? [rhythm.id,rhythm.unit,rhythm.notation] : null;
     }
 
-    function generate(score, key, rhythm) {
-        let previous;
-        let previousOctaves = false;
+    function resolveHints(score, key) {
+        let previousPatterns = {};
         return score.events.map((event,index) => {
             const candidates = [];
-            const bass = rhythm.bass[index];
-            const octaveSlot = bass.find(slot => slot.token.includes('O'));
-            const octaves = octaveSlot && bassPositions(bass).some(position => M.leftPitch(event,position) === event.lhBass);
-            const add = (id,text,offset,basis) => candidates.push({id,text,offset,basis:JSON.stringify(basis),index});
-            const bassRegister = event.lhBass - event.lhRoot;
-            const bassChange = previous && !event.explicitLH && !previous.explicitLH && (event.lhBass % 12 === previous.lhBass % 12 ||
-                event.sourceBassOctave !== previous.sourceBassOctave) && Math.abs(event.lhBass - previous.lhBass) >= 12;
-            if (octaves && !previousOctaves) {
-                add('bass-octave-pair',pitchLabel(event.lhBass,key) + pitchLabel(event.lhBass+12,key),octaveSlot.tick-event.start,
-                    [octaveSlot.tick-event.start,event.bass,event.chord.root,event.sourceBassOctave,bassRegister,rhythmBasis(event.patterns.bass || event.patterns.lh)]);
-            } else if (bassChange) {
-                add('bass-register',pitchLabel(event.lhBass,key) + (event.lhBass < previous.lhBass ? ' ↓' : ' ↑') +
-                    (Math.abs(event.lhBass-previous.lhBass) === 12 ? '8' : ''),0,
-                    [event.bass,event.chord.root,event.sourceBassOctave,previous.sourceBassOctave,event.lhBass-previous.lhBass]);
+            const add = (id,text,offset,basis,technique) =>
+                candidates.push({id,text,offset,basis:JSON.stringify(basis),index,technique});
+            const previousIds = Object.values(previousPatterns).map(pattern => pattern?.id);
+            const seenRhythms = new Set(previousIds);
+            for (const pattern of Object.values(event.patterns)) {
+                const text = pattern?.hint?.trim();
+                if (!text || seenRhythms.has(pattern.id)) continue;
+                seenRhythms.add(pattern.id);
+                add('rhythm:'+pattern.id,text,0,[rhythmBasis(pattern),text]);
             }
-            if (event.chord.quality.startsWith('sus') && previous?.chord.quality !== event.chord.quality) {
-                add('suspension',event.chord.quality.replace('sus','Sus') + ' on ' + beatLabel(event.start,score.metre),
-                    0,[event.chord,event.ticks,event.sourceStart]);
-            }
-            if (previous) {
-                for (const hand of ['rh','lh']) {
-                    const pattern = event.patterns[hand];
-                    const before = previous.patterns[hand];
-                    const bassPattern = hand === 'lh' ? event.patterns.bass : null;
-                    const beforeBass = hand === 'lh' ? previous.patterns.bass : null;
-                    if (pattern?.id === before?.id && bassPattern?.id === beforeBass?.id) continue;
-                    const onsets = [...new Set(rhythm.hits
-                        .filter(hit => hit.hand === hand && hit.tick >= event.start && hit.tick < event.end)
-                        .map(hit => hit.tick))];
-                    const counts = onsets.map(tick => M.onsetLabel(tick,score.metre,
-                        Math.floor(event.start/score.metre.bar) !== Math.floor((event.end-1)/score.metre.bar)));
-                    const label = hand.toUpperCase();
-                    const text = counts.length ? label + ' on ' + counts.slice(0,4).join(', ') +
-                        (counts.length > 4 ? ', …' : '') : label + ' · no new notes';
-                    add(hand + '-rhythm',text,0,[rhythmBasis(before),rhythmBasis(pattern),rhythmBasis(beforeBass),rhythmBasis(bassPattern),onsets]);
-                }
-                const distance = event.rh[0] - previous.rh[0];
-                if (Math.abs(distance) >= 12) add('rh-register','RH ' + (distance < 0 ? '↓' : '↑') +
-                    (Math.abs(distance) === 12 ? '8' : ''),0,
-                    [distance,event.rh.map(pitch => pitch-event.rhRoot),event.rhOctave ?? event.octave,previous.rhOctave ?? previous.octave]);
-                else if (event.rootPc === previous.rootPc && event.chord.quality === previous.chord.quality &&
-                    (event.custom || previous.custom || event.voicing?.rh || previous.voicing?.rh) && event.rh.join() !== previous.rh.join()) {
-                    add('rh-voicing','RH voicing',0,[previous.custom,event.custom,event.inversion,event.rhOctave ?? event.octave]);
-                }
-            }
+            previousPatterns = event.patterns;
             const applications = new Set();
-            event.figures.forEach((figure,figureIndex) => {
-                if (figure.technique) {
-                    if (!applications.has(figure.application)) {
-                        applications.add(figure.application);
-                        add('technique:'+figure.application,figure.techniqueName,figure.applicationOffset,[figure.technique,figure.applicationOffset,event.chord]); candidates[candidates.length-1].technique=figure.technique;
-                    }
-                    return;
-                }
-                const beat = beatLabel(event.start+figure.offset,score.metre);
-                const intervals = figure.pitches.map(pitch => (pitch-event.rootPc+120)%12);
-                const suspension = !intervals.some(interval => interval === 3 || interval === 4) &&
-                    intervals.includes(7) && (intervals.includes(2) ? 'Sus2' : intervals.includes(5) ? 'Sus4' : '');
-                const text = figure.hand === 'LH' && figure.pitches.length === 1 ?
-                    (figure.noteLabels?.[0]?.replace(/-?\d+$/,'') ?? M.pitchName(figure.pitches[0],key)) + ' on ' + beat :
-                    (figure.hand === 'RH' && suspension ? suspension : figure.hand) + ' fill on ' + beat;
-                add('figure:' + (figure.id ?? figureIndex),text,figure.offset,
-                    [event.chord,event.octave,event.sourceBassOctave,event.sourceStart,figure.hand,figure.mode,figure.offset,figure.ticks,figure.notes]);
-            });
+            for (const figure of event.figures) {
+                if (!figure.techniqueHint || applications.has(figure.application)) continue;
+                applications.add(figure.application);
+                add('technique:'+figure.application,figure.techniqueHint,figure.applicationOffset,
+                    [figure.technique,figure.applicationOffset,event.chord],figure.technique);
+            }
             const saved = event.chartHints || [];
             const byId = new Map(candidates.map(candidate => [candidate.id,candidate]));
             const hints = candidates.map(candidate => {
@@ -138,15 +75,12 @@ const ChordChart = (() => {
                     review:Boolean(decision?.text && (decision.basis !== candidate.basis || decision.key !== key))};
             });
             for (const decision of saved) {
-                if (byId.has(decision.id)) continue;
-                const custom = decision.id.startsWith('custom:');
+                if (byId.has(decision.id) || !decision.text) continue;
                 const basis = customBasis(event);
                 hints.push({id:decision.id,index,offset:Math.min(decision.offset ?? 0,event.ticks-1),text:decision.text,
-                    decision,basis,hidden:decision.hidden,orphan:!custom,
-                    review:!custom || decision.basis !== basis || decision.key !== key});
+                    decision,basis,hidden:decision.hidden,
+                    review:decision.basis !== basis || decision.key !== key});
             }
-            previous = event;
-            previousOctaves = octaves;
             return hints;
         });
     }
@@ -167,8 +101,8 @@ const ChordChart = (() => {
         const layout = variation?.chart || {};
         const {bar} = score.metre;
         const measures = [];
-        const rhythm = rhythmData(score);
-        const hints = generate(score,key,rhythm);
+        const rhythm = {hits:M.hits(score)};
+        const hints = resolveHints(score,key);
         const sourceStart = score.sourceStart ?? score.events[0].sourceStart;
         const aligned = sourceStart % bar === 0;
         const firstSourceBar = Math.floor(sourceStart / bar) + 1;
@@ -204,7 +138,7 @@ const ChordChart = (() => {
                 const event = score.events[index];
                 for (const hint of hints[index]) {
                     const tick = event.start + hint.offset;
-                    if (tick >= start && tick < end && !hint.hidden && !hint.orphan && hint.text)
+                    if (tick >= start && tick < end && !hint.hidden && hint.text)
                         annotations.push({...hint,tick});
                 }
             }
