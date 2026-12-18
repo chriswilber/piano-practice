@@ -628,14 +628,21 @@ async function run() {
         assert.equal(await addHeading.textContent(),'Add to bar');
         assert.equal(await pedalEditor.locator('[data-action="pedal-add"]').count(),0);
         assert.equal(await page.locator('[data-action="add-event"]').count(),0);
-        const addPedal = async () => {
+        const draftOnset = addPanel.getByRole('textbox',{name:'Position in bar'});
+        const addPedal = async (position,direction = 'down') => {
             await selectMusic('pedal');
+            await draftOnset.fill(position);
+            await addPanel.getByRole('combobox',{name:'Pedal action',exact:true}).selectOption(direction);
             await addPanel.getByRole('button',{name:'Add pedal action',exact:true}).click();
         };
         const pedalRow = index => pedalEditor.locator(`[data-pedal-row="${index}"]`);
         const pedalOnset = index => pedalRow(index).getByRole('textbox',{name:'Onset',exact:true});
-        await addPedal();
-        assert(await pedalOnset(0).evaluate(input => document.activeElement === input));
+        await addPedal('9','up');
+        assert.match(await addPanel.locator('#barPedalIssue').textContent(),/within the chart bar/);
+        assert.equal(await pedalEditor.locator('[data-pedal-row]').count(),0);
+        await addPedal('1&');
+        assert(await draftOnset.evaluate(input => document.activeElement === input));
+        assert.equal(await pedalOnset(0).inputValue(),'1&');
         const pedalAction = index => pedalRow(index).getByRole('combobox',{name:'Action',exact:true});
         assert.deepEqual(await pedalAction(0).locator('option').allTextContents(),['Down','Up']);
         await page.setViewportSize({width:390,height:844});
@@ -646,17 +653,17 @@ async function run() {
         assert(actionBox.x >= onsetBox.x+onsetBox.width);
         assert(removeBox.y >= onsetBox.y+onsetBox.height);
         await page.setViewportSize({width:768,height:1024});
-        await pedalOnset(0).fill('1&');
         await page.locator('#editorChartBody [data-chart-bar="1"]').click();
         assert.equal(await page.locator('#builderBarHeading').textContent(),'Bar 2');
-        await addPedal();
-        await pedalOnset(1).fill('9');
-        assert.match(await page.locator('#builderChartError').textContent(),/valid pedal onset/);
-        await pedalOnset(1).fill('1+5t');
-        await pedalAction(1).selectOption('up');
-        await addPedal();
+        await addPedal('1+5t','up');
+        await addPedal('1+5t');
+        assert.deepEqual(await pedalEditor.locator('[data-pedal-select]').allTextContents(),
+            ['1+5t · Pedal up','1+5t · Pedal down']);
+        assert.deepEqual(await page.locator('#builderGuidance [data-pedal-cue]').allTextContents(),
+            ['1+5t · Pedal up','1+5t · Pedal down']);
         await pedalOnset(2).fill('1+6t');
-        await addPedal();
+        await pedalOnset(2).press('Tab');
+        await addPedal('3');
         await pedalRow(3).getByRole('button',{name:'Remove pedal action'}).click();
         assert(await addHeading.evaluate(summary => document.activeElement === summary));
         assert.match(await page.locator('#builderGuidance').textContent(),/1\+5t · Pedal up/);

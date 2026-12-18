@@ -870,7 +870,7 @@ const Studio = (() => {
                 const target = sections.find(section => section.start <= tick && tick < section.end);
                 M.need(target,'Choose a position in this bar.');
                 const offset = tick-target.start;
-                if (target === source && entry.offset === offset && entry.onset === undefined) return;
+                if (!commit && target === source && entry.offset === offset && entry.onset === undefined) return;
                 if (target !== source && !commit) return;
                 entry.offset = offset;
                 delete entry.onset;
@@ -878,6 +878,12 @@ const Studio = (() => {
                     source.part.pedalActions.splice(Number(row.dataset.pedalRow),1);
                     (target.part.pedalActions ||= []).push(entry);
                     refreshBarPedal();
+                } else if (commit) {
+                    const shown = [...$('barPedalRows').querySelectorAll('[data-pedal-row]')];
+                    if (selectedBarPedal().some(({section,row},i) => {
+                        const fields = shown[i]?.dataset;
+                        return fields?.pedalSection !== String(section) || fields?.pedalRow !== String(row);
+                    })) refreshBarPedal();
                 }
             } catch {
                 if (entry.onset === control.value) return;
@@ -1593,12 +1599,21 @@ const Studio = (() => {
                     <p id="barRepeatIssue" class="chart-review" role="status"></p>
                 </div>
                 <div data-bar-add-fill hidden>${fillEditor()}</div>
+                <div data-bar-add-pedal hidden>
+                    <div class="studio-grid pedal-fields">
+                        <label>Position in bar<input id="barPedalOnset" placeholder="e.g. 3 or 4&amp;"
+                            autocomplete="off" aria-describedby="barPedalIssue"></label>
+                        <label>Pedal action<select id="barPedalAction">
+                            ${options([['down','Down'],['up','Up']],'down')}</select></label>
+                    </div>
+                    ${button('Add pedal action','pedal-add',true)}
+                    <p id="barPedalIssue" class="chart-review" role="status"></p>
+                </div>
                 <div class="row" data-bar-add-other hidden>
                     <label data-add-target>Chord <select id="barAddTarget"></select></label>
                     ${button('Set up bass','bar-add-music:bass',true)}
                     ${button('Add technique','bar-add-music:technique',true)}
                     ${button('Add custom notes','bar-add-music:notes',true)}
-                    ${button('Add pedal action','pedal-add',true)}
                 </div>
             </details>
             <section><h4>Harmony</h4><div id="barMusicItems">
@@ -2436,6 +2451,10 @@ const Studio = (() => {
         const pedal = $('barPedalRows');
         if (pedal && pedal.dataset.bar !== String(editor.chartBar || 0)) {
             pedal.dataset.bar = String(editor.chartBar || 0);
+            const onset = $('barPedalOnset');
+            onset.value = '';
+            onset.removeAttribute('aria-invalid');
+            $('barPedalIssue').textContent = '';
             refreshBarPedal();
         }
         const sections = editor.item.variations[editor.variation].sections;
@@ -2543,10 +2562,10 @@ const Studio = (() => {
     function showBarAddFields(kind) {
         const panel = $('barAddChord');
         panel.querySelector('[data-bar-add-chord]').hidden = kind !== 'chord';
-        panel.querySelector('[data-bar-add-other]').hidden = ['chord','fill','repeat'].includes(kind);
+        panel.querySelector('[data-bar-add-other]').hidden = ['chord','fill','repeat','pedal'].includes(kind);
         panel.querySelector('[data-bar-add-repeat]').hidden = kind !== 'repeat';
-        panel.querySelector('[data-add-target]').hidden = kind === 'pedal' || $('barAddTarget').options.length < 2;
-        panel.querySelector('[data-action="pedal-add"]').hidden = kind !== 'pedal';
+        panel.querySelector('[data-add-target]').hidden = $('barAddTarget').options.length < 2;
+        panel.querySelector('[data-bar-add-pedal]').hidden = kind !== 'pedal';
         panel.querySelector('[data-bar-add-fill]').hidden = kind !== 'fill';
         for (const row of $('barFills').querySelectorAll('[data-existing-fill][open]')) row.open = false;
         resetFillForm();
@@ -3733,15 +3752,28 @@ const Studio = (() => {
                 part.events.splice(i,1);
             }
             if (command === 'pedal-add' || command === 'pedal-remove') {
-                let focus;
+                const onset = $('barPedalOnset');
                 if (command === 'pedal-add') {
-                    const section = barPedalRows().find(entry => entry.section === editor.part) ?? barPedalRows()[0];
-                    M.need(section,'Choose a bar with music.');
-                    const actions = section.part.pedalActions ||= [];
-                    const entry = {offset:Math.max(0,section.barStart-section.start),action:'down'};
-                    actions.push(entry);
-                    editor.selectedPedal = entry;
-                    focus = '[data-pedal-section="'+section.section+'"][data-pedal-row="'+(actions.length-1)+'"] input';
+                    const issue = $('barPedalIssue');
+                    issue.textContent = '';
+                    try {
+                        const sections = barPedalRows();
+                        M.need(sections.length,'Choose a bar with music.');
+                        const {barStart:start,barEnd:end,metre} = sections[0];
+                        const tick = start+timedNoteOnset(onset.value.trim(),{start,end,metre,withBar:false,location:'this bar'});
+                        const section = sections.find(({start,end}) => start <= tick && tick < end);
+                        M.need(section,'Choose a position within the music in this bar.');
+                        const entry = {offset:tick-section.start,action:$('barPedalAction').value};
+                        (section.part.pedalActions ||= []).push(entry);
+                        editor.selectedPedal = entry;
+                        onset.value = '';
+                        onset.removeAttribute('aria-invalid');
+                    } catch (error) {
+                        issue.textContent = error.message;
+                        onset.setAttribute('aria-invalid','true');
+                        onset.focus({preventScroll:true});
+                        return;
+                    }
                 } else {
                     const actions = variation.sections[i].pedalActions;
                     const [removed] = actions.splice(Number(second),1);
@@ -3750,8 +3782,7 @@ const Studio = (() => {
                 }
                 $('partForm').querySelector('[data-pedal-editor]').open = true;
                 refreshBarPedal();
-                const target = focus ? $('barPedalRows').querySelector(focus) : $('barAddChord').querySelector('summary');
-                target?.focus({preventScroll:true});
+                (command === 'pedal-add' ? onset : $('barAddChord').querySelector('summary')).focus({preventScroll:true});
                 updateEstimate();
                 return;
             }

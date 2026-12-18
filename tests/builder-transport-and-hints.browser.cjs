@@ -109,12 +109,45 @@ async function run() {
             input.dispatchEvent(new Event('input',{bubbles:true}));
             input.dispatchEvent(new Event('change',{bubbles:true}));
         },value);
+        const wholeArrangement = page.getByRole('checkbox',{name:'Whole arrangement'});
+        const sectionChooser = page.locator('#builderSection');
+        const bounds = () => page.locator('#builderTimeline [data-demo-seek]').evaluate(slider =>
+            [slider.min,slider.max]);
+        const previewRange = () => page.locator('#builderTimeline [data-demo-start], #builderTimeline [data-demo-end]')
+            .evaluateAll(handles => handles.map(handle => handle.value));
+        const visibleBars = () => page.locator('#editorChartBody [data-chart-bar]')
+            .evaluateAll(bars => bars.map(bar => bar.dataset.chartBar));
+        assert.equal(await wholeArrangement.isChecked(),false);
+        assert.deepEqual(await visibleBars(),['0','1']);
+        assert.deepEqual(await bounds(),['0','768']);
+        await setBuilderSlider('Preview end',960);
+        await setBuilderSlider('Playback position',800);
+        assert.equal(await page.locator('#builderBarHeading').textContent(),'Bar 2');
+        assert.equal(await sectionChooser.inputValue(),'0');
+
+        await sectionChooser.selectOption('1');
+        assert.deepEqual(await visibleBars(),['2']);
+        assert.deepEqual(await bounds(),['768','960']);
+        assert.deepEqual(await previewRange(),['768','960']);
+        await sectionChooser.selectOption('0');
+        assert.deepEqual(await previewRange(),['0','768']);
+
+        await wholeArrangement.check();
+        assert.deepEqual(await visibleBars(),['0','1','2']);
+        assert.deepEqual(await bounds(),['0','960']);
         await setBuilderSlider('Preview end',960);
         await setBuilderSlider('Playback position',800);
         assert.equal(await page.locator('#builderBarHeading').textContent(),'Bar 3');
         assert.match(await page.locator('#builderGuidance').textContent(),/Bar 3 guidance/);
-        assert.match(await page.locator('#barMusicItems [data-event]:visible > summary').textContent(),/Chord G/);
+        assert.match(await page.locator('#barMusicItems [data-event]:visible > summary').textContent(),/^Beat 1 · G$/);
         assert.equal(await page.locator('#builderSection').inputValue(),'1');
+        assert.equal(await bar(2).getAttribute('aria-current'),'true');
+        await wholeArrangement.uncheck();
+        assert.deepEqual(await visibleBars(),['2']);
+        assert.deepEqual(await previewRange(),['768','960']);
+        assert.equal(await bar(2).getAttribute('aria-current'),'true');
+        await wholeArrangement.check();
+        assert.deepEqual(await previewRange(),['0','960']);
         assert.equal(await bar(2).getAttribute('aria-current'),'true');
         await page.locator('#builderPreviewTempo').dispatchEvent('change');
         assert.equal(await page.locator('#builderBarHeading').textContent(),'Bar 3');

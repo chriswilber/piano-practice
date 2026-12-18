@@ -200,10 +200,11 @@ async function run() {
         assert.equal(await bassHold.inputValue(),'4');
         await openBass(1);
         await field(1,'bassMode').selectOption('rest');
-        const pedal = page.locator('[data-pedal-editor]');
-        const addPedal = async () => {
+        const addPedal = async (direction = 'down') => {
             if (!(await addMusic.evaluate(panel => panel.open))) await addMusic.locator('summary').click();
             await addMusic.getByRole('combobox',{name:'What to add'}).selectOption('pedal');
+            await addMusic.getByRole('textbox',{name:'Position in bar'}).fill('1');
+            await addMusic.getByRole('combobox',{name:'Pedal action',exact:true}).selectOption(direction);
             await action('pedal-add').click();
         };
         await addPedal();
@@ -213,8 +214,7 @@ async function run() {
         await field(2,'bassMode').selectOption('custom');
         await field(2,'bassNotes').fill('F2 C3');
         await field(2,'bassRhythm').selectOption('Alternate LH notes');
-        await addPedal();
-        await pedal.locator('[data-pedal-field=action]').selectOption('up');
+        await addPedal('up');
         await page.locator('#editorChartBody [data-chart-bar="0"]').click();
         await page.locator('#editorChartBody [data-chart-bar="1"]').click();
         await field(2,'amount').fill('0.75');
