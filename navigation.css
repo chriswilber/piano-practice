@@ -178,7 +178,9 @@ label > input:is([type=checkbox],[type=radio]) { width:auto; flex:none; margin:0
 }
 .builder-chord-options [aria-selected="true"] { outline: 2px solid #245c4c; outline-offset: -2px; }
 
-#variationForm .voicing-grid { align-items: end; }
+#variationForm .chord-timing-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.chord-timing-grid [data-onset-issue] { grid-column: 1 / -1; }
+.chord-timing-grid [data-onset-issue]:empty { display: none; }
 #variationForm [data-hand-voicing] {
     display: grid;
     align-content: start;

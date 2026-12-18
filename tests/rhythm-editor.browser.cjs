@@ -147,8 +147,8 @@ async function run() {
         assert.equal(await page.locator('[data-lesson-rhythm="event-0:lh"]').inputValue(),octave.id);
         await page.locator('[data-lesson-rhythm="event-0:lh"]').selectOption('');
         const copyFromLesson = async (hand, name, notation, instrument, notes) => {
-            const chooser = page.locator('[data-lesson-rhythm="variation:'+hand+'"]');
-            if (!(await chooser.isVisible())) await page.getByText('Arrangement settings',{exact:true}).click();
+            const chooser = page.locator('[data-lesson-rhythm="section:'+hand+'"]');
+            if (!(await chooser.isVisible())) await page.locator('#sectionSettings > summary').click();
             await chooser.selectOption({label:'Browse or copy rhythms…'});
             const entry = page.locator('.library-list article').filter({has:page.getByRole('heading',{name,exact:true})});
             await entry.getByRole('button',{name:'Copy',exact:true}).click();
@@ -174,8 +174,8 @@ async function run() {
         const rh = await copyFromLesson('rh','Original right hand',arpeggio,'synth',rightNotes);
         await action('save-exit').click();
         const lesson = (await saved()).lessons.find(item=>item.name==='Unsaved contextual lesson');
-        assert.equal(lesson.variations[0].lh,lh);
-        assert.equal(lesson.variations[0].rh,rh);
+        assert.equal(lesson.variations[0].sections[0].lh,lh);
+        assert.equal(lesson.variations[0].sections[0].rh,rh);
         assert.deepEqual(lesson.variations[0].lhAllowed,[]);
         assert.deepEqual(lesson.variations[0].rhAllowed,[]);
         const originalLH = originals.find(rhythm=>rhythm.hand==='LH').id;
@@ -183,6 +183,7 @@ async function run() {
         await page.evaluate(({id,lh,rh,originalRH}) => {
             const music = structuredClone(data.music);
             const variation = music.lessons.find(item=>item.id===id).variations[0];
+            variation.lh = lh;
             variation.lhAllowed = [lh];
             variation.rhAllowed = [rh];
             variation.sections[0].events[0].rh = originalRH;

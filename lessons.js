@@ -402,13 +402,13 @@ const Studio = (() => {
         const variation = stage ? M.effectiveVariation(item,stage) : item.variations[editor.variation];
         const part = variation?.sections[editor.part];
         const event = scope.startsWith('event-') ? part.events[Number(scope.slice(6))] : null;
-        const target = event || stage || (scope === 'default' ? item : scope === 'variation' ? variation : part);
+        const target = event || stage || part;
         const allowedField = hand+'Allowed';
-        const restricted = scope !== 'default' && variation?.[allowedField]?.length ? variation[allowedField] : null;
+        const restricted = variation?.[allowedField]?.length ? variation[allowedField] : null;
         const [source,id] = [
             ['section',event && part[hand]],
-            ['arrangement',!['default','variation'].includes(scope) && variation?.[hand]],
-            ['lesson',scope !== 'default' && item[hand]]
+            ['arrangement',variation?.[hand]],
+            ['lesson',item[hand]]
         ].find(([,value]) => value) || [];
         const fallback = id ? (rhythm(id)?.name || id)+' ('+source+' default)' :
             event && (event.voicing?.[hand] || (hand === 'lh' && (event.bassPart || event.rawLHVoicing !== undefined)) ||
@@ -518,8 +518,6 @@ const Studio = (() => {
                     <form method="dialog"><button type="submit">Close</button></form>
                 </dialog>` : ''}
             <details id="lessonSettings" ${item.type === 'unstructured' ? 'open' : ''} ${tab !== 'music' ? 'hidden' : ''}><summary>Lesson settings</summary>
-            ${item.type !== 'unstructured' ? `<div class="studio-grid">${hands.map(hand =>
-                lessonRhythmSelect(hand,'Lesson '+hand.toUpperCase(),'default')).join('')}</div>` : ''}
             <div class="studio-grid">
             ${sel('type','Lesson type',Object.entries(typeNames),item.type,true)}</div>
             ${descriptionFields.map(([key,title]) => ['category','reference'].includes(key) ? input(key,title,item[key]) : area(key,title,item[key])).join('')}
@@ -609,8 +607,6 @@ const Studio = (() => {
 
     function arrangementSettings(variation) {
         return `<details><summary>Arrangement settings</summary>
-            <div class="studio-grid">${hands.map(hand =>
-                lessonRhythmSelect(hand,'Arrangement '+hand.toUpperCase(),'variation')).join('')}</div>
             ${input('name','Variation name',variation.name)}
             ${area('description','Description',variation.description)}
             ${area('objective','Learning objective',variation.objective)}
@@ -1164,18 +1160,28 @@ const Studio = (() => {
         const spans = M.sectionSpans(section,event => draftDuration(event,item).ticks);
         M.need(!spans.some(span => sectionStart+span.start === tick),
             'A chord already starts there. Edit its chord symbol below.');
-        const index = spans.findLastIndex(span => sectionStart+span.start < tick && tick < sectionStart+span.end);
-        M.need(index >= 0,'Choose a beat inside a chord in this section.');
-        const start = sectionStart+spans[index].start;
-        const offset = tick-start;
-        M.need(offset > 0,'A chord already starts there. Edit its chord symbol below.');
+        const index = spans.findLastIndex(span => sectionStart+span.start < tick && tick < sectionStart+span.next);
+        M.need(index >= 0,'Choose a position within the music in this section.');
+        const span = spans[index];
+        const offset = tick-sectionStart-span.start;
         const entry = cleanEvent(M.copy(section.events[index]),item);
         M.need(!usesFixedChordRange(item,arrangement,section),
             'A practice stage uses a fixed chord range. Review its range before inserting chords.');
         const {chord,bass} = M.parseChordSymbol(panel.querySelector('[data-field="insertSymbol"]').value);
-        const before = {...entry,ticks:offset};
-        delete before.gapAfter;
-        const after = {...entry,chord,bass:'',chartBass:bass,ticks:entry.ticks-offset,custom:null,inversion:0,phase:'continue'};
+        const before = {...entry,ticks:Math.min(entry.ticks,offset)};
+        const beforeGap = offset-before.ticks;
+        if (beforeGap) before.gapAfter = beforeGap;
+        else delete before.gapAfter;
+        const available = span.next-span.start-offset;
+        const unit = panel.querySelector('[data-insert-unit]').value;
+        const amount = panel.querySelector('[data-insert-amount]').valueAsNumber;
+        const requested = M.durationTicks(amount,unit,item);
+        const useDefault = unit === 'crotchet' && amount === 1;
+        M.need(useDefault || requested <= available,'Choose a duration that fits before the end of this span.');
+        const ticks = Math.min(requested,available);
+        const after = {...entry,chord,bass:'',chartBass:bass,ticks,custom:null,inversion:0,phase:'continue'};
+        if (available > ticks) after.gapAfter = available-ticks;
+        else delete after.gapAfter;
         delete after.startTick;
         const following = section.events[index+1];
         if (following?.startTick !== undefined) after.startTick = tick-sectionStart;
@@ -1184,9 +1190,16 @@ const Studio = (() => {
             after.chordRepeats = entry.chordRepeats.filter(tick => tick > offset).map(tick => tick-offset);
         }
         if (entry.bassPart?.ticks) after.bassPart = {notes:[]};
-        for (const target of [before,after]) {
-            delete target.durationAmount;
-            delete target.durationUnit;
+        if (before.ticks !== entry.ticks) {
+            delete before.durationAmount;
+            delete before.durationUnit;
+        }
+        if (ticks === requested) {
+            after.durationAmount = amount;
+            after.durationUnit = unit;
+        } else {
+            delete after.durationAmount;
+            delete after.durationUnit;
         }
         M.need(!(entry.figures || []).some(figure => figure.mode === 'replace' && figure.offset < offset &&
             figure.offset+figure.ticks > offset) && !(entry.techniques || []).some(technique =>
@@ -1203,6 +1216,12 @@ const Studio = (() => {
             after.harmonyChanges = entry.harmonyChanges.filter(change => change.offset > offset)
                 .map(change => ({...change,offset:change.offset-offset}));
         }
+        M.need(['figures','techniques','pedalActions','chartHints','harmonyChanges'].every(field =>
+            !after[field]?.some(row => (row.offset ?? 0) >= ticks)) &&
+            !after.chordRepeats?.some(repeat => repeat >= ticks) &&
+            !after.techniques?.some(row => row.offset+row.ticks > ticks) &&
+            !after.figures?.some(row => row.mode === 'replace' && row.offset+row.ticks > ticks),
+            'Choose a longer duration to include the existing music in this span.');
         for (const figure of after.figures || []) {
             const shift = figureBase(entry,item,figure.hand)-figureBase(after,item,figure.hand);
             figure.notes = figure.notes.map(pitch => pitch+shift);
@@ -1558,9 +1577,11 @@ const Studio = (() => {
                 <label>What to add <select id="barAddKind">
                     ${options([['chord','Chord'],['repeat','Chord repeat'],['bass','Bass'],['fill','Fill'],['technique','Technique'],['notes','Custom notes'],['pedal','Pedal action']],editor.barAddKind || 'chord')}
                 </select></label>
-                <div data-bar-add-chord><div class="studio-grid">
-                    <label>Starts at<input data-insert-onset placeholder="e.g. 4 or 4&"></label>
+                <div data-bar-add-chord><div class="studio-grid chord-timing-grid">
                     ${chordPicker('insertSymbol','New chord symbol','','insert-chord-options')}
+                    <label>Starts at<input data-insert-onset placeholder="e.g. 4 or 4&"></label>
+                    <label>Duration<input data-insert-amount type="number" min=".001" step="any" value="1"></label>
+                    <label>Unit<select data-insert-unit>${options(durations,'crotchet')}</select></label>
                 </div>
                 ${button('Insert chord','event-insert',true)}
                 <p data-insert-issue class="chart-review" role="status"></p>
@@ -1587,19 +1608,18 @@ const Studio = (() => {
                 return `<details class="builder-music-item" data-event="${i}" ${editor.openChords?.has(event) ? 'open' : ''} hidden><summary data-event-label>Chord</summary>
                     <label>Editing <select data-chord-editor>${options(
                         [['chord','Chord'],['technique','Techniques'],['notes','Custom notes']],'chord')}</select></label>
-                    <div data-music-editor="chord"><div class="studio-grid">
+                    <div data-music-editor="chord"><div class="studio-grid chord-timing-grid">
                     ${chordPicker('chord','Chord symbol',event.rawChord ?? writtenChord(event),'chord-options-'+i)}
-                    </div><div data-repeat-entries></div><div data-chord-timing>
-                        <label>Start position<input data-chord-onset aria-describedby="chord-onset-issue-${i}"></label>
-                        <p data-onset-issue id="chord-onset-issue-${i}" class="chart-review" role="status"></p>
-                    </div><details data-chord-accompaniment><summary>Chord voicing and timing</summary>
-                    <div class="studio-grid">
-                    ${hands.map(hand => handVoicingControls(event,item,hand,i)).join('')}
-                    </div><div class="studio-grid voicing-grid">
+                    <label>Start position<input data-chord-onset aria-describedby="chord-onset-issue-${i}"></label>
                     ${input('amount','Chord duration',amount,'number','min=".001" step="any"')}
                     ${sel('unit','Duration unit',durations,unit)}
+                    <p data-onset-issue id="chord-onset-issue-${i}" class="chart-review" role="status"></p>
+                    </div><div data-repeat-entries></div><details data-chord-accompaniment><summary>Chord voicing and timing</summary>
+                    <div class="studio-grid">
+                    ${hands.map(hand => handVoicingControls(event,item,hand,i)).join('')}
+                    </div>
                     ${sel('phase','Rhythm phase',[['restart','Restart at span start'],['continue','Continue active pattern']],event.phase)}
-                    </div>${check('carry','Let a sustained note cross into the next span',event.carry)}
+                    ${check('carry','Let a sustained note cross into the next span',event.carry)}
                     </details><p data-chord-preview class="muted" aria-live="polite">
                         <span data-chord-stale hidden>Last valid · </span><span data-chord-summary></span>
                     </p><p data-chord-error class="chart-review" role="status" hidden></p>
@@ -2448,8 +2468,7 @@ const Studio = (() => {
                     repeatEntries.innerHTML = repeatMarkup;
                     repeatEntries.dataset.entries = repeatMarkup;
                 }
-                const timing = row.querySelector('[data-chord-timing]');
-                const onset = timing.querySelector('input');
+                const onset = row.querySelector('[data-chord-onset]');
                 if (document.activeElement !== onset && !onset.hasAttribute('aria-invalid'))
                     onset.value = M.onsetLabel(event.start % chart.score.metre.bar,chart.score.metre);
             } else {

@@ -79,6 +79,7 @@ async function run() {
         await page.locator('#barAddChord summary').click();
         await page.locator('[data-insert-onset]').fill('3');
         await page.locator('[data-field=insertSymbol]').fill('Cmaj7');
+        await page.locator('[data-insert-amount]').fill('2');
         await action('event-insert').click();
         const chord = index => page.locator('#partForm [data-event="'+index+'"]');
         const openChord = async index => {
