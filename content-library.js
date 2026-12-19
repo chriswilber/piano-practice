@@ -15,6 +15,25 @@ const ContentLibrary = (() => {
         return keys.length === Object.keys(b).length && keys.every(key => Object.hasOwn(b,key) && same(a[key],b[key]));
     }
 
+    function sectionList(lesson) {
+        return (Array.isArray(lesson?.variations) ? lesson.variations : []).flatMap(variation =>
+            Array.isArray(variation?.sections) ? variation.sections.filter(Boolean) : []);
+    }
+
+    function removeSectionRhythms(lesson) {
+        for (const section of sectionList(lesson)) {
+            delete section.lh;
+            delete section.rh;
+        }
+    }
+
+    function currentLesson(lesson) {
+        if (!sectionList(lesson).some(section => Object.hasOwn(section,'lh') || Object.hasOwn(section,'rh'))) return lesson;
+        const copy = M.copy(lesson);
+        removeSectionRhythms(copy);
+        return copy;
+    }
+
     function inspect(bundle,state) {
         M.need(bundle?.format === 'piano-studio-content' && bundle.version === M.version,
             'Choose a Piano Practice Studio v4 content file. Convert older lesson packages before importing.');
@@ -22,7 +41,8 @@ const ContentLibrary = (() => {
             const items = kind === 'techniques' ? bundle[kind] ?? [] : bundle[kind];
             M.need(Array.isArray(items), 'Missing ' + kind + ' list.');
             const ids = new Set();
-            return [kind,items.map(item => {
+            return [kind,items.map(source => {
+                const item = kind === 'lessons' ? currentLesson(source) : source;
                 M.need(item && typeof item.id === 'string' && item.id.trim() && !ids.has(item.id),
                     'Invalid or duplicate ID in ' + kind + '.');
                 ids.add(item.id);
@@ -48,7 +68,9 @@ const ContentLibrary = (() => {
 
     function upgradeState(state) {
         M.need([1,2,3,M.version].includes(state?.version),'Unsupported lesson data version.');
-        return {...M.copy(state),techniques:M.copy(state.techniques || []),version:M.version};
+        const copy = M.copy(state);
+        for (const lesson of copy.lessons) removeSectionRhythms(lesson);
+        return {...copy,techniques:copy.techniques ?? [],version:M.version};
     }
 
     function validBackup(backup) {
@@ -96,9 +118,11 @@ const ContentLibrary = (() => {
                 'Unsupported musical library in backup.');
             // Historical sessions carry their own snapshots, independently of the current content contract.
             if (music.version === M.version) M.validateState(music);
-            if (!Object.hasOwn(snapshot,'suppliedSeen') && music.techniques !== undefined) return snapshot;
+            const lessons = music.lessons.map(currentLesson);
+            if (!Object.hasOwn(snapshot,'suppliedSeen') && music.techniques !== undefined &&
+                lessons.every((lesson,i) => lesson === music.lessons[i])) return snapshot;
             const {suppliedSeen,...saved} = snapshot;
-            return {...saved,music:{...music,techniques:music.techniques ?? []}};
+            return {...saved,music:{...music,lessons,techniques:music.techniques ?? []}};
         }
         const music = snapshot.music === undefined ? emptyState() : upgradeState(snapshot.music);
         if (!M.get(music.rhythms,silence.id)) music.rhythms.push(M.copy(silence));
@@ -225,5 +249,5 @@ const ContentLibrary = (() => {
         return {summary,conflicts,resolve};
     }
 
-    return {inspect,merge,prepare,reconcileFirstConnection};
+    return {inspect,merge,prepare,reconcileFirstConnection,removeSectionRhythms};
 })();

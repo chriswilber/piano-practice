@@ -191,11 +191,7 @@ async function run() {
         assert.equal(await bassRhythm.locator('option[value="@inherit"]').count(),0);
         const sectionSettings = page.locator('#sectionSettings');
         await sectionSettings.locator('summary').click();
-        const sectionRhythm = sectionSettings.locator('[data-lesson-rhythm="section:lh"]');
-        await sectionRhythm.selectOption('lh-silence');
-        assert.equal(await bassRhythm.locator('option[value="@inherit"]').textContent(),'Use section left-hand rhythm');
-        await sectionRhythm.selectOption('');
-        assert.equal(await bassRhythm.locator('option[value="@inherit"]').count(),0);
+        assert.equal(await sectionSettings.locator('[data-lesson-rhythm]').count(),0);
         await bassRhythm.selectOption({label:'Held bass'});
         assert.equal(await bassHold.inputValue(),'');
         await bassHold.fill('4');

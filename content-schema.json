@@ -654,12 +654,6 @@
                 }
               }
             },
-            "rh": {
-              "type": "string"
-            },
-            "lh": {
-              "type": "string"
-            },
             "instructions": {
               "type": "string"
             }

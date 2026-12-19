@@ -311,7 +311,7 @@ const Studio = (() => {
             rh:'',lh:'',bassPart:{notes:[]},phase:'continue',carry:false,instructions:''};
     }
 
-    const newPart = item => ({id:uid(),name:'Section',rh:'',lh:'',instructions:'',events:[newEvent(item)]});
+    const newPart = item => ({id:uid(),name:'Section',instructions:'',events:[newEvent(item)]});
     const newVariation = item => ({id:uid(),name:'Voicing variation',description:'',objective:'',considerations:'',
         tempo:0,rhAllowed:[],lhAllowed:[],sections:[newPart(item)]});
 
@@ -407,11 +407,10 @@ const Studio = (() => {
         const variation = stage ? M.effectiveVariation(item,stage) : item.variations[editor.variation];
         const part = variation?.sections[editor.part];
         const event = scope.startsWith('event-') ? part.events[Number(scope.slice(6))] : null;
-        const target = event || stage || part;
+        const target = event || stage;
         const allowedField = hand+'Allowed';
         const restricted = variation?.[allowedField]?.length ? variation[allowedField] : null;
         const [source,id] = [
-            ['section',event && part[hand]],
             ['arrangement',variation?.[hand]],
             ['lesson',item[hand]]
         ].find(([,value]) => value) || [];
@@ -526,7 +525,7 @@ const Studio = (() => {
             };
             if (control.value === '@browse') return selectResource('rhythms',bassRhythmValue(event),
                 rhythm => !rhythm.archived && compatible(rhythm),rhythm => apply(rhythm?.id ?? '@inherit'),
-                prepare,returnTo,arrangement.sections[part].lh ? 'Use section left-hand rhythm' : '');
+                prepare,returnTo,bassInheritance(item,bassRhythmValue(event)));
             return createLessonRhythm(prepare,returnTo,compatible,apply);
         } catch (error) {
             updateChordPreviews();
@@ -658,10 +657,9 @@ const Studio = (() => {
     }
 
     function sectionSettings(variation,part) {
-        return `<details id="sectionSettings"><summary>Section settings and accompaniment</summary>
+        return `<details id="sectionSettings"><summary>Section settings</summary>
             <p id="sectionDurationSummary" class="muted"></p>
             ${input('name','Section name',part.name)}${area('instructions','Section instructions',part.instructions)}
-            <div class="studio-grid">${hands.map(hand => lessonRhythmSelect(hand,'Section '+hand.toUpperCase(),'section')).join('')}</div>
             ${variation.sections.length > 1 ? button('Remove section','remove-part',true) : ''}
         </details>`;
     }
@@ -1360,11 +1358,15 @@ const Studio = (() => {
         requireCompleteTimedNotes();
         const {item,part:section} = editor;
         const variation = item.variations[editor.variation];
-        const part = variation.sections[section];
+        const original = variation.sections[section];
+        const part = {...original,events:[...original.events]};
         const score = editorTimeline(true);
-        const index = editor.chartBar || 0;
-        const start = index*score.metre.bar;
-        const end = start+score.metre.bar;
+        const barTicks = score.metre.bar;
+        const {first:index,last:lastBar} = operation === 'add' ?
+            {first:editor.chartBar || 0,last:editor.chartBar || 0} : selectedBuilderBars();
+        const start = index*barTicks;
+        const end = (lastBar+1)*barTicks;
+        const length = end-start;
         const {start:sectionStart,end:sectionEnd} = score.sections[section];
         const spans = score.events.filter(event => event.section === section);
         function range(from,to) {
@@ -1373,8 +1375,12 @@ const Studio = (() => {
             M.need(startIndex >= 0 && endIndex >= startIndex && from >= sectionStart && to <= sectionEnd &&
                 !spans.slice(0,startIndex).some(span => span.end > from) &&
                 spans.slice(startIndex,endIndex+1).every(span => span.end <= to),
-                'This bar crosses a chord or section boundary. Use the chord operations for this passage.');
-            const events = part.events.slice(startIndex,endIndex+1);
+                'Select complete bars in one section, with no chord crossing either edge of the selection.');
+            const events = part.events.slice(startIndex,endIndex+1).map((event,i) => {
+                const onset = spans[startIndex+i].start-sectionStart;
+                return i === 0 && onset !== from-sectionStart && event.startTick === undefined ?
+                    {...event,startTick:onset} : event;
+            });
             const gap = to-spans[endIndex].end;
             if ((events.at(-1).gapAfter || 0) !== gap) {
                 const last = {...events.at(-1)};
@@ -1387,24 +1393,56 @@ const Studio = (() => {
         }
         const last = spans.at(-1);
         const appending = operation === 'add' && start < sectionEnd && end >= sectionEnd;
-        const deletingTail = operation === 'delete' && section === variation.sections.length-1 &&
+        const deletingTail = operation === 'delete' && index === lastBar && section === variation.sections.length-1 &&
             start < sectionEnd && end >= sectionEnd && last.end <= start &&
             part.events.at(-1).gapAfter > 0 &&
             sectionStart+M.sectionTicks({...part,events:[]}) <= start &&
             !part.pedalActions?.some(action => sectionStart+action.offset >= start);
         const selected = appending || deletingTail ? null : range(start,end);
         const barOffset = start-sectionStart;
-        const barTicks = end-start;
         const moving = operation === 'earlier' || operation === 'later';
         const destination = operation === 'earlier' ? index-1 : index+1;
+        const otherBar = operation === 'earlier' ? index-1 : lastBar+1;
+        const transfer = operation === 'transfer';
+        const targetValue = $('builderMoveSection')?.value;
+        const createSection = transfer && targetValue === '@new';
+        const targetIndex = createSection ? variation.sections.length : Number(targetValue);
+        const targetOriginal = variation.sections[targetIndex];
+        const target = createSection ? {id:uid(),name:'New section',instructions:'',events:[]} :
+            transfer && targetOriginal ? {...targetOriginal,events:[...targetOriginal.events]} : null;
+        const targetStart = createSection ? score.sections.at(-1).end : score.sections[targetIndex]?.start;
+        const insertion = createSection ? targetStart : score.sections[targetIndex]?.end;
+        if (transfer) {
+            M.need(targetValue && target && targetIndex !== section,'Choose a destination section.');
+            M.need(insertion % barTicks === 0,'The destination must end at a barline before bars can be appended.');
+            M.need(!usesFixedChordRange(item,variation,target),
+                'The destination uses a fixed practice range. Review that range before moving bars.');
+        }
+        if (moving) M.need(otherBar*barTicks >= sectionStart && (otherBar+1)*barTicks <= sectionEnd,
+            'This selection is at the section boundary. Use Move selection to section.');
+        const selectedOffset = offset => offset >= barOffset && offset < barOffset+length;
+        const neighbourOffset = otherBar*barTicks-sectionStart;
+        const boundaries = [barOffset,barOffset+length,...(moving ? [neighbourOffset,neighbourOffset+barTicks] : [])];
+        if (!appending && !deletingTail) {
+            const crossing = (from,to) => boundaries.some(boundary => from < boundary && to > boundary);
+            M.need(!(part.fills || []).some(fill => crossing(fill.offset,fill.offset+M.units[fill.unit]*fill.slots.length)),
+                'A timed fill crosses an edge of the bars being edited. Include the whole fill.');
+            M.need(!part.events.some((event,i) => {
+                const onset = spans[i].start-sectionStart;
+                return (event.figures || []).some(figure => crossing(onset,onset+figure.offset+figure.ticks)) ||
+                    (event.bassPart?.ticks && crossing(onset,onset+event.bassPart.ticks));
+            }), 'A timed note or held bass crosses an edge of the bars being edited. Include the whole note.');
+        }
+        const transferStart = insertion-(targetIndex > section ? length : 0);
         M.need((appending && section === variation.sections.length-1) || !usesFixedChordRange(item,variation,part),
             'A practice stage uses a fixed chord range in this passage. Review its range before moving, adding or deleting bars.');
         const shiftChord = (event,delta) => event.startTick === undefined ? event : {...event,startTick:event.startTick+delta};
         if (appending) {
-            const previous = part.events.at(-1);
+            const previous = {...part.events.at(-1)};
             const gap = sectionEnd-last.end;
             applyDraftDuration(previous,item);
             if (gap) previous.gapAfter = gap;
+            part.events[part.events.length-1] = previous;
             const added = newEvent(item);
             part.events.push(added);
             (editor.openChords ||= new WeakSet()).add(added);
@@ -1412,62 +1450,101 @@ const Studio = (() => {
             const {score:playback} = editorChartModel();
             M.need(!M.hits(playback).some(hit => hit.end > start),'A held note extends into this bar.');
             if (!confirm('Remove the empty end of bar '+(index+1)+'?')) return;
-            const event = part.events.at(-1);
+            const event = {...part.events.at(-1)};
             applyDraftDuration(event,item);
             const remaining = start-last.end;
             if (remaining) event.gapAfter = remaining;
             else delete event.gapAfter;
-        } else if (operation === 'delete') {
+            part.events[part.events.length-1] = event;
+        } else if (operation === 'delete' || transfer) {
             const {from,to} = selected;
             M.need(to-from < part.events.length,'Keep at least one bar in this section.');
-            if (!confirm('Delete bar '+(index+1)+' and its music?')) return;
-            part.events.splice(from,part.events.length-from,...part.events.slice(to).map(event => shiftChord(event,-barTicks)));
+            if (!transfer && !confirm(index === lastBar ? 'Delete bar '+(index+1)+' and its music?' :
+                'Delete bars '+(index+1)+'–'+(lastBar+1)+' and their music?')) return;
+            if (transfer) {
+                const offset = insertion-targetStart-barOffset;
+                const moved = selected.events.map(event => shiftChord(event,offset));
+                if (target.events.length) {
+                    const previous = {...target.events.at(-1)};
+                    applyDraftDuration(previous,item);
+                    const targetLast = score.events.findLast(event => event.section === targetIndex);
+                    const gap = insertion-targetLast.end;
+                    if (gap) previous.gapAfter = gap;
+                    else delete previous.gapAfter;
+                    target.events[target.events.length-1] = previous;
+                }
+                target.events.push(...moved);
+                for (const field of ['pedalActions','fills','chartHints']) {
+                    const rows = part[field]?.filter(row => selectedOffset(row.offset));
+                    if (rows?.length) target[field] = [...(target[field] || []),...rows.map(row => ({...row,offset:row.offset+offset,
+                        ...(field === 'chartHints' ? {id:'bar:'+uid()} : {})}))];
+                }
+            }
+            part.events.splice(from,part.events.length-from,...part.events.slice(to).map(event => shiftChord(event,-length)));
         } else if (moving) {
-            const other = range(destination*score.metre.bar,(destination+1)*score.metre.bar);
-            const [earlier,later] = destination < index ? [other,selected] : [selected,other];
+            const other = range(otherBar*barTicks,(otherBar+1)*barTicks);
+            const [earlier,later] = otherBar < index ? [other,selected] : [selected,other];
             part.events.splice(earlier.from,later.to-earlier.from,
-                ...later.events.map(event => shiftChord(event,-barTicks)),...earlier.events.map(event => shiftChord(event,barTicks)));
+                ...later.events.map(event => shiftChord(event,operation === 'earlier' ? -barTicks : -length)),
+                ...earlier.events.map(event => shiftChord(event,operation === 'earlier' ? length : barTicks)));
         } else {
-            const added = operation === 'copy' ? M.copy(selected.events).map(event => shiftChord(event,barTicks)) : [newEvent(item)];
+            const added = operation === 'copy' ? M.copy(selected.events).map(event => shiftChord(event,length)) : [newEvent(item)];
             part.events.splice(selected.to,part.events.length-selected.to,
-                ...added,...part.events.slice(selected.to).map(event => shiftChord(event,barTicks)));
+                ...added,...part.events.slice(selected.to).map(event => shiftChord(event,operation === 'copy' ? length : barTicks)));
             part.events.splice(selected.from,selected.to-selected.from,...selected.events);
         }
         for (const field of ['pedalActions','fills','chartHints']) {
             if (!part[field]) continue;
-            const inside = offset => offset >= barOffset && offset < barOffset+barTicks;
-            const shift = operation === 'delete' ? -barTicks : barTicks;
-            const target = destination*barTicks-sectionStart;
+            const shift = operation === 'delete' || transfer ? -length : operation === 'copy' ? length : barTicks;
             part[field] = part[field].flatMap(action => {
                 const {offset} = action;
                 if (moving) {
-                    const moved = inside(offset) ? offset+target-barOffset :
-                        offset >= target && offset < target+barTicks ? offset+barOffset-target : offset;
+                    const moved = selectedOffset(offset) ? offset+(destination-index)*barTicks :
+                        offset >= neighbourOffset && offset < neighbourOffset+barTicks ?
+                            offset+(operation === 'earlier' ? length : -length) : offset;
                     return [{...action,offset:moved}];
                 }
-                if (inside(offset)) {
-                    if (operation === 'delete') return [];
-                    if (operation === 'copy') return [action,{...action,offset:offset+barTicks,
+                if (selectedOffset(offset)) {
+                    if (operation === 'delete' || transfer) return [];
+                    if (operation === 'copy') return [action,{...action,offset:offset+length,
                         ...(field === 'chartHints' ? {id:'bar:'+uid()} : {})}];
                 }
-                return [offset >= barOffset+barTicks ? {...action,offset:offset+shift} : action];
+                return [offset >= barOffset+length ? {...action,offset:offset+shift} : action];
             });
             if (!part[field].length) delete part[field];
         }
+        const expected = operation === 'delete' || transfer ? -length : moving ? 0 : operation === 'copy' ? length : barTicks;
+        M.need(appending || deletingTail || draftSectionTicks(part,item) === sectionEnd-sectionStart+expected,
+            'A rest or overlapping note crosses the bars being edited. Choose a different selection.');
+        if (transfer) M.need(draftSectionTicks(target,item) === insertion-targetStart+length,
+            'The selected music cannot be appended at that section boundary.');
+        variation.sections[section] = part;
+        if (transfer) variation.sections[targetIndex] = target;
         const layout = variation.chart;
         if (layout) {
             const remap = bar => {
                 const pos = bar-1;
-                if (moving) return pos === index ? destination+1 : pos === destination ? index+1 : bar;
-                if (operation === 'delete' && pos === index) return null;
-                return pos > index ? bar+(operation === 'delete' ? -1 : 1) : bar;
+                const inside = pos >= index && pos <= lastBar;
+                const count = lastBar-index+1;
+                if (moving) return inside ? bar+destination-index :
+                    pos === otherBar ? bar+(operation === 'earlier' ? count : -count) : bar;
+                if (transfer) {
+                    if (inside) return transferStart/barTicks+pos-index+1;
+                    const removed = pos > lastBar ? pos-count : pos;
+                    return removed+(removed >= transferStart/barTicks ? count : 0)+1;
+                }
+                if (operation === 'delete' && inside) return null;
+                return pos > lastBar ? bar+(operation === 'delete' ? -count : operation === 'copy' ? count : 1) : bar;
             };
-            for (const field of ['breaks','repeatStarts','repeatEnds']) if (layout[field]) layout[field] = layout[field].map(remap).filter(Boolean);
-            if (layout.endings) layout.endings = layout.endings.map(ending => ({...ending,bar:remap(ending.bar)})).filter(ending=>ending.bar);
+            for (const field of ['breaks','repeatStarts','repeatEnds']) if (layout[field]) layout[field] = layout[field].map(remap).filter(Boolean).sort((a,b) => a-b);
+            if (layout.endings) layout.endings = layout.endings.map(ending => ({...ending,bar:remap(ending.bar)})).filter(ending=>ending.bar).sort((a,b) => a.bar-b.bar);
             editor.layoutDraft = undefined;
         }
-        editor.chartBar = appending ? Math.floor(sectionEnd/barTicks) :
-            moving ? destination : operation === 'delete' ? index : index+1;
+        if (transfer) editor.part = targetIndex;
+        editor.chartBar = appending ? Math.floor(sectionEnd/barTicks) : transfer ? transferStart/barTicks :
+            moving ? destination : operation === 'delete' ? Math.min(index,Math.ceil((sectionEnd-length)/barTicks)-1) : lastBar+1;
+        editor.barSelection = editor.barSelection && operation !== 'add' && operation !== 'delete' ?
+            {anchor:editor.chartBar,end:editor.chartBar+lastBar-index} : undefined;
         editor.demoRange = undefined;
         draw();
     }
@@ -1609,7 +1686,6 @@ const Studio = (() => {
 
     function bassInheritance(item,value) {
         const variation = item.variations[editor.variation];
-        if (variation.sections[editor.part].lh) return 'Use section left-hand rhythm';
         if (value === '@inherit' && M.defaultRhythm(item,variation,'lh')) return 'Use saved left-hand rhythm';
         return '';
     }
@@ -2307,21 +2383,50 @@ const Studio = (() => {
         return {metre,events,sections,barCount:Math.ceil(end/metre.bar)};
     }
 
+    function selectedBuilderBars() {
+        const {anchor,end} = editor.barSelection ?? {anchor:editor.chartBar || 0,end:editor.chartBar || 0};
+        return {first:Math.min(anchor,end),last:Math.max(anchor,end)};
+    }
+
     function markEditorBars(host) {
+        const {first,last} = selectedBuilderBars();
+        const selecting = Boolean(editor.barSelection);
         for (const bar of host.querySelectorAll('[data-chart-bar]')) {
             const index = Number(bar.dataset.chartBar);
             bar.dataset.builderNumber = index+1;
             if (index === editor.chartBar) bar.setAttribute('aria-current','true');
             else bar.removeAttribute('aria-current');
+            if (selecting) bar.setAttribute('aria-pressed',String(index >= first && index <= last));
+            else bar.removeAttribute('aria-pressed');
+        }
+        const toggle = host.querySelector('[data-action="builder-bar:select"]');
+        if (toggle) {
+            toggle.setAttribute('aria-pressed',String(selecting));
+            host.querySelector('#builderBarSelection').textContent = selecting ?
+                (first === last ? 'Bar '+(first+1)+' selected. Tap another bar in this section to select the range.' :
+                    'Bars '+(first+1)+'–'+(last+1)+' selected.') : '';
         }
     }
 
     function barOperations() {
+        const variation = editor.item.variations[editor.variation];
+        const destinations = variation.sections.flatMap((part,index) => index === editor.part ? [] : [[index,part.name]]);
         return `<div class="row">
-            ${button('Add bar','builder-bar:add',true)} ${button('Copy bar','builder-bar:copy',true)}
-            ${button('Delete bar','builder-bar:delete',true)} ${button('Move bar earlier','builder-bar:earlier',true)}
-            ${button('Move bar later','builder-bar:later',true)}
-        </div>${builderKeyboard()}`;
+            <button type="button" class="alt" data-action="builder-bar:select" aria-pressed="false">Select multiple bars</button>
+            ${button('Add bar','builder-bar:add',true)} ${button('Duplicate selected','builder-bar:copy',true)}
+            ${button('Delete selection','builder-bar:delete',true)} ${button('Move selection earlier','builder-bar:earlier',true)}
+            ${button('Move selection later','builder-bar:later',true)}
+        </div>
+        <p id="builderBarSelection" class="muted" role="status"></p>
+        <details>
+            <summary>Move selection to section</summary>
+            <div class="row">
+                <label>Destination section <select id="builderMoveSection">${options([
+                    ['', 'Choose a section'],...destinations,['@new','New section']
+                ],'')}</select></label>
+                ${button('Move to end of section','builder-bar:transfer',true)}
+            </div>
+        </details>${builderKeyboard()}`;
     }
 
     function builderKeyboard() {
@@ -2355,7 +2460,12 @@ const Studio = (() => {
         editor.demoRange = undefined;
         const start = index*metre.bar;
         const spans = sections.filter(section => section.start < start+metre.bar && section.end > start);
-        if (spans.length && !spans.some(span => span.section === editor.part)) {
+        const sameSection = spans.some(span => span.section === editor.part);
+        if (editor.barSelection) {
+            if (sameSection) editor.barSelection.end = index;
+            else editor.barSelection = undefined;
+        }
+        if (spans.length && !sameSection) {
             editor.part = spans[0].section;
             draw();
         } else {
@@ -2527,6 +2637,7 @@ const Studio = (() => {
             const {item} = editor;
             const variation = item.variations[editor.variation];
             editor.part = sections[0].section;
+            editor.barSelection = undefined;
             const part = variation.sections[editor.part];
             $('builderSectionControls').innerHTML = builderSectionControls(variation,part);
             panel.outerHTML = partForm(item,part);
@@ -2920,6 +3031,7 @@ const Studio = (() => {
     function cleanLesson(draft) {
         const item = M.copy(draft);
         delete item.techniqueDefinitions;
+        ContentLibrary.removeSectionRhythms(item);
         if (item.type === 'unstructured') return item;
 
         const metre = M.metres[item.metre];
@@ -2964,7 +3076,6 @@ const Studio = (() => {
                 const choices = arrangement[hand+'Allowed'];
                 registerAssignedRhythm(item,hand,arrangement[hand],choices);
                 for (const section of arrangement.sections) {
-                    registerAssignedRhythm(item,hand,section[hand],choices);
                     for (const chord of section.events) registerAssignedRhythm(item,hand,chord[hand],choices);
                 }
             }
@@ -3479,6 +3590,7 @@ const Studio = (() => {
         variation.sections = sections;
         editor.part = index;
         editor.chartBar = bar;
+        editor.barSelection = undefined;
         editor.demoRange = undefined;
         editor.previewSelectedSection = true;
         draw();
@@ -3517,7 +3629,14 @@ const Studio = (() => {
         }
         if (command === 'builder-help') return $('builderHelp').showModal();
         if (command === 'builder-area') { editor.area = first; return draw(); }
-        if (command === 'builder-bar') return changeBar(first);
+        if (command === 'builder-bar') {
+            if (first === 'select') {
+                editor.pauseBuilderDemo?.();
+                editor.barSelection = editor.barSelection ? undefined : {anchor:editor.chartBar || 0,end:editor.chartBar || 0};
+                return markEditorBars($('editorChartBody'));
+            }
+            return changeBar(first);
+        }
         if (command === 'edit-rhythm-error') {
             const {events,metre} = editorTimeline();
             const event = events.find(event => event.start === i);
@@ -3764,6 +3883,7 @@ const Studio = (() => {
             const variation = item.variations[editor.variation];
             const part = variation?.sections[editor.part];
             if (command === 'variation') {
+                editor.barSelection = undefined;
                 editor.variation = i;
                 editor.part = 0;
                 editor.chartBar = 0;
@@ -3819,6 +3939,7 @@ const Studio = (() => {
             if (command === 'remove-part') {
                 if (!confirm('Remove this section and its music?')) return;
                 variation.sections.splice(editor.part,1);
+                editor.barSelection = undefined;
                 editor.part = 0;
                 editor.chartBar = 0;
                 editor.demoRange = undefined;
@@ -4205,7 +4326,6 @@ const Studio = (() => {
             for (const variation of item.variations || []) {
                 for (const id of variation[hand + 'Allowed'] || []) ids.add(id);
                 for (const part of variation.sections) {
-                    if (part[hand]) ids.add(part[hand]);
                     for (const event of part.events) {
                         if (event[hand]) ids.add(event[hand]);
                         if (hand === 'lh' && event.bassPart?.rhythm) ids.add(event.bassPart.rhythm);

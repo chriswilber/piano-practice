@@ -327,6 +327,67 @@ async function run() {
         });
         assert.deepEqual(score.events,[[96,288],[288,96],[384,288],[768,192]]);
         assert.deepEqual(score.fill,[[672,[57]],[696,[58]],[720,[59]]]);
+        await action('save-exit').tap();
+        await page.evaluate(() => {
+            const music = structuredClone(data.music);
+            const variation = music.lessons[0].variations[0];
+            const [source,target] = variation.sections;
+            const chord = root => ({chord:{root,quality:''},octave:3,bassOctave:2,ticks:384,
+                inversion:0,phase:'restart',rh:'@block',lh:'@block'});
+            source.events = ['C','D','E','F'].map(chord);
+            source.pedalActions = [{offset:384,action:'down'},{offset:576,action:'up'}];
+            source.fills = [{offset:768+96,hand:'RH',unit:'crotchet',slots:[['E4']]}];
+            source.chartHints = [{id:'bar:hold',offset:768+96,text:'Hold here'}];
+            target.events = [chord('G')];
+            delete target.chartHints;
+            delete target.fills;
+            variation.chart = {breaks:[3,5]};
+            commitData({...data,music});
+            go('Lesson library');
+        });
+        await open();
+        await action('builder-area:music').tap();
+        await bar(1).tap();
+        await action('builder-bar:select').tap();
+        await bar(2).tap();
+        const selected = () => page.locator('#editorChartBody [data-chart-bar][aria-pressed="true"]')
+            .evaluateAll(bars => bars.map(bar => Number(bar.dataset.chartBar)));
+        assert.deepEqual(await selected(),[1,2]);
+        await action('builder-bar:copy').tap();
+        assert.deepEqual(await selected(),[3,4]);
+        await action('builder-bar:earlier').tap();
+        assert.deepEqual(await selected(),[2,3]);
+        await action('builder-bar:later').tap();
+        assert.deepEqual(await selected(),[3,4]);
+        await page.getByText('Move selection to section',{exact:true}).tap();
+        await page.getByLabel('Destination section').selectOption('1');
+        await action('builder-bar:transfer').tap();
+        assert.equal(await sectionChooser.inputValue(),'1');
+        assert.deepEqual(await selected(),[5,6]);
+        await action('save-exit').tap();
+        const moved = await page.evaluate(() => {
+            const variation = data.music.lessons[0].variations[0];
+            return {roots:variation.sections.map(section => section.events.map(event => event.chord.root)),
+                pedal:variation.sections.map(section => section.pedalActions),
+                fills:variation.sections.map(section => section.fills.map(fill => fill.offset)),
+                hints:variation.sections.map(section => section.chartHints.map(hint => hint.offset)),
+                breaks:variation.chart.breaks};
+        });
+        assert.deepEqual(moved,{
+            roots:[['C','D','E','F'],['G','D','E']],
+            pedal:[[{offset:384,action:'down'},{offset:576,action:'up'}],[{offset:384,action:'down'},{offset:576,action:'up'}]],
+            fills:[[864],[864]],hints:[[864],[864]],breaks:[3,5]
+        });
+        await open();
+        await sectionChooser.selectOption('1');
+        await bar(5).tap();
+        await action('builder-bar:select').tap();
+        await bar(6).tap();
+        page.once('dialog',dialog => dialog.accept());
+        await action('builder-bar:delete').tap();
+        await action('save-exit').tap();
+        assert.deepEqual(await page.evaluate(() => data.music.lessons[0].variations[0].sections[1].events
+            .map(event => event.chord.root)),['G']);
         assert.deepEqual(errors,[]);
         console.log('Builder transport, chord overlap and timed presentation hints passed.');
     } finally {

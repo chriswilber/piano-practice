@@ -147,8 +147,11 @@ async function run() {
         assert.equal(await page.locator('[data-lesson-rhythm="event-0:lh"]').inputValue(),octave.id);
         await page.locator('[data-lesson-rhythm="event-0:lh"]').selectOption('');
         const copyFromLesson = async (hand, name, notation, instrument, notes) => {
-            const chooser = page.locator('[data-lesson-rhythm="section:'+hand+'"]');
-            if (!(await chooser.isVisible())) await page.locator('#sectionSettings > summary').click();
+            const chooser = page.locator('[data-lesson-rhythm="event-0:'+hand+'"]');
+            await chooser.evaluate(select => {
+                for (let node = select.parentElement; node; node = node.parentElement)
+                    if (node.matches('details')) node.open = true;
+            });
             await chooser.selectOption({label:'Browse or copy rhythms…'});
             const entry = page.locator('.library-list article').filter({has:page.getByRole('heading',{name,exact:true})});
             await entry.getByRole('button',{name:'Copy',exact:true}).click();
@@ -174,11 +177,10 @@ async function run() {
         const rh = await copyFromLesson('rh','Original right hand',arpeggio,'synth',rightNotes);
         await action('save-exit').click();
         const lesson = (await saved()).lessons.find(item=>item.name==='Unsaved contextual lesson');
-        assert.equal(lesson.variations[0].sections[0].lh,lh);
-        assert.equal(lesson.variations[0].sections[0].rh,rh);
+        assert.equal(lesson.variations[0].sections[0].events[0].lh,lh);
+        assert.equal(lesson.variations[0].sections[0].events[0].rh,rh);
         assert.deepEqual(lesson.variations[0].lhAllowed,[]);
         assert.deepEqual(lesson.variations[0].rhAllowed,[]);
-        const originalLH = originals.find(rhythm=>rhythm.hand==='LH').id;
         const originalRH = originals.find(rhythm=>rhythm.hand==='RH').id;
         await page.evaluate(({id,lh,rh,originalRH}) => {
             const music = structuredClone(data.music);
@@ -193,15 +195,13 @@ async function run() {
         const menu = page.getByRole('button',{name:'More actions for Unsaved contextual lesson',exact:true});
         await menu.click();
         await menu.locator('..').getByRole('menuitem',{name:'Edit',exact:true,includeHidden:true}).evaluate(button=>button.click());
-        await page.getByText('Section settings and accompaniment',{exact:true}).click();
-        const sectionLH = page.locator('[data-lesson-rhythm="section:lh"]');
-        assert(!(await sectionLH.locator('option').evaluateAll(options=>options.map(option=>option.value))).includes(originalRH));
-        await sectionLH.selectOption(originalLH);
+        await page.getByText('Section settings',{exact:true}).click();
+        assert.equal(await page.locator('#sectionSettings [data-lesson-rhythm]').count(),0);
         await action('save-exit').click();
         const updated = (await saved()).lessons.find(item=>item.id===lesson.id).variations[0];
-        assert.equal(updated.sections[0].lh,originalLH);
+        assert.equal(updated.sections[0].lh,undefined);
         assert.equal(updated.lh,lh);
-        assert.deepEqual(updated.lhAllowed,[lh,originalLH]);
+        assert.deepEqual(updated.lhAllowed,[lh]);
         assert.equal(updated.sections[0].events[0].rh,originalRH);
         assert.deepEqual(updated.rhAllowed,[rh,originalRH]);
         assert.deepEqual(errors,[]);

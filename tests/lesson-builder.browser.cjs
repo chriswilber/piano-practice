@@ -525,14 +525,10 @@ async function run() {
         const rightVoicing = chord.getByRole('combobox',{name:'Right-hand voicing',exact:true});
         assert(Math.abs((await leftVoicing.boundingBox()).y-(await rightVoicing.boundingBox()).y) < 2);
         const fallback = override.locator('option').first();
-        const initialFallback = await fallback.textContent();
-        await page.getByText('Section settings and accompaniment',{exact:true}).click();
-        const sectionRhythm = page.locator('[data-lesson-rhythm="section:lh"]');
-        const existingRhythm = await sectionRhythm.locator('option:not([data-create-rhythm])').nth(1).getAttribute('value');
-        await sectionRhythm.selectOption(existingRhythm);
-        assert.match(await fallback.textContent(),/\(section default\)$/);
-        await sectionRhythm.selectOption('');
-        assert.equal(await fallback.textContent(),initialFallback);
+        await page.getByText('Section settings',{exact:true}).click();
+        assert.equal(await page.locator('#sectionSettings [data-lesson-rhythm]').count(),0);
+        assert.doesNotMatch(await fallback.textContent(),/section default/);
+        const existingRhythm = await override.locator('option').nth(2).getAttribute('value');
         await override.selectOption(existingRhythm);
         assert.equal(await override.inputValue(),existingRhythm);
         await override.selectOption('');

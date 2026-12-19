@@ -127,3 +127,22 @@ test('first Dropbox sync requires a choice for two versions of the same lesson',
     assert.equal(element(plan.resolve(['device']).music,'lessons',lesson.id).name,'Device version');
     assert.equal(element(plan.resolve(['dropbox']).music,'lessons',lesson.id).name,'Dropbox version');
 });
+
+test('section accompaniment is removed from saved lessons and imports', () => {
+    const bundle = starter();
+    const {music} = ContentLibrary.prepare();
+    const lesson = element(bundle,'lessons','lesson-ballad');
+    const section = lesson.variations[0].sections[0];
+    const originalEvent = JSON.stringify(section.events[0]);
+    section.lh = 'obsolete-lh';
+    section.rh = 'obsolete-rh';
+    const imported = ContentLibrary.inspect(bundle,music).lessons.find(row => row.item.id === lesson.id).item;
+    assert.equal(imported.variations[0].sections[0].lh,undefined);
+    assert.equal(imported.variations[0].sections[0].rh,undefined);
+    const loaded = ContentLibrary.prepare({schemaVersion:5,history:[],music:{...bundle,allowances:music.allowances}});
+    const restored = element(loaded.music,'lessons',lesson.id).variations[0].sections[0];
+    assert.equal(restored.lh,undefined);
+    assert.equal(restored.rh,undefined);
+    assert.equal(JSON.stringify(restored.events[0]),originalEvent);
+    assert.equal(section.rh,'obsolete-rh');
+});

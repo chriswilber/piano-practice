@@ -583,7 +583,7 @@ const Music = (() => {
             for (const lane of ['rh','lh','bass']) {
                 if (lane === 'bass' && !event.bassPart) continue;
                 const hand = lane === 'bass' ? 'lh' : lane;
-                const inherited = part[hand] || stage[hand] || defaultRhythm(lesson,variation,hand);
+                const inherited = stage[hand] || defaultRhythm(lesson,variation,hand);
                 const assigned = lane === 'bass' ? event.bassPart.rhythm === '@inherit' ? inherited :
                     event.bassPart.rhythm ?? (event.bassPart.followHand ? (!notes.explicitLH && event.lh) || inherited : '') :
                     hand === 'lh' && event.bassPart?.followHand && !notes.explicitLH ? '' : event[hand] || (hand === 'lh' && event.bassPart ? '' : inherited);
@@ -760,10 +760,9 @@ const Music = (() => {
                             const notes = eventNotes(event,lesson,key);
                             for (const hand of ['rh','lh']) {
                                 const allowed = variation[hand + 'Allowed'].length ? variation[hand + 'Allowed'] : lesson[hand + 'Allowed'];
-                                for (const id of new Set([part[hand],event[hand] === '@block' ? '' : event[hand]].filter(Boolean))) {
-                                    need(allowed.includes(id), part.name + ': event and section rhythms must be permitted.');
-                                }
-                                const assigned = hand === 'lh' && event.bassPart?.followHand && !notes.explicitLH ? '' : event[hand] || (hand === 'lh' && event.bassPart ? '' : part[hand] || defaultRhythm(lesson,variation,hand));
+                                if (event[hand] && event[hand] !== '@block')
+                                    need(allowed.includes(event[hand]), part.name + ': chord rhythms must be permitted.');
+                                const assigned = hand === 'lh' && event.bassPart?.followHand && !notes.explicitLH ? '' : event[hand] || (hand === 'lh' && event.bassPart ? '' : defaultRhythm(lesson,variation,hand));
                                 compatible(get(rhythms,assigned),hand.toUpperCase(),lesson.metre,notes,event.chord.quality);
                             }
                         } catch (error) {
