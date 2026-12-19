@@ -125,7 +125,11 @@ async function run() {
         assert.equal(await page.locator('#builderBarHeading').textContent(),'Bar 2');
         assert.equal(await sectionChooser.inputValue(),'0');
 
+        await sectionChooser.focus();
         await sectionChooser.selectOption('1');
+        assert.equal(await sectionChooser.inputValue(),'1');
+        assert.equal(await sectionChooser.evaluate(select => select === document.activeElement),false,
+            'changing sections must not refocus the native picker after rendering');
         assert.deepEqual(await visibleBars(),['2']);
         assert.deepEqual(await bounds(),['768','960']);
         assert.deepEqual(await previewRange(),['768','960']);

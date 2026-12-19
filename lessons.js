@@ -3600,7 +3600,7 @@ const Studio = (() => {
             const name = settings.querySelector('[data-field="name"]');
             name.focus();
             name.select();
-        } else $('builderSection')?.focus({preventScroll:true});
+        }
     }
 
     function shift(items,index,offset) {
@@ -3934,7 +3934,9 @@ const Studio = (() => {
                 const sections = [...variation.sections];
                 if (destination < 0 || destination >= sections.length) return;
                 shift(sections,editor.part,destination-editor.part);
-                return focusSection(variation,destination,item,sections);
+                focusSection(variation,destination,item,sections);
+                $('builderSection')?.focus({preventScroll:true});
+                return;
             }
             if (command === 'remove-part') {
                 if (!confirm('Remove this section and its music?')) return;
