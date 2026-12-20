@@ -4384,16 +4384,19 @@ const Studio = (() => {
         return `<section><h3>Import from file</h3>
             <label for="studioImport">Select content file (JSON)</label>
             <input id="studioImport" type="file" accept=".json,application/json"
-                onchange="Studio.previewImport(this.files[0]); this.value=''"></section>
+                onchange="Studio.previewImport(this.files[0]); this.value=''">
+            <div id="studioImportPreview" role="status"></div></section>
             <section><h3>Starter material</h3>
-            <button type="button" onclick="Studio.previewImport(null,true)">Import optional starter material</button></section>
-            <div id="studioImportPreview" role="status"></div>`;
+            <button type="button" class="alt" onclick="Studio.previewImport(null,true)">Import optional starter material</button>
+            <div id="studioStarterPreview" role="status"></div></section>`;
     }
 
     async function previewImport(file, starter = false) {
         if (!file && !starter) return;
-        const host = $('studioImportPreview');
+        const host = $(starter ? 'studioStarterPreview' : 'studioImportPreview');
+        const otherPreview = $(starter ? 'studioImportPreview' : 'studioStarterPreview');
         const request = ++importRequest;
+        otherPreview.textContent = '';
         host.textContent = starter ? 'Loading optional starter material…' : 'Reading content file…';
         try {
             const bundle = starter ? await (async () => {
