@@ -1840,6 +1840,21 @@ const Studio = (() => {
             </div>`;
     }
 
+    function canPlayBlockChords(item, stage, rhythms) {
+        try {
+            const score = M.resolve({...stage,mode:'block'},item,rhythms);
+            return M.soundingHits(score).length > 0;
+        } catch {
+            // Keep the control available while an incomplete stage is being edited.
+            return true;
+        }
+    }
+
+    function rhythmModeControl(stage) {
+        return sel('mode','Rhythm mode',[['authored','Authored arrangement'],
+            ['block','Block chords at each harmonic change']],stage.mode);
+    }
+
     function stageList(item, stages, activityIndex) {
         return stages.map((stage,i) => {
             const suffix = activityIndex === undefined ? String(i) : activityIndex + ':' + i;
@@ -1854,7 +1869,7 @@ const Studio = (() => {
                 ${sel('key','Practice key',item.keys.map(key => [key,key]),stage.key)}
                 ${activityIndex === undefined ? lessonRhythmSelect('lh','Left-hand rhythm','stage-'+i) : rhythmAssociation('lh','Left-hand rhythm',stage,'stage-'+suffix.replace(':','_'))}
                 ${activityIndex === undefined ? lessonRhythmSelect('rh','Right-hand rhythm','stage-'+i) : rhythmAssociation('rh','Right-hand rhythm',stage,'stage-'+suffix.replace(':','_'))}
-                ${sel('mode','Rhythm mode',[['authored','Authored arrangement'],['block','Block chords at each harmonic change']],stage.mode)}
+                ${canPlayBlockChords(item,stage,current().rhythms) ? rhythmModeControl(stage) : ''}
                 ${input('tempo','Tempo (BPM)',stage.tempo,'number','min="30" max="240"')}
                 ${sel('count','Count-in bars',[[0,0],[1,1],[2,2]],stage.count)}
                 ${sel('completion','Target',[['reps','Repetitions'],['time','Time']],stage.completion,true)}`}
@@ -4527,6 +4542,8 @@ const Studio = (() => {
         const state = previewState || ensurePlayer(section);
         const {lesson:item,stage:prescribed} = section.studio;
         const stage = state.result.settings;
+        const blockAvailable = item.type !== 'unstructured' && canPlayBlockChords(item,stage,section.studio.rhythms);
+        if (!blockAvailable && stage.mode === 'block') stage.mode = 'authored';
         const inherited = state.section.studio.stage;
         const display = state.display ||= lessonDisplay(item);
         const variation = M.effectiveVariation(item,stage);
@@ -4585,7 +4602,7 @@ const Studio = (() => {
                 ${sel('key','Key',item.keys.map(key => [key,key]),stage.key) +
                     musicalChoice('variation','Voicing variation') + musicalChoice('lh','Left-hand rhythm') +
                     musicalChoice('rh','Right-hand rhythm')}
-                ${sel('mode','Rhythm mode',[['authored','Authored arrangement'],['block','Block chords at each harmonic change']],stage.mode)}
+                ${blockAvailable ? rhythmModeControl(stage) : ''}
                 </div></details>` : `<details><summary>Metronome settings</summary><div class="studio-grid">
                 ${check('timedClick','Play metronome during practice',state.timedClick)}
                 ${sel('clickMetre','Metre',metrePairs,state.clickMetre)}
@@ -4883,8 +4900,13 @@ const Studio = (() => {
                     }
                     scoreFor();
                 }
-                if (state.phase === 'paused') { stopPractice(); display(false); }
-                else if (['variation','rh','lh'].includes(name)) { const open = $('studioPlaybackSettings')?.open; host.outerHTML = playerMarkup(state.section,previewState); connectPlayer(previewState); if ($('studioPlaybackSettings')) $('studioPlaybackSettings').open = open; }
+                if (['variation','rh','lh'].includes(name)) {
+                    if (state.phase === 'paused') stopPractice();
+                    const open = $('studioPlaybackSettings')?.open;
+                    host.outerHTML = playerMarkup(state.section,previewState);
+                    connectPlayer(previewState);
+                    if ($('studioPlaybackSettings')) $('studioPlaybackSettings').open = open;
+                } else if (state.phase === 'paused') { stopPractice(); display(false); }
                 else display();
             } catch (problem) { Object.assign(stage,previous); el.value = previous[name] ?? state[name]; error.textContent = problem.message; }
         };
