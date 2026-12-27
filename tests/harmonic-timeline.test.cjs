@@ -134,7 +134,7 @@ test('guidance labels one held bass onset and retains genuine restrikes and the 
     const chart = Chart.make(score,lesson.variations[0],'C');
     Chart.prepareGuidance(chart);
     const both = [0,1].map(bar => Chart.guidance(chart,bar));
-    assert.equal((both[0].match(/>C₂<span class="chart-continuation"/g)||[]).length,1);
+    assert.equal((both[0].match(/>C₂<\/span><span class="chart-continuation"/g)||[]).length,1);
     assert.equal((both[0].match(/>C₃</g)||[]).length,4);
     assert(!/>C₂/.test(both[1]));
     assert.match(both[1],/data-from="480" data-to="528"[^>]*><span class="chart-continuation"/);
@@ -367,7 +367,7 @@ test('a bass held through one chord shows continuation on each beat, even withou
     const chart = Chart.make(score,lesson.variations[0],lesson.key);
     Chart.prepareGuidance(chart);
     const guidance = Chart.guidance(chart,0);
-    assert.equal((guidance.match(/>C₂<span class="chart-continuation"/g) || []).length,1);
+    assert.equal((guidance.match(/>C(?:<span class="chart-octave">)?₂(?:<\/span>)?<\/span><span class="chart-continuation"/g) || []).length,1);
     assert.equal((guidance.match(/aria-label="continues"/g) || []).length,3);
     assert.match(guidance,/data-from="288" data-to="384"[^>]*><span class="chart-continuation" aria-label="held to release"/);
     assert.equal(M.hits(score).filter(hit => hit.notes.includes(36)).length,1);
@@ -406,12 +406,14 @@ test('guidance labels right-hand on-beat chords and offbeats', () => {
     const chart = Chart.make(M.resolve(stage,lesson,[rhythm]),variation,lesson.key);
     Chart.prepareGuidance(chart);
     const html = Chart.guidance(chart,0);
-    const row = tick => html.match(new RegExp('data-guidance-start="'+tick+'"[^>]*>(.*?)</tr>','s'))?.[1];
-    assert.match(row(0),/<th scope="row">1<\/th>.*data-from="0" data-to="48">\(EGD\)/);
-    assert.match(row(0),/\(EGD\)<\/span><div class="chart-subdivision-label">1<\/div>/);
-    assert.match(row(288),/\(EGD\)<\/span><div class="chart-subdivision-label">4<\/div>/);
-    assert.match(row(96),/data-from="144" data-to="192".*left:50%">&(amp;)?<\/span>/s);
-    assert.match(row(192),/data-from="192".*data-from="240".*left:0%">3<\/span>.*left:50%">&(amp;)?<\/span>/s);
+    assert.doesNotMatch(html,/chart-voicing/);
+    assert.match(html,/data-guidance-octaves checked/);
+    const row = tick => html.replace(/<span class="chart-octave">([^<]+)<\/span>/g,'$1').match(new RegExp('data-guidance-start="'+tick+'"[^>]*>(.*?)</tr>','s'))?.[1];
+    assert.match(row(0),/<th scope="row">1<\/th>.*data-from="0" data-to="48">\(E₃ G₃ D₄\)/);
+    assert.match(row(0),/\(E₃ G₃ D₄\)<\/span><div class="chart-subdivision-label">1<\/div>/);
+    assert.match(row(288),/\(E₃ G₃ D₄\)<\/span><div class="chart-subdivision-label">4<\/div>/);
+    assert.match(row(96),/data-from="144" data-to="192".*class="chart-subdivision-label">&(amp;)?<\/span>/s);
+    assert.match(row(192),/data-from="192".*data-from="240".*class="chart-subdivision-label">&(amp;)?<\/span>/s);
 });
 
 test('a movable fill extends a section independently of its last chord', () => {
@@ -431,7 +433,7 @@ test('a movable fill extends a section independently of its last chord', () => {
     const chart = Chart.make(score,variation,lesson.key);
     Chart.prepareGuidance(chart);
     const guidance = Chart.guidance(chart,0);
-    assert.match(guidance,/chart-wrapped-strikes.*\(F₃A₃\).*B♭₃.*data-from="336" data-to="384">B₃<\/span><span class="chart-subdivision-label">&(?:amp;)?<\/span>/s);
+    assert.match(guidance.replace(/<span class="chart-octave">([^<]+)<\/span>/g,'$1'),/chart-wrapped-strikes.*\(F₃ A₃\).*B♭₃.*data-from="336" data-to="384">B₃<\/span><span class="chart-subdivision-label">&(?:amp;)?<\/span>/s);
     assert.deepEqual(serial(M.passage(score,288,384).playbackHits.filter(hit => hit.mode === 'add').map(hit => [hit.tick,hit.notes])),
         [[0,[53,57]],[24,[58]],[48,[59]]]);
     section.fills[0].offset = 312;

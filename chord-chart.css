@@ -34,7 +34,6 @@
 .chart-guidance tr.is-active { background:#edf0e9; }
 .chart-guidance td > div + div { margin-top:.2rem; }
 .chart-guidance .chart-rhythm { display:flex; flex-wrap:wrap; align-items:baseline; gap:.15em .30em; }
-.chart-voicing { font-weight:400; font-variant-numeric:tabular-nums; }
 .chart-group.is-active { background:#cfe3d7; border-radius:.2rem; outline:1px solid #98b5a6; }
 .chart-playing-note { margin:.35rem 0; }
 .chart-hint-editor { padding:.55rem; border-bottom:1px solid #d9dfd8; }
@@ -52,7 +51,6 @@
     .chart-lines { break-inside:auto; }
     .chart-line { break-inside:avoid; }
 }
-.chart-guidance .chart-voicing { margin-bottom:.12em; }
 
 /* Complex guidance uses the cell width, not flex intrinsic sizing. */
 .chart-guidance .chart-rhythm.chart-rhythm-complex { display:block; width:100%; min-width:0; }
@@ -62,7 +60,6 @@
 .chart-rhythm-complex .chart-note-span { padding:0 2px; }
 .chart-rhythm-complex .chart-finger { flex-shrink:0; }
 
-.chart-guidance .chart-voicing { font-size:.82em; color:#58665e; font-weight:400; margin-bottom:.4em; }
 .chart-guidance .chart-rhythm { font-weight:600; }
 .chart-guidance .chart-rhythm-complex { font-weight:400; }
 .chart-guidance .chart-technique-line { font-weight:400; margin-bottom:.35rem; }
@@ -80,7 +77,6 @@
 .chart-text-labels { font-size:.72em; color:#58665e; font-weight:400; }
 .chart-text-labels span { position:absolute; }
 .chart-guidance .chart-technique-line { font-size:.85em; margin:0; }
-.chart-guidance .chart-voicing { font-size:.82em; color:#58665e; font-weight:400; }
 
 .chart-pedal-state, .chart-pedal-cues { font-size:.9em; }
 .chart-pedal-cues span { display:inline-block; margin-inline-end:.8em; }
@@ -264,3 +260,6 @@
 
 .chart-simultaneous { display:grid; min-width:0; }
 .chart-overlap { position:absolute; bottom:0; border-bottom:2px solid #52665d; }
+
+.chart-octave-toggle { display:inline-flex; align-items:center; gap:.35em; font-size:.9em; margin-bottom:.5em; }
+.chart-guidance:has([data-guidance-octaves]:not(:checked)) .chart-octave { display:none; }

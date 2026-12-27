@@ -62,6 +62,21 @@ async function run() {
         const build = page.locator('#partForm');
         assert((await guide.boundingBox()).x < (await build.boundingBox()).x,'iPad portrait shows both panes side by side');
         const rhBeat = tick => guide.locator(`tr[data-guidance-start="${tick}"]:not(.chart-pedal-cues) td`).last();
+        const octaves = guide.getByRole('checkbox',{name:'Show octave numbers'});
+        assert(await octaves.isChecked());
+        assert.equal(await guide.locator('.chart-voicing').count(),0);
+        assert.match(await guide.innerText(),/C₂/);
+        assert.match(await guide.innerText(),/C₃/);
+        assert(await guide.locator('.chart-octave').first().isVisible());
+        await octaves.uncheck();
+        assert.match(await guide.innerText(),/C₂/);
+        assert.match(await guide.innerText(),/C₃/);
+        assert.equal(await guide.locator('.chart-octave:visible').count(),0);
+        await save();
+        await open();
+        assert.equal(await octaves.isChecked(),false);
+        assert.equal(await page.evaluate(() => localStorage.getItem('piano-studio:guidance-octaves')),'off');
+        await octaves.check();
         assert.equal(await rhBeat(0).locator('.chart-continuation').count(),1);
         assert.equal(await rhBeat(96).locator('[aria-label="held to release"]').count(),1);
         assert.equal((await rhBeat(96).locator('.chart-group').textContent()).trim(),'');
@@ -76,8 +91,8 @@ async function run() {
         assert.equal(await keyboard.locator('[data-preview-pitch="36"]').getAttribute('data-playing'),'pressed');
         assert.equal(await keyboard.locator('[data-preview-pedal]').textContent(),'Pedal down');
         await bar(1).tap();
-        assert.match(await rhBeat(384).textContent(),/GE/);
-        assert.match(await rhBeat(480).textContent(),/GE/);
+        assert.match(await rhBeat(384).textContent(),/G₃ E₃/);
+        assert.match(await rhBeat(480).textContent(),/G₃ E₃/);
         await bar(0).tap();
 
         const add = page.locator('#barAddChord');

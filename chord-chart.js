@@ -29,16 +29,21 @@ const ChordChart = (() => {
 
     const displaySpelling = label => label?.replace(/b/g,'♭').replace(/#/g,'♯').replace(/-?\d+$/,subscript);
 
-    function voicing(event,key,hand = 'rh') {
-        const notes = event[hand];
-        if (event.voicing?.[hand]) return notes.map((pitch,index) =>
-            displaySpelling(event.noteSpellings?.[hand]?.[index]) ?? pitchLabel(pitch,key)).join(' ');
-        const closeTriad = ['','m','dim','aug','sus2','sus4'].includes(event.chord.quality) &&
-            notes.length === 3 && notes[2] - notes[0] < 12 &&
-            M.qualities[event.chord.quality].every(interval => notes.some(pitch => pitch % 12 === (event.rootPc + interval) % 12));
-        return notes.map(pitch => !closeTriad || pitch % 12 === event.rootPc ?
-            pitchLabel(pitch,key) : M.pitchName(pitch,key)).join(' ');
+    const octavePreferenceKey = 'piano-studio:guidance-octaves';
+    function showOctaves() {
+        try { return localStorage.getItem(octavePreferenceKey) !== 'off'; }
+        catch { return true; }
     }
+
+    let octaveNumbers = showOctaves();
+    if (typeof document !== 'undefined') document.addEventListener('change', event => {
+        if (!event.target.matches('[data-guidance-octaves]')) return;
+        octaveNumbers = event.target.checked;
+        try { localStorage.setItem(octavePreferenceKey, octaveNumbers ? 'on' : 'off'); } catch {}
+        document.querySelectorAll('[data-guidance-octaves]').forEach(toggle => {
+            toggle.checked = octaveNumbers;
+        });
+    });
 
     function rhythmBasis(rhythm) {
         return rhythm ? [rhythm.id,rhythm.unit,rhythm.notation] : null;
@@ -283,17 +288,18 @@ const ChordChart = (() => {
         for (let tick = measure.start; tick < measure.end; tick += score.metre.beat) grid.add(tick);
         const positions = [...grid].sort((a,b) => a-b);
         const playingNotes = new Set();
-        const firstEvent = measure.performance[0]?.event;
+        const ambiguous = Object.fromEntries(['lh','rh'].map(hand => {
+            const pitches = [...new Set(measure.groups[hand].flatMap(group => group.notes))];
+            return [hand,new Set(pitches.filter(pitch => pitches.some(other => other !== pitch && other % 12 === pitch % 12)))];
+        }));
         const rows = positions.slice(0,-1).map((tick,index) => {
             const end = positions[index+1];
             const segment = measure.performance.find(segment => tick >= segment.from && tick < segment.to);
-            const {event,from} = segment || {event:{rh:[],figures:[]}};
+            const event = segment?.event || {figures:[]};
             if (event.sectionInstructions) playingNotes.add(event.sectionInstructions);
             if (event.instructions) playingNotes.add(event.instructions);
             function handCell(hand) {
                 const groups=measure.groups[hand].filter(g=>g.tick<end&&g.end>tick).sort((a,b)=>a.tick-b.tick);
-                const ambiguous=new Set(groups.flatMap(g=>g.notes).filter((p,i,all)=>all.some(q=>q!==p&&q%12===p%12)));
-                const note=(p,explicit=false)=>explicit||hand==='lh'||ambiguous.has(p)||!event.rh.includes(p)?pitchLabel(p,key):M.pitchName(p,key);
                 const attrs=g=>'data-from="'+Math.max(tick,g.tick)+'" data-to="'+Math.min(end,g.end)+'"';
                 const hints=new Map();
                 for(const g of groups) if(g.technique) hints.set(g.technique,event.figures.find(f=>f.technique===g.technique)?.techniqueName||g.technique);
@@ -305,14 +311,12 @@ const ChordChart = (() => {
                         const held = chart.independent[hand].has(g.tick + ':' + g.end + ':' + pitch);
                         let strike = strikes.find(x => x.tick === g.tick && x.end === g.end && x.held === held && x.bass === Boolean(g.bassPart));
                         if (!strike) {
-                            strike = {tick:g.tick,end:g.end,held,bass:Boolean(g.bassPart),notes:[],fingers:[],labels:[],voicingLabels:[]};
+                            strike = {tick:g.tick,end:g.end,held,bass:Boolean(g.bassPart),notes:[],labels:[]};
                             strikes.push(strike);
                         }
                         strike.notes.push(pitch);
-                        strike.fingers.push(g.fingers?.[i]);
                         const label = g.noteLabels?.[i];
                         strike.labels.push(displaySpelling(label));
-                        strike.voicingLabels.push(g.voicingLabels ? label : undefined);
                     });
                 }
                 const held = g => g.held;
@@ -321,13 +325,17 @@ const ChordChart = (() => {
                 const complex = relevant.some(held) ||
                     attacks.some((g,i)=>attacks.some((h,j)=>i!==j&&g.tick===h.tick&&g.end!==h.end)) ||
                     attacks.some(g=>g.tick!==tick);
-                const compactPitch = p => hand === 'rh' && !ambiguous.has(p) &&
-                    (event.rh.includes(p) || (event.rh.length && p >= Math.min(...event.rh) && p <= Math.max(...event.rh)));
-                const displayNotes = group => group.notes.map((p,i) => {
-                    const spelling = group.voicingLabels[i];
-                    if (spelling && compactPitch(p)) return displaySpelling(spelling.replace(/-?\d+$/,''));
-                    return group.labels[i] || (compactPitch(p) ? M.pitchName(p,key) : note(p));
-                });
+                const displayNotes = group => group.notes.map((pitch,index) =>
+                    group.labels[index] || pitchLabel(pitch,key)).join(' ');
+                const strikeLabel = group => {
+                    const notes = group.notes.map((pitch,index) => {
+                        const full = group.labels[index] || pitchLabel(pitch,key);
+                        if (ambiguous[hand].has(pitch)) return esc(full);
+                        return esc(full.replace(/[₋₀-₉]+$/,'')) +
+                            '<span class="chart-octave">'+subscript(octave(pitch))+'</span>';
+                    });
+                    return notes.length > 1 ? '('+notes.join(' ')+')' : notes[0];
+                };
                 const subdivision=t=>{const part=(t%score.metre.beat)/score.metre.beat;return part===0?beatLabel(t,score.metre):part===.25?'e':part===.5?'&':part===.75?'a':part===1/3?'la':part===2/3?'li':String(Math.round(part*1000)/1000);};
                 let body;
                 if(complex) {
@@ -341,11 +349,11 @@ const ChordChart = (() => {
                         let lane=lanes.find(l=>l.end<=start);
                         if(!lane){lane={end:0,items:[],labels:[]};lanes.push(lane);}
                         lane.end=finish;
-                        const label=g.tick<tick?'':g.notes.length>1?'('+displayNotes(g).join('')+')':displayNotes(g)[0];
+                        const label=g.tick<tick?'':strikeLabel(g);
                         const sustained=held(g);
-                        if (label) lane.labels.push({start,label});
+                        if (label) lane.labels.push({start,label:displayNotes(g)});
                         lane.items.push('<span class="chart-group chart-text-strike" '+attrs(g)+' style="left:'+percent(start)+'%;width:'+(percent(finish)-percent(start))+'%" title="'+esc(g.notes.map((p,i)=>g.labels[i]||pitchLabel(p,key)).join(' '))+'">'+
-                            esc(label) +
+                            (label ? '<span>'+label+'</span>' : '') +
                             (sustained ? (g.end > end ? '<span class="chart-continuation" aria-label="continues">→</span>' :
                                 '<span class="chart-continuation" aria-label="held to release"></span>') : '')+'</span>');
                     }
@@ -358,19 +366,19 @@ const ChordChart = (() => {
                     if (width > 10 && !relevant.some(held)) {
                         body = '<div class="chart-wrapped-strikes">'+attacks.map(group =>
                             '<span class="chart-wrapped-strike"><span class="chart-group" '+attrs(group)+'>'+
-                            esc(group.notes.length > 1 ? '('+displayNotes(group).join('')+')' : displayNotes(group)[0])+
+                            strikeLabel(group)+
                             '</span><span class="chart-subdivision-label">'+esc(subdivision(group.tick))+'</span></span>'
                         ).join('')+'</div>'+hintLine;
                     } else {
                         body='<div class="chart-compact-figure" style="width:'+width+'em">'+lanes.map(l=>'<div class="chart-text-lane">'+l.items.join('')+'</div>').join('')+'<div class="chart-text-labels">'+labels.map(t=>'<span style="left:'+percent(t)+'%">'+esc(subdivision(t))+'</span>').join('')+'</div></div>'+hintLine;
                     }
                 } else {
-                    body=attacks.map(g=>'<span class="chart-group" '+attrs(g)+'>'+ esc(g.notes.length>1?'('+displayNotes(g).join('')+')':displayNotes(g)[0])+'</span>').join(' ')||'<span title="'+(groups.length?'Previous note continues':'No new strike')+'">–</span>';
+                    body=attacks.map(g=>'<span class="chart-group" '+attrs(g)+'>'+ strikeLabel(g)+'</span>').join(' ')||'<span title="'+(groups.length?'Previous note continues':'No new strike')+'">–</span>';
                 }
                 if (!complex && hand === 'rh' && attacks.length) {
                     body += '<div class="chart-subdivision-label">'+esc(subdivision(attacks[0].tick))+'</div>';
                 }
-                return '<td>'+((hand==='rh'||event.explicitLH)&&tick===from&&tick!==measure.start?'<div class="chart-voicing">'+esc(voicing(event,key,hand))+'</div>':'')+(!complex&&hints.size?hintLine:'')+'<div class="chart-rhythm'+(complex?' chart-rhythm-complex':'')+'">'+body+'</div></td>';
+                return '<td>'+(!complex&&hints.size?hintLine:'')+'<div class="chart-rhythm'+(complex?' chart-rhythm-complex':'')+'">'+body+'</div></td>';
             }
             const cues = pedal.filter(entry => entry.tick >= tick && entry.tick < end);
             const pedalRow = cues.length ? `<tr class="chart-pedal-cues" data-guidance-start="${tick}" data-guidance-end="${end}">
@@ -380,10 +388,12 @@ const ChordChart = (() => {
         const bassWarnings = (chart.bassWarnings || []).filter(({tick}) => tick >= measure.start && tick < measure.end)
             .map(({tick,name,pitch}) => `<p class="chart-playing-note">Beat ${esc(M.onsetLabel(tick,score.metre))} · Chart says
                 ${esc(name)}. Lowest sounding note is ${esc(pitchLabel(pitch,key))}.</p>`).join('');
-        return `<h4>Bar ${barIndex+1} guidance</h4>${bassWarnings}${down ? '<p class="chart-pedal-state">Pedal already down at the start of this bar</p>' : ''}<table><thead><tr><th scope="col">Beat</th>
-            <th scope="col">Left hand${firstEvent?.explicitLH ? `<div class="chart-voicing">${esc(voicing(firstEvent,key,'lh'))}</div>` : ''}</th><th scope="col">Right hand${firstEvent ? `<div class="chart-voicing">${esc(voicing(firstEvent,key))}</div>` : ''}</th></tr></thead><tbody>${rows}</tbody></table>
+        return `<h4>Bar ${barIndex+1} guidance</h4>
+            <label class="chart-octave-toggle"><input type="checkbox" data-guidance-octaves ${octaveNumbers ? 'checked' : ''}> Show octave numbers</label>
+            ${bassWarnings}${down ? '<p class="chart-pedal-state">Pedal already down at the start of this bar</p>' : ''}<table><thead><tr><th scope="col">Beat</th>
+            <th scope="col">Left hand</th><th scope="col">Right hand</th></tr></thead><tbody>${rows}</tbody></table>
             ${[...playingNotes].map(note => `<p class="chart-playing-note">${esc(note)}</p>`).join('')}`;
     }
 
-    return {formatEstimate,preferences,savePreferences,voicing,make,markup,prepareGuidance,guidance,customBasis};
+    return {formatEstimate,preferences,savePreferences,make,markup,prepareGuidance,guidance,customBasis};
 })();
