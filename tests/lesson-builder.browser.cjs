@@ -884,7 +884,7 @@ async function run() {
             lines => lines.flatMap((line,index) => line.hidden ? [] : [index]));
         const chartLines = chartNode.locator('.chart-line');
         assert(await chartLines.count() >= 6);
-        assert.deepEqual(await visibleLineIndices(),[0,1,2]);
+        assert.deepEqual(await visibleLineIndices(),[0,1,2,3]);
         const nextLine = chartLines.nth(2).locator('[data-chart-bar]').first();
         await nextLine.tap({position:{x:35,y:12}});
         assert.deepEqual(await visibleLineIndices(),[1,2,3,4]);
@@ -896,6 +896,33 @@ async function run() {
         assert.equal(await chartLines.nth(2).locator('[aria-current=true]').count(),1);
         await fullChart.uncheck();
         assert.deepEqual(await visibleLineIndices(),[1,2,3,4]);
+        const lineBar = row => chartLines.nth(row).locator('[data-chart-bar]').first();
+        await settings.locator('summary').click();
+        await lineBar(2).scrollIntoViewIfNeeded();
+        const singleBar = await lineBar(2).boundingBox();
+        await page.mouse.move(singleBar.x+singleBar.width*.3,singleBar.y+12);
+        await page.mouse.down();
+        await page.mouse.move(singleBar.x+singleBar.width*.7,singleBar.y+12,{steps:5});
+        await page.mouse.up();
+        assert.deepEqual(await visibleLineIndices(),[1,2,3,4]);
+        assert.equal(await chartNode.locator('[data-in-passage]').count(),1);
+        const dragHandleTo = async (handle,bar) => {
+            await bar.scrollIntoViewIfNeeded();
+            const from = await handle.boundingBox();
+            const to = await bar.boundingBox();
+            await page.mouse.move(from.x+from.width/2,from.y+from.height/2);
+            await page.mouse.down();
+            await page.mouse.move(to.x+to.width/2,to.y+to.height/2,{steps:5});
+            await page.mouse.up();
+        };
+        await dragHandleTo(endBar,lineBar(4));
+        const expectedEnd = await endBar.getAttribute('aria-label');
+        await dragHandleTo(startBar,lineBar(1));
+        assert.deepEqual(await visibleLineIndices(),[1,2,3,4]);
+        assert(await endBar.isVisible());
+        assert.equal(await endBar.getAttribute('aria-label'),expectedEnd);
+        assert.equal(await chartNode.locator('[data-in-passage]').first().getAttribute('data-chart-bar'),
+            await lineBar(1).getAttribute('data-chart-bar'));
         assert.deepEqual(errors,[]);
         console.log('Browser lesson builder regression passed.');
     } finally {

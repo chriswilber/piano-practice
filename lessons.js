@@ -4646,7 +4646,7 @@ const Studio = (() => {
         const paintKeyboard = keyboardPainter($('studioKeyboard'));
         let chart, measures, chartLines, guidanceBar, activeBar, activeChord;
         let score, slice, offset = 0, position = 0;
-        let drag, inspectedTick;
+        let drag, inspectedTick, selectionLine;
         state.activity ||= previewState ? 'demo' : 'play';
         state.handMode ||= 'both';
         state.phase = 'stopped';
@@ -4667,9 +4667,10 @@ const Studio = (() => {
         }
 
         function showChartContext(measure) {
-            const currentLine = chartLines.indexOf(measure.parentElement);
+            const currentLine = selectionLine ?? chartLines.indexOf(measure.parentElement);
+            const firstLine = Math.max(0,Math.min(currentLine-1,chartLines.length-4));
             chartLines.forEach((line,index) => {
-                line.hidden = !prefs.fullChart && (index < currentLine-1 || index > currentLine+2);
+                line.hidden = !prefs.fullChart && (index < firstLine || index >= firstLine+4);
             });
         }
 
@@ -4765,6 +4766,7 @@ const Studio = (() => {
                 chart = ChordChart.make(score,M.effectiveVariation(item,stage),stage.key);
                 chart.recall = Boolean(item.randomRecall);
                 chartNode.innerHTML = ChordChart.markup(chart,'group');
+                selectionLine = undefined;
                 chartLines = [...chartNode.children];
                 measures = [...chartNode.querySelectorAll('[data-chart-bar]')];
                 activeBar = activeChord = guidanceBar = undefined;
@@ -4783,7 +4785,8 @@ const Studio = (() => {
             }
             controls();
         }
-        function stop() {
+        function stop(keepSelectionView = false) {
+            if (!keepSelectionView) selectionLine = undefined;
             stopPractice();
             state.phase = 'stopped';
             position = 0;
@@ -4793,15 +4796,20 @@ const Studio = (() => {
                 paintRange(state.first,state.last);
                 offset = chart.measures[state.first].start;
                 paint(score,offset,false,offset);
+                showChartContext(activeBar);
                 controls();
             } else display();
         }
         const canSelect = () => state.phase !== 'running' && (previewState || !capture);
-        function selectRange(first,last) {
+        function selectRange(first,last,adjusting = false) {
             const top = chartNode.getBoundingClientRect().top;
+            // Moving either handle should keep both visible endpoints in the same chart window.
+            const keepSelectionView = adjusting && !prefs.fullChart &&
+                !measures[first].parentElement.hidden && !measures[last].parentElement.hidden;
+            if (keepSelectionView) selectionLine ??= chartLines.indexOf(activeBar.parentElement);
             state.first = first;
             state.last = last;
-            stop();
+            stop(keepSelectionView);
             const shift = chartNode.getBoundingClientRect().top - top;
             if (Math.abs(shift) > 1) window.scrollBy(0,shift);
         }
@@ -4809,8 +4817,10 @@ const Studio = (() => {
             if (!canSelect()) return;
             const index = Math.floor(tick/score.metre.bar);
             if (index < state.first || index > state.last) selectRange(index,index);
+            selectionLine = undefined;
             inspectedTick = tick;
             paint(score,tick,false,0,true);
+            showChartContext(activeBar);
         }
         function inspectChartBeat(index,clientX) {
             const {left,width} = measures[index].getBoundingClientRect();
@@ -4865,7 +4875,7 @@ const Studio = (() => {
                 if (drag?.pointer !== event.pointerId) return;
                 const {range,anchor,edge,x} = drag;
                 drag = undefined;
-                if (range) selectRange(...range);
+                if (range) selectRange(...range,true);
                 else if (!edge) inspectChartBeat(anchor,x);
             };
             chartNode.onlostpointercapture = () => {
@@ -4885,7 +4895,7 @@ const Studio = (() => {
                     const next = event.key === 'Home' ? 0 : event.key === 'End' ? measures.length-1 :
                         Math.max(0,Math.min(index+step,measures.length-1));
                     selectRange(edge === 'start' ? Math.min(next,state.last) : state.first,
-                        edge === 'end' ? Math.max(next,state.first) : state.last);
+                        edge === 'end' ? Math.max(next,state.first) : state.last,true);
                     chartNode.querySelector('[data-range-edge="'+edge+'"]').focus({preventScroll:true});
                 } else if (!edge && ['Enter',' '].includes(event.key)) {
                     event.preventDefault();
@@ -4975,7 +4985,8 @@ const Studio = (() => {
                 }
                 if (command === 'resume' && !previewState && capture?.recorder?.state === 'paused') capture.recorder.resume();
                 if (!['demo','start','resume','record'].includes(command)) return;
-                inspectedTick = undefined;
+                inspectedTick = selectionLine = undefined;
+                if (activeBar) showChartContext(activeBar);
                 if (command !== 'resume') state.activity = command === 'demo' ? 'demo' : 'play';
                 if (command === 'resume' && transport) { state.phase = 'running'; controls(); await transport.start(); return; }
                 const resume = command === 'resume';
