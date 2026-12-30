@@ -48,7 +48,10 @@ async function run() {
                     {id:'off-grid',hand:'RH',mode:'add',offset:5,ticks:19,notes:[7],metadata:{comment:'Keep this'}}]},
                 {...Music.copy(plain),ticks:576,figures:[{id:'over-line',hand:'LH',mode:'add',offset:389,ticks:17,notes:[0]}]}
             ];
-            bundle.lessons.push(template,placements);
+            const inspection = {...Music.copy(template),id:'test-beat-inspection',name:'Beat inspection fixture'};
+            const inspectionPart = inspection.variations[0].sections[0];
+            inspectionPart.events.push(...Array.from({length:20},() => Music.copy(fill)));
+            bundle.lessons.push(template,placements,inspection);
             const music = ContentLibrary.merge(data.music,ContentLibrary.inspect(bundle,data.music),false);
             const history = [{id:'past-practice',sections:[{duration:10}],sectionAudio:['data:audio/wav;base64,UklGRg=='],
                 stageResults:[{completed:2}],notes:['Preserve this note.']}];
@@ -729,7 +732,10 @@ async function run() {
         assert.equal(await settings.locator('[data-field=lh], [data-field=rh], [data-field=mode]').count(),0);
         const toggleRow = settings.locator('.playback-toggles');
         assert.deepEqual((await toggleRow.locator('label').allTextContents()).map(label => label.trim()),
-            ['Metronome','Subdivisions','Sustain pedal','Hints','Show octave numbers','How to play this bar','Show keyboard']);
+            ['Metronome','Subdivisions','Sustain pedal','Hints','Show octave numbers','How to play this bar','Show keyboard','Show full chord chart']);
+        const fullChart = toggleRow.getByRole('checkbox',{name:'Show full chord chart'});
+        assert.equal(await fullChart.isChecked(),false);
+        await fullChart.check();
         const volumeRow = settings.locator('.playback-toggles + .studio-grid');
         const pianoSlider = volumeRow.getByRole('slider',{name:'Piano volume'});
         const clickSlider = volumeRow.getByRole('slider',{name:'Metronome volume'});
@@ -794,6 +800,16 @@ async function run() {
         assert(await practice.locator('#studioKeyboard').isVisible());
         await guidanceToggle.check();
         assert.doesNotMatch(await practice.locator('#studioGuidance').textContent(),/Bar \d+ guidance|Pedal already down/);
+        const firstBarBox = await bars.first().boundingBox();
+        await bars.first().tap({position:{x:Math.round(firstBarBox.width*.35),y:12}});
+        assert.equal(await chartNode.locator('[data-in-passage]').count(),totalBars);
+        const practiceGuidance = practice.locator('#studioGuidance');
+        assert.equal(await practiceGuidance.locator('tr.is-active th').textContent(),'2');
+        assert(await practiceGuidance.getByRole('button',{name:'Inspect beat 2',exact:true}).first().getAttribute('aria-pressed') === 'true');
+        const litKeys = practice.locator('#studioKeyboard [data-playing]');
+        assert(await litKeys.count());
+        await practiceGuidance.getByRole('button',{name:'Inspect beat 1',exact:true}).first().click();
+        assert.equal(await practiceGuidance.locator('tr.is-active th').textContent(),'1');
         const octaves = toggleRow.getByRole('checkbox',{name:'Show octave numbers'});
         await octaves.uncheck();
         assert.equal(await page.evaluate(() => localStorage.getItem('piano-studio:guidance-octaves')),'off');
@@ -842,6 +858,44 @@ async function run() {
         await practice.locator('[data-action=stop]').click();
         await page.locator('#sectionPlayback audio').waitFor();
         assert.match(await page.locator('#sectionPlayback audio').getAttribute('src'),/^data:audio/);
+        await fullChart.uncheck();
+        await page.evaluate(() => go('Lesson library'));
+        await page.locator('.library-list article').filter({hasText:'Beat inspection fixture'})
+            .getByRole('button',{name:'Practise',exact:true}).click();
+        await page.getByRole('button',{name:'Discard and start new',exact:true}).click();
+        const subdivision = practiceGuidance.getByRole('button',{name:'Inspect beat 4e',exact:true}).first();
+        const inspectionBar = chartNode.locator('[data-chart-bar="1"]');
+        const inspectionBarBox = await inspectionBar.boundingBox();
+        await inspectionBar.tap({position:{x:Math.round(inspectionBarBox.width*.8),y:12}});
+        await subdivision.tap();
+        assert.equal(await subdivision.getAttribute('aria-pressed'),'true');
+        assert.equal(await practiceGuidance.locator('tr.is-active th').textContent(),'4');
+        const expectedKeys = await page.evaluate(tick => {
+            const {studio:{lesson,rhythms}} = active.sections[0];
+            const score = Music.resolve(active.stageResults[0].settings,lesson,rhythms);
+            return [...new Set(Music.soundingHits(score)
+                .filter(hit => hit.tick <= tick && tick < (hit.soundEnd ?? hit.end))
+                .flatMap(hit => hit.notes))].sort((a,b) => a-b);
+        },Number(await subdivision.getAttribute('data-inspect-tick')));
+        assert(expectedKeys.length);
+        assert.deepEqual(await litKeys.evaluateAll(keys => keys.map(key=>Number(key.dataset.previewPitch)).sort((a,b)=>a-b)),expectedKeys);
+        await page.setViewportSize({width:1024,height:768});
+        const visibleLineIndices = () => chartNode.locator('.chart-line').evaluateAll(
+            lines => lines.flatMap((line,index) => line.hidden ? [] : [index]));
+        const chartLines = chartNode.locator('.chart-line');
+        assert(await chartLines.count() >= 6);
+        assert.deepEqual(await visibleLineIndices(),[0,1,2]);
+        const nextLine = chartLines.nth(2).locator('[data-chart-bar]').first();
+        await nextLine.tap({position:{x:35,y:12}});
+        assert.deepEqual(await visibleLineIndices(),[1,2,3,4]);
+        assert.equal(await chartLines.nth(2).locator('[aria-current=true]').count(),1);
+        assert.equal(await chartNode.locator('[data-in-passage]').count(),await bars.count());
+        await settings.locator('summary').click();
+        await fullChart.check();
+        assert.equal((await visibleLineIndices()).length,await chartLines.count());
+        assert.equal(await chartLines.nth(2).locator('[aria-current=true]').count(),1);
+        await fullChart.uncheck();
+        assert.deepEqual(await visibleLineIndices(),[1,2,3,4]);
         assert.deepEqual(errors,[]);
         console.log('Browser lesson builder regression passed.');
     } finally {

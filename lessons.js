@@ -4548,7 +4548,7 @@ const Studio = (() => {
 
     function lessonDisplay(item) {
         const preferences = ChordChart.preferences();
-        if (item.assistanceDefault === 'chart') return {mode:'chart',hints:false};
+        if (item.assistanceDefault === 'chart') return {...preferences,mode:'chart',hints:false,guidance:false};
         if (item.assistanceDefault === 'playalong') return {...preferences,mode:'playalong',guidance:false};
         if (item.assistanceDefault === 'no-hints') return {...preferences,hints:false};
         return preferences;
@@ -4595,6 +4595,7 @@ const Studio = (() => {
                     ${ChordChart.octaveToggle()}
                     ${check('showGuidance','How to play this bar',display.guidance ?? (display.mode === 'guided'))}
                     ${check('showKeyboard','Show keyboard',display.mode !== 'chart')}
+                    ${check('fullChart','Show full chord chart',Boolean(display.fullChart))}
                 </div>
                 <div class="studio-grid">${PianoInstrument.volumeControls()}</div>
                 <div class="studio-grid">
@@ -4643,9 +4644,9 @@ const Studio = (() => {
         const guidanceDetails = $('studioGuideDetails');
         const keyboardPanel = $('studioKeyboardPanel');
         const paintKeyboard = keyboardPainter($('studioKeyboard'));
-        let chart, measures, guidanceBar, activeBar, activeChord;
+        let chart, measures, chartLines, guidanceBar, activeBar, activeChord;
         let score, slice, offset = 0, position = 0;
-        let drag;
+        let drag, inspectedTick;
         state.activity ||= previewState ? 'demo' : 'play';
         state.handMode ||= 'both';
         state.phase = 'stopped';
@@ -4665,7 +4666,14 @@ const Studio = (() => {
             }
         }
 
-        function paint(score, position, done, musicFrom = 0) {
+        function showChartContext(measure) {
+            const currentLine = chartLines.indexOf(measure.parentElement);
+            chartLines.forEach((line,index) => {
+                line.hidden = !prefs.fullChart && (index < currentLine-1 || index > currentLine+2);
+            });
+        }
+
+        function paint(score, position, done, musicFrom = 0, inspecting = false) {
             const target = stage.completion === 'reps' ? stage.reps + ' cycles' : timeText(stage.minutes*60);
             if (!score.ticks) {
                 status.hidden = false;
@@ -4685,6 +4693,7 @@ const Studio = (() => {
                 activeBar?.removeAttribute('data-beat');
                 measure.setAttribute('aria-current','true');
                 activeBar = measure;
+                showChartContext(measure);
             }
             if (chord !== activeChord) {
                 activeChord?.classList.remove('is-active');
@@ -4698,17 +4707,21 @@ const Studio = (() => {
             measure.style.setProperty('--beat-width',100*beat/bar+'%');
             const local = tick-offset;
             const sounding = !done && !countIn && state.phase !== 'stopped' && slice;
-            paintKeyboard(sounding || score,sounding ? local : -1,prefs.pedal !== false);
+            paintKeyboard(inspecting ? score : sounding || score,inspecting ? tick : sounding ? local : -1,prefs.pedal !== false);
             if (!showGuidance()) return;
             if (guidanceBar !== barIndex) {
                 guidanceBar = barIndex;
                 if (!chart.measures[0].groups) ChordChart.prepareGuidance(chart);
-                guidanceNode.innerHTML = ChordChart.guidance(chart,barIndex,prefs.pedal !== false,false);
+                guidanceNode.innerHTML = ChordChart.guidance(chart,barIndex,prefs.pedal !== false,false,true);
             }
             guidanceNode.querySelectorAll('[data-guidance-start]').forEach(row => row.classList.toggle(
                 'is-active',!countIn && Number(row.dataset.guidanceStart) <= tick && tick < Number(row.dataset.guidanceEnd)));
             guidanceNode.querySelectorAll('[data-from]').forEach(group => group.classList.toggle(
                 'is-active',!countIn && Number(group.dataset.from) <= tick && tick < Number(group.dataset.to)));
+            guidanceNode.querySelectorAll('[data-inspect-tick]').forEach(button => {
+                const selected = String(inspecting && Number(button.dataset.inspectTick) === tick);
+                if (button.getAttribute('aria-pressed') !== selected) button.setAttribute('aria-pressed',selected);
+            });
         }
 
         function applyDisplay() {
@@ -4732,26 +4745,27 @@ const Studio = (() => {
                 const name = el.dataset.field;
                 el.disabled = name === 'handMode' ? running || paused :
                     ['completed','confirmed'].includes(name) ? state.activity === 'demo' || running || paused || (chart && (state.first !== 0 || state.last !== measures.length-1)) :
-                    ['showKeyboard','showGuidance','chartHints','pedalGuidance'].includes(name) ? false : running || (paused && !['tempo','clickTempo','repetitions','loop'].includes(name));
+                    ['showKeyboard','showGuidance','chartHints','pedalGuidance','fullChart'].includes(name) ? false : running || (paused && !['tempo','clickTempo','repetitions','loop'].includes(name));
             });
             chartNode?.querySelectorAll('[data-range-edge]').forEach(handle => {
                 handle.disabled = running || Boolean(!previewState && capture);
             });
             if (!previewState && capture) host.querySelectorAll('[data-field]').forEach(el => {
-                if (!['showKeyboard','showGuidance','chartHints','pedalGuidance'].includes(el.dataset.field)) el.disabled = true;
+                if (!['showKeyboard','showGuidance','chartHints','pedalGuidance','fullChart'].includes(el.dataset.field)) el.disabled = true;
             });
         }
         state.refreshControls = controls;
         function display(reset = true) {
             if (reset) {
                 position = 0;
-                slice = undefined;
+                slice = inspectedTick = undefined;
             }
             score = scoreFor();
             if (chartNode) {
                 chart = ChordChart.make(score,M.effectiveVariation(item,stage),stage.key);
                 chart.recall = Boolean(item.randomRecall);
                 chartNode.innerHTML = ChordChart.markup(chart,'group');
+                chartLines = [...chartNode.children];
                 measures = [...chartNode.querySelectorAll('[data-chart-bar]')];
                 activeBar = activeChord = guidanceBar = undefined;
                 state.first = Math.min(state.first,measures.length-1);
@@ -4774,7 +4788,7 @@ const Studio = (() => {
             state.phase = 'stopped';
             position = 0;
             state.result.position = null;
-            slice = undefined;
+            slice = inspectedTick = undefined;
             if (chart) {
                 paintRange(state.first,state.last);
                 offset = chart.measures[state.first].start;
@@ -4790,6 +4804,20 @@ const Studio = (() => {
             stop();
             const shift = chartNode.getBoundingClientRect().top - top;
             if (Math.abs(shift) > 1) window.scrollBy(0,shift);
+        }
+        function inspectTick(tick) {
+            if (!canSelect()) return;
+            const index = Math.floor(tick/score.metre.bar);
+            if (index < state.first || index > state.last) selectRange(index,index);
+            inspectedTick = tick;
+            paint(score,tick,false,0,true);
+        }
+        function inspectChartBeat(index,clientX) {
+            const {left,width} = measures[index].getBoundingClientRect();
+            const {bar,beat} = score.metre;
+            const measure = chart.measures[index];
+            const within = Math.min(measure.end-measure.start-.001,Math.max(0,(clientX-left)/width*bar));
+            inspectTick(measure.start+Math.floor(within/beat)*beat);
         }
         function rangeTo(index) {
             if (drag.edge === 'start') return [Math.min(index,state.last),state.last];
@@ -4819,23 +4847,26 @@ const Studio = (() => {
                     event.target.closest('[data-technique-ref]')) return;
                 event.preventDefault();
                 const anchor = Number(bar.dataset.chartBar);
-                drag = {pointer:event.pointerId,anchor,edge:event.target.closest('[data-range-edge]')?.dataset.rangeEdge};
-                drag.range = rangeTo(anchor);
+                drag = {pointer:event.pointerId,anchor,x:event.clientX,y:event.clientY,
+                    edge:event.target.closest('[data-range-edge]')?.dataset.rangeEdge};
                 chartNode.setPointerCapture(event.pointerId);
-                paintRange(...drag.range);
             };
             chartNode.onpointermove = event => {
                 if (drag?.pointer !== event.pointerId) return;
                 const bar = document.elementFromPoint(event.clientX,event.clientY)?.closest('[data-chart-bar]');
                 if (!bar || !chartNode.contains(bar)) return;
-                drag.range = rangeTo(Number(bar.dataset.chartBar));
+                const index = Number(bar.dataset.chartBar);
+                if (!drag.range && index === drag.anchor &&
+                    Math.hypot(event.clientX-drag.x,event.clientY-drag.y) < 8) return;
+                drag.range = rangeTo(index);
                 paintRange(...drag.range);
             };
             chartNode.onpointerup = event => {
                 if (drag?.pointer !== event.pointerId) return;
-                const {range} = drag;
+                const {range,anchor,edge,x} = drag;
                 drag = undefined;
-                selectRange(...range);
+                if (range) selectRange(...range);
+                else if (!edge) inspectChartBeat(anchor,x);
             };
             chartNode.onlostpointercapture = () => {
                 if (!drag) return;
@@ -4858,12 +4889,17 @@ const Studio = (() => {
                     chartNode.querySelector('[data-range-edge="'+edge+'"]').focus({preventScroll:true});
                 } else if (!edge && ['Enter',' '].includes(event.key)) {
                     event.preventDefault();
-                    selectRange(index,index);
+                    inspectTick(chart.measures[index].start);
                     measures[index].focus({preventScroll:true});
                 }
             };
         }
-        if(guidanceNode) guidanceNode.onclick=e=>{const ref=e.target.closest('[data-technique-ref]');if(ref)openTechnique(ref.dataset.techniqueRef);};
+        if (guidanceNode) guidanceNode.onclick = event => {
+            const ref = event.target.closest('[data-technique-ref]');
+            const timing = event.target.closest('[data-inspect-tick]');
+            if (ref) openTechnique(ref.dataset.techniqueRef);
+            else if (timing) inspectTick(Number(timing.dataset.inspectTick));
+        };
         if (!previewState && state.result.position > 0) {
             position = state.result.position;
             state.phase = 'paused';
@@ -4878,6 +4914,12 @@ const Studio = (() => {
             try {
                 if (name === 'completed') { state.result.completed = Math.max(0,Math.floor(value)||0); return; }
                 if (name === 'confirmed') { state.result.confirmed = value; return; }
+                if (name === 'fullChart') {
+                    prefs.fullChart = value;
+                    ChordChart.savePreferences({...ChordChart.preferences(),fullChart:value});
+                    if (activeBar) showChartContext(activeBar);
+                    return;
+                }
                 if (['showKeyboard','showGuidance','chartHints','pedalGuidance'].includes(name)) {
                     if (name === 'showKeyboard') {
                         prefs.guidance = showGuidance();
@@ -4888,7 +4930,8 @@ const Studio = (() => {
                     if (!item.assistanceDefault) ChordChart.savePreferences(prefs);
                     applyDisplay();
                     guidanceBar = undefined;
-                    if (chart) paint(score,offset+(slice?.ticks ? Math.max(0,position)%slice.ticks : 0),false,offset);
+                    if (inspectedTick !== undefined) inspectTick(inspectedTick);
+                    else if (chart) paint(score,offset+(slice?.ticks ? Math.max(0,position)%slice.ticks : 0),false,offset);
                     return;
                 }
                 if (['tempo','clickTempo'].includes(name)) M.need(M.number(value,30,240),'Choose a tempo between 30 and 240 BPM.');
@@ -4932,6 +4975,7 @@ const Studio = (() => {
                 }
                 if (command === 'resume' && !previewState && capture?.recorder?.state === 'paused') capture.recorder.resume();
                 if (!['demo','start','resume','record'].includes(command)) return;
+                inspectedTick = undefined;
                 if (command !== 'resume') state.activity = command === 'demo' ? 'demo' : 'play';
                 if (command === 'resume' && transport) { state.phase = 'running'; controls(); await transport.start(); return; }
                 const resume = command === 'resume';

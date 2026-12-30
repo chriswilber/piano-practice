@@ -295,4 +295,22 @@
 .practice-range-edge[data-range-edge="start"] { left:0; }
 .practice-range-edge[data-range-edge="end"] { right:0; }
 
-#studioGuideDetails { overflow-anchor:none; }
+#studioChart, #studioGuideDetails { overflow-anchor:none; }
+
+#studioPlayer .chart-inspect {
+    margin:0;
+    padding:0 .2em;
+    min-width:1.25em;
+    border-radius:.2em;
+    background:transparent;
+    color:inherit;
+    line-height:inherit;
+    text-decoration:underline dotted;
+    text-underline-offset:.15em;
+}
+#studioPlayer .chart-text-labels .chart-inspect { position:absolute; }
+#studioPlayer .chart-inspect[aria-pressed="true"] {
+    background:#d5e9ff;
+    color:#174779;
+    outline:1px solid #3785db;
+}

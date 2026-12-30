@@ -19,7 +19,7 @@ const ChordChart = (() => {
         try {
             const saved = JSON.parse(localStorage.getItem(preferenceKey));
             return {mode:['guided','playalong','chart'].includes(saved?.mode) ? saved.mode : 'guided',
-                hints:saved?.hints !== false,pedal:saved?.pedal !== false,guidance:saved?.guidance};
+                hints:saved?.hints !== false,pedal:saved?.pedal !== false,guidance:saved?.guidance,fullChart:saved?.fullChart === true};
         } catch { return {mode:'guided',hints:true}; }
     }
 
@@ -278,13 +278,16 @@ const ChordChart = (() => {
         chart.independent = independent;
     }
 
-    function guidance(chart, barIndex, showPedal = true, showHeader = true) {
+    function guidance(chart, barIndex, showPedal = true, showHeader = true, inspectable = false) {
         const {score,key} = chart;
         const measure = chart.measures[barIndex];
         const pedalColumn = showPedal && Boolean(score.pedal?.length || score.initialPedalDown);
         const pedal = showPedal ? (score.pedal || []).filter(entry => entry.tick >= measure.start && entry.tick < measure.end) : [];
         const pedalIndices = new Map(pedal.map((entry,index) => [entry,index]));
         const down = showPedal && M.pedalDownBefore(score,measure.start);
+        const timingLabel = (tick,label,attrs = '') => inspectable ?
+            `<button type="button" class="chart-inspect" data-inspect-tick="${tick}" aria-label="Inspect beat ${esc(M.onsetLabel(tick,score.metre))}" aria-pressed="false" ${attrs}>${esc(label)}</button>` :
+            attrs ? `<span ${attrs}>${esc(label)}</span>` : esc(label);
         const grid = new Set([measure.start,measure.end,...measure.performance.map(segment => segment.from)]);
         for (let tick = measure.start; tick < measure.end; tick += score.metre.beat) grid.add(tick);
         const positions = [...grid].sort((a,b) => a-b);
@@ -368,16 +371,16 @@ const ChordChart = (() => {
                         body = '<div class="chart-wrapped-strikes">'+attacks.map(group =>
                             '<span class="chart-wrapped-strike"><span class="chart-group" '+attrs(group)+'>'+
                             strikeLabel(group)+
-                            '</span><span class="chart-subdivision-label">'+esc(subdivision(group.tick))+'</span></span>'
+                            '</span><span class="chart-subdivision-label">'+timingLabel(group.tick,subdivision(group.tick))+'</span></span>'
                         ).join('')+'</div>'+hintLine;
                     } else {
-                        body='<div class="chart-compact-figure" style="width:'+width+'em">'+lanes.map(l=>'<div class="chart-text-lane">'+l.items.join('')+'</div>').join('')+'<div class="chart-text-labels">'+labels.map(t=>'<span style="left:'+percent(t)+'%">'+esc(subdivision(t))+'</span>').join('')+'</div></div>'+hintLine;
+                        body='<div class="chart-compact-figure" style="width:'+width+'em">'+lanes.map(l=>'<div class="chart-text-lane">'+l.items.join('')+'</div>').join('')+'<div class="chart-text-labels">'+labels.map(t=>timingLabel(t,subdivision(t),'style="left:'+percent(t)+'%"')).join('')+'</div></div>'+hintLine;
                     }
                 } else {
                     body=attacks.map(g=>'<span class="chart-group" '+attrs(g)+'>'+ strikeLabel(g)+'</span>').join(' ')||'<span title="'+(groups.length?'Previous note continues':'No new strike')+'">–</span>';
                 }
                 if (!complex && hand === 'rh' && attacks.length) {
-                    body += '<div class="chart-subdivision-label">'+esc(subdivision(attacks[0].tick))+'</div>';
+                    body += '<div class="chart-subdivision-label">'+timingLabel(attacks[0].tick,subdivision(attacks[0].tick))+'</div>';
                 }
                 return '<td>'+(!complex&&hints.size?hintLine:'')+'<div class="chart-rhythm'+(complex?' chart-rhythm-complex':'')+'">'+body+'</div></td>';
             }
@@ -388,7 +391,7 @@ const ChordChart = (() => {
                     aria-label="${esc(onset)} · Pedal ${entry.action}" title="${esc(onset)} · Pedal ${entry.action}">
                     <strong aria-hidden="true">${entry.action === 'up' ? '↑' : '↓'}</strong><small aria-hidden="true">${esc(onset)}</small></span>`;
             }).join('')}</div></td>` : '';
-            return `<tr data-guidance-start="${tick}" data-guidance-end="${end}"><th scope="row">${esc(beatLabel(tick,score.metre))}</th>${handCell('lh')}${handCell('rh')}${pedalCell}</tr>`;
+            return `<tr data-guidance-start="${tick}" data-guidance-end="${end}"><th scope="row">${timingLabel(tick,beatLabel(tick,score.metre))}</th>${handCell('lh')}${handCell('rh')}${pedalCell}</tr>`;
         }).join('');
         const bassWarnings = (chart.bassWarnings || []).filter(({tick}) => tick >= measure.start && tick < measure.end)
             .map(({tick,name,pitch}) => `<p class="chart-playing-note">Beat ${esc(M.onsetLabel(tick,score.metre))} · Chart says
