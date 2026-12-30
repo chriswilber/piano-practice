@@ -331,3 +331,17 @@
 }
 #studioGuidance thead tr { height:var(--guide-heading-height); }
 #studioGuidance tbody tr { height:var(--beat-row-height); }
+
+#studioChart [data-inspected-onset]::before {
+    content:attr(data-inspected-onset);
+    position:absolute;
+    z-index:1;
+    inset-block-start:0;
+    inset-inline-end:.15rem;
+    padding:0 .22em;
+    border-radius:.2em;
+    background:#d5e9ff;
+    color:#174779;
+    font-size:.75em;
+    pointer-events:none;
+}

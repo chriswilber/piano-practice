@@ -4674,6 +4674,20 @@ const Studio = (() => {
             });
         }
 
+        function inspectionSlots(beatStart) {
+            const {beat,subdivision} = score.metre;
+            const parts = subdivision === 3 ? 3 : 4;
+            const slots = Array.from({length:parts+1},(_,index) => beatStart+index*beat/parts);
+            if (parts === 4) {
+                for (const fraction of [1/3,2/3]) {
+                    const tick = beatStart + fraction*beat;
+                    if (chart.rhythm.hits.some(hit => hit.tick === tick)) slots.push(tick);
+                }
+                slots.sort((left,right) => left-right);
+            }
+            return slots;
+        }
+
         function paint(score, position, done, musicFrom = 0, inspecting = false) {
             const target = stage.completion === 'reps' ? stage.reps + ' cycles' : timeText(stage.minutes*60);
             if (!score.ticks) {
@@ -4692,6 +4706,7 @@ const Studio = (() => {
             if (activeBar !== measure) {
                 activeBar?.removeAttribute('aria-current');
                 activeBar?.removeAttribute('data-beat');
+                activeBar?.removeAttribute('data-inspected-onset');
                 measure.setAttribute('aria-current','true');
                 activeBar = measure;
                 showChartContext(measure);
@@ -4704,8 +4719,17 @@ const Studio = (() => {
             const within = tick - chart.measures[barIndex].start;
             const beatStart = Math.floor(within/beat)*beat;
             measure.toggleAttribute('data-beat',!countIn);
-            measure.style.setProperty('--beat-start',100*beatStart/bar+'%');
-            measure.style.setProperty('--beat-width',100*beat/bar+'%');
+            if (inspecting) {
+                const next = inspectionSlots(tick-within+beatStart).find(slot => slot > tick) ?? tick-within+beatStart+beat;
+                const width = Math.min(next,chart.measures[barIndex].end)-tick;
+                measure.style.setProperty('--beat-start',100*within/bar+'%');
+                measure.style.setProperty('--beat-width',100*width/bar+'%');
+                measure.dataset.inspectedOnset = M.onsetLabel(tick,score.metre);
+            } else {
+                measure.removeAttribute('data-inspected-onset');
+                measure.style.setProperty('--beat-start',100*beatStart/bar+'%');
+                measure.style.setProperty('--beat-width',100*beat/bar+'%');
+            }
             const local = tick-offset;
             const sounding = !done && !countIn && state.phase !== 'stopped' && slice;
             paintKeyboard(inspecting ? score : sounding || score,inspecting ? tick : sounding ? local : -1,prefs.pedal !== false);
@@ -4837,12 +4861,14 @@ const Studio = (() => {
             paint(score,tick,false,0,true);
             showChartContext(activeBar);
         }
-        function inspectChartBeat(index,clientX) {
+        function inspectChartPosition(index,clientX) {
             const {left,width} = measures[index].getBoundingClientRect();
             const {bar,beat} = score.metre;
             const measure = chart.measures[index];
             const within = Math.min(measure.end-measure.start-.001,Math.max(0,(clientX-left)/width*bar));
-            inspectTick(measure.start+Math.floor(within/beat)*beat);
+            const position = measure.start+within;
+            const slots = inspectionSlots(measure.start+Math.floor(within/beat)*beat);
+            inspectTick(slots.findLast(tick => tick <= position));
         }
         function rangeTo(index) {
             if (drag.edge === 'start') return [Math.min(index,state.last),state.last];
@@ -4891,7 +4917,7 @@ const Studio = (() => {
                 const {range,anchor,edge,x} = drag;
                 drag = undefined;
                 if (range) selectRange(...range,true);
-                else if (!edge) inspectChartBeat(anchor,x);
+                else if (!edge) inspectChartPosition(anchor,x);
             };
             chartNode.onlostpointercapture = () => {
                 if (!drag) return;

@@ -801,11 +801,17 @@ async function run() {
         await guidanceToggle.check();
         assert.doesNotMatch(await practice.locator('#studioGuidance').textContent(),/Bar \d+ guidance|Pedal already down/);
         const firstBarBox = await bars.first().boundingBox();
-        await bars.first().tap({position:{x:Math.round(firstBarBox.width*.35),y:12}});
+        await bars.first().tap({position:{x:Math.round(firstBarBox.width*9/32),y:12}});
         assert.equal(await chartNode.locator('[data-in-passage]').count(),totalBars);
         const practiceGuidance = practice.locator('#studioGuidance');
         assert.equal(await practiceGuidance.locator('tr.is-active th').textContent(),'2');
         assert(await practiceGuidance.getByRole('button',{name:'Inspect beat 2',exact:true}).first().getAttribute('aria-pressed') === 'true');
+        const straightOnsets = ['1','1e','1&','1a','2','2e','2&','2a','3','3e','3&','3a','4','4e','4&','4a'];
+        for (const [index,onset] of straightOnsets.entries()) {
+            await bars.first().tap({position:{x:Math.round(firstBarBox.width*(index+.5)/16),y:12}});
+            assert.equal(await bars.first().getAttribute('data-inspected-onset'),onset);
+        }
+        await practiceGuidance.getByRole('button',{name:'Inspect beat 1',exact:true}).first().click();
         const litKeys = practice.locator('#studioKeyboard [data-playing]');
         assert(await litKeys.count());
         await practiceGuidance.getByRole('button',{name:'Inspect beat 1',exact:true}).first().click();
@@ -931,6 +937,16 @@ async function run() {
         assert.equal(await endBar.getAttribute('aria-label'),expectedEnd);
         assert.equal(await chartNode.locator('[data-in-passage]').first().getAttribute('data-chart-bar'),
             await lineBar(1).getAttribute('data-chart-bar'));
+        await page.evaluate(() => go('Lesson library'));
+        await page.locator('.library-list article').filter({hasText:'Flowing chords in 6/8'})
+            .getByRole('button',{name:'Practise',exact:true}).click();
+        await page.getByRole('button',{name:'Discard and start new',exact:true}).click();
+        const compoundBar = bars.first();
+        const compoundWidth = (await compoundBar.boundingBox()).width;
+        for (const [index,onset] of ['1','1la','1li','2','2la','2li'].entries()) {
+            await compoundBar.tap({position:{x:Math.round(compoundWidth*(index+.5)/6),y:12}});
+            assert.equal(await compoundBar.getAttribute('data-inspected-onset'),onset);
+        }
         assert.deepEqual(errors,[]);
         console.log('Browser lesson builder regression passed.');
     } finally {
