@@ -885,8 +885,16 @@ async function run() {
         const chartLines = chartNode.locator('.chart-line');
         assert(await chartLines.count() >= 6);
         assert.deepEqual(await visibleLineIndices(),[0,1,2,3]);
+        const practiceGeometry = () => practice.evaluate(root => {
+            const chart = root.querySelector('#studioChart').getBoundingClientRect();
+            const keyboard = root.querySelector('#studioKeyboard').getBoundingClientRect();
+            const guide = root.querySelector('#studioGuidance').getBoundingClientRect();
+            return [chart.height,keyboard.top-chart.top,guide.height];
+        });
+        const initialGeometry = await practiceGeometry();
         const nextLine = chartLines.nth(2).locator('[data-chart-bar]').first();
         await nextLine.tap({position:{x:35,y:12}});
+        assert.deepEqual(await practiceGeometry(),initialGeometry);
         assert.deepEqual(await visibleLineIndices(),[1,2,3,4]);
         assert.equal(await chartLines.nth(2).locator('[aria-current=true]').count(),1);
         assert.equal(await chartNode.locator('[data-in-passage]').count(),await bars.count());

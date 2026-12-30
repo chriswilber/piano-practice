@@ -314,3 +314,20 @@
     color:#174779;
     outline:1px solid #3785db;
 }
+
+/* Practice reserves space for two lines of chords and two lines of hints. */
+#studioChart .chart-measure { grid-template-rows:var(--chart-ending-height,0px) 4rem 2.3em; }
+#studioChart.hide-hints .chart-measure { grid-template-rows:var(--chart-ending-height,0px) 4rem 0; }
+#studioChart:has(.chart-ending-mark) { --chart-ending-height:1.05rem; }
+#studioChart .chart-ending { min-height:0; line-height:1.1; }
+#studioChart .chart-symbols, #studioChart .chart-hints { overflow:auto; touch-action:none; }
+#studioChart .chart-hints { line-height:1.25; }
+
+#studioGuidance {
+    --beat-row-height:calc(3.7em + .54rem + 1px);
+    --guide-heading-height:calc(1.35em + .54rem + 1px);
+    block-size:calc(var(--guide-heading-height) + var(--guide-beats,4) * var(--beat-row-height));
+    overflow:auto;
+}
+#studioGuidance thead tr { height:var(--guide-heading-height); }
+#studioGuidance tbody tr { height:var(--beat-row-height); }

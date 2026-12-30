@@ -4644,7 +4644,7 @@ const Studio = (() => {
         const guidanceDetails = $('studioGuideDetails');
         const keyboardPanel = $('studioKeyboardPanel');
         const paintKeyboard = keyboardPainter($('studioKeyboard'));
-        let chart, measures, chartLines, guidanceBar, activeBar, activeChord;
+        let chart, measures, chartLines, guidanceBar, activeGuidanceRow, activeBar, activeChord;
         let score, slice, offset = 0, position = 0;
         let drag, inspectedTick, selectionLine;
         state.activity ||= previewState ? 'demo' : 'play';
@@ -4712,11 +4712,25 @@ const Studio = (() => {
             if (!showGuidance()) return;
             if (guidanceBar !== barIndex) {
                 guidanceBar = barIndex;
+                guidanceNode.scrollTop = 0;
                 if (!chart.measures[0].groups) ChordChart.prepareGuidance(chart);
                 guidanceNode.innerHTML = ChordChart.guidance(chart,barIndex,prefs.pedal !== false,false,true);
             }
-            guidanceNode.querySelectorAll('[data-guidance-start]').forEach(row => row.classList.toggle(
-                'is-active',!countIn && Number(row.dataset.guidanceStart) <= tick && tick < Number(row.dataset.guidanceEnd)));
+            let currentRow;
+            guidanceNode.querySelectorAll('[data-guidance-start]').forEach(row => {
+                const current = !countIn && Number(row.dataset.guidanceStart) <= tick && tick < Number(row.dataset.guidanceEnd);
+                row.classList.toggle('is-active',current);
+                if (current) currentRow = row;
+            });
+            if (currentRow !== activeGuidanceRow) {
+                activeGuidanceRow = currentRow;
+                if (currentRow) {
+                    const viewport = guidanceNode.getBoundingClientRect();
+                    const row = currentRow.getBoundingClientRect();
+                    if (row.top < viewport.top) guidanceNode.scrollTop += row.top-viewport.top;
+                    else if (row.bottom > viewport.bottom) guidanceNode.scrollTop += Math.min(row.top-viewport.top,row.bottom-viewport.bottom);
+                }
+            }
             guidanceNode.querySelectorAll('[data-from]').forEach(group => group.classList.toggle(
                 'is-active',!countIn && Number(group.dataset.from) <= tick && tick < Number(group.dataset.to)));
             guidanceNode.querySelectorAll('[data-inspect-tick]').forEach(button => {
@@ -4767,6 +4781,7 @@ const Studio = (() => {
                 chart.recall = Boolean(item.randomRecall);
                 chartNode.innerHTML = ChordChart.markup(chart,'group');
                 selectionLine = undefined;
+                guidanceNode.style.setProperty('--guide-beats',score.metre.bar/score.metre.beat);
                 chartLines = [...chartNode.children];
                 measures = [...chartNode.querySelectorAll('[data-chart-bar]')];
                 activeBar = activeChord = guidanceBar = undefined;
