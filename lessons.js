@@ -2444,7 +2444,7 @@ const Studio = (() => {
         </details>${builderKeyboard()}`;
     }
 
-    function builderKeyboard() {
+    function builderKeyboard(id = 'builderKeyboard') {
         const white = [], black = [];
         for (let pitch = 21; pitch <= 108; pitch++) {
             const pitchClass = pitch % 12;
@@ -2456,12 +2456,55 @@ const Studio = (() => {
                 white.push(`<span class="preview-white-key" ${attributes}>${pitchClass === 0 ? `<small>${name}</small>` : ''}</span>`);
             }
         }
-        return `<div id="builderKeyboard" class="preview-keyboard">
-            <div class="preview-keys" role="img" aria-label="88-key piano, A0 to C8. Blue keys show notes sounding in preview.">
+        return `<div id="${id}" class="preview-keyboard">
+            <div class="preview-keys" role="img" aria-label="88-key piano, A0 to C8. Blue keys show notes sounding in the arrangement.">
                 ${white.join('')}${black.join('')}
             </div>
             <div class="preview-pedal" data-preview-pedal>Pedal up</div>
         </div>`;
+    }
+
+    function keyboardPainter(keyboard) {
+        const keys = new Map(Array.from(keyboard?.querySelectorAll('[data-preview-pitch]') || [],
+            key => [Number(key.dataset.previewPitch),key]));
+        const pedal = keyboard?.querySelector('[data-preview-pedal]');
+        let lit = new Map();
+        let previousScore, notes;
+        return (score,tick,showPedal = true) => {
+            if (!pedal) return;
+            const playing = new Map();
+            if (tick >= 0) {
+
+                const strikeTicks = .085 / score.secondsPerTick;
+                if (score !== previousScore) {
+                    notes = M.soundingHits(score);
+                    previousScore = score;
+                }
+                for (const hit of notes) {
+                    if (hit.tick > tick) break;
+                    if ((hit.soundEnd ?? hit.end) <= tick) continue;
+                    const state = tick >= hit.end ? 'sustained' :
+                        tick - hit.tick < strikeTicks ? 'struck' : 'pressed';
+                    for (const pitch of hit.notes) {
+                        const current = playing.get(pitch);
+                        if (!current || state === 'struck' || (state === 'pressed' && current === 'sustained'))
+                            playing.set(pitch,state);
+                    }
+                }
+            }
+            for (const pitch of lit.keys()) if (!playing.has(pitch)) {
+                keys.get(pitch)?.removeAttribute('data-playing');
+            }
+            for (const [pitch,state] of playing) if (lit.get(pitch) !== state) {
+                keys.get(pitch)?.setAttribute('data-playing',state);
+            }
+            lit = playing;
+            const down = tick >= 0 && M.pedalDownBefore(score,Math.floor(tick)+1);
+            pedal.hidden = !showPedal;
+            const label = down ? 'Pedal down' : 'Pedal up';
+            if (pedal.textContent !== label) pedal.textContent = label;
+            pedal.toggleAttribute('data-pedal-down',down);
+        };
     }
 
     function selectEditorBar(bar) {
@@ -3184,16 +3227,16 @@ const Studio = (() => {
         }
     }
 
-    function passageTimeline(id,practice = false) {
-        return `<div id="${id}" role="group" aria-label="${practice ? 'Practice passage' : 'Preview passage'}">
+    function passageTimeline(id) {
+        return `<div id="${id}" role="group" aria-label="Preview passage">
             <div class="demo-range-labels">
                 <span>Start <span data-demo-start-label></span></span>
                 <span>End <span data-demo-end-label></span></span>
             </div>
             <div class="demo-range">
-                <input type="range" data-demo-start ${practice ? 'data-field="first" aria-label="Start bar"' : 'aria-label="Preview start"'} min="0" step="1" value="0">
-                <input type="range" data-demo-seek aria-label="Playback position" min="0" step="${practice ? 'any' : '1'}" value="0">
-                <input type="range" data-demo-end ${practice ? 'data-field="last" aria-label="End bar"' : 'aria-label="Preview end"'} min="0" step="1">
+                <input type="range" data-demo-start aria-label="Preview start" min="0" step="1" value="0">
+                <input type="range" data-demo-seek aria-label="Playback position" min="0" step="1" value="0">
+                <input type="range" data-demo-end aria-label="Preview end" min="0" step="1">
             </div>
         </div>`;
     }
@@ -3268,11 +3311,7 @@ const Studio = (() => {
         const range = rangeStart.parentElement;
         const loop = panel.querySelector('[data-demo-loop]');
         const status = panel.querySelector('[data-audition-status]');
-        const keyboard = $('builderKeyboard');
-        const keys = new Map(Array.from(keyboard?.querySelectorAll('[data-preview-pitch]') || [],
-            key => [Number(key.dataset.previewPitch),key]));
-        const pedal = keyboard?.querySelector('[data-preview-pedal]');
-        let lit = new Map();
+        const paintKeyboard = keyboardPainter($('builderKeyboard'));
         for (const control of panel.querySelectorAll('input')) control.disabled = false;
         let audition;
         const count = chart.score.countTicks;
@@ -3336,37 +3375,6 @@ const Studio = (() => {
             }
         }
 
-        function paintKeyboard(tick) {
-            if (!pedal) return;
-            const playing = new Map();
-            if (tick >= 0) {
-                notes ||= M.soundingHits(chart.score);
-                const strikeTicks = .085 / chart.score.secondsPerTick;
-                for (const hit of notes) {
-                    if (hit.tick > tick) break;
-                    if ((hit.soundEnd ?? hit.end) <= tick) continue;
-                    const state = tick >= hit.end ? 'sustained' :
-                        tick - hit.tick < strikeTicks ? 'struck' : 'pressed';
-                    for (const pitch of hit.notes) {
-                        const current = playing.get(pitch);
-                        if (!current || state === 'struck' || (state === 'pressed' && current === 'sustained'))
-                            playing.set(pitch,state);
-                    }
-                }
-            }
-            for (const pitch of lit.keys()) if (!playing.has(pitch)) {
-                keys.get(pitch)?.removeAttribute('data-playing');
-            }
-            for (const [pitch,state] of playing) if (lit.get(pitch) !== state) {
-                keys.get(pitch)?.setAttribute('data-playing',state);
-            }
-            lit = playing;
-            const down = tick >= 0 && M.pedalDownBefore(chart.score,tick+1);
-            const label = down ? 'Pedal down' : 'Pedal up';
-            if (pedal.textContent !== label) pedal.textContent = label;
-            pedal.toggleAttribute('data-pedal-down',down);
-        }
-
         function clearHighlight() {
             $('editorChartBody')?.querySelectorAll('.chart-symbol.is-active').forEach(symbol => symbol.classList.remove('is-active'));
         }
@@ -3387,7 +3395,7 @@ const Studio = (() => {
             stopAudition();
             stopScrub();
             clearHighlight();
-            paintKeyboard(-1);
+            paintKeyboard(chart.score,-1);
             let chartTop;
             if (followStart) {
                 chartTop = followBuilderBar(chart,Math.floor(from/chart.score.metre.bar));
@@ -3417,7 +3425,7 @@ const Studio = (() => {
         function paint(offset,live = false) {
             clearHighlight();
             const tick = Math.floor(offset);
-            paintKeyboard(tick);
+            paintKeyboard(chart.score,tick);
             if (!chord && editor.demoRange) editor.demoRange.tick = tick;
             const index = Math.floor(tick/chart.score.metre.bar);
             const chartTop = followBuilderBar(chart,index);
@@ -3457,7 +3465,7 @@ const Studio = (() => {
                     }
                     if (here < 0) {
                         status.textContent = 'Count-in';
-                        paintKeyboard(-1);
+                        paintKeyboard(chart.score,-1);
                         return;
                     }
                     paint(from+here%slice.ticks,true);
@@ -4176,7 +4184,7 @@ const Studio = (() => {
         const stage = {id:'sample',name:item.name,variation:'sample',key:'C',mode:'authored',tempo:60,count:0,
             completion:'reps',reps:1,retries:0};
         previewStage(lesson,stage,[item],item.hand.toLowerCase());
-        $('studioPreview').querySelector('[data-action="start"]').click();
+        $('studioPreview').querySelector('[data-action="demo"]').click();
     }
 
     function createTransport({score,stage,sound,click,subdivide,loop,initial,restartAtBar,resumeHolds,clickMetre,clickTempo,update,played,report}) {
@@ -4573,20 +4581,11 @@ const Studio = (() => {
         const targetTempo = M.number(item.targetTempo,30,240) ? item.targetTempo : null;
         const tempoInput = input('tempo','Tempo (BPM)',stage.tempo,'number',
             'min="30" max="240"' + (targetTempo ? ' aria-describedby="studioTargetTempo"' : ''));
-        const transportControls = `<div class="row">${button('Play','start')}${previewState ? '' : button('● Play & record','record')}
+        const transportControls = `<div class="row">${item.type === 'unstructured' ? '' : button('Demo','demo')}${button('Play','start')}${previewState ? '' : button('Play & record','record')}
             ${button('Pause','pause',true)}${button('Stop','stop',true)}</div>`;
         return `<article id="studioPlayer"><h3>${esc(item.name)} · ${esc(prescribed.name)}</h3>
             ${!previewState && active?.studioPlan?.instructions ? `<p>${esc(active.studioPlan.instructions)}</p>` : ''}
             ${item.reference ? `<p><a href="${esc(item.reference)}" target="_blank" rel="noopener noreferrer">Open lesson reference</a></p>` : ''}
-            ${item.type !== 'unstructured' ? `
-                ${variation?.objective || variation?.considerations ? `<details><summary>Variation notes</summary>
-                    ${[variation.objective,variation.considerations].filter(Boolean).map(note => `<p>${formatVoicings(note)}</p>`).join('')}
-                </details>` : ''}
-                <div id="studioChart" class="chart-lines" aria-label="Practice chord chart"></div>
-                ${passageTimeline('practiceTimeline',true)}` : ''}
-            ${item.type !== 'unstructured' ? sel('activity','Activity',[['play','Play'],['demo','Demo']],state.activity) : ''}
-            ${transportControls}
-            <p id="studioPosition" role="status"></p>
             ${item.type !== 'unstructured' ? `<details id="studioPlaybackSettings"><summary>Playback settings</summary>
                 <div class="row playback-toggles">
                     ${check('click','Metronome',state.click)}
@@ -4594,6 +4593,7 @@ const Studio = (() => {
                     ${item.variations.some(v => v.sections.some(part => part.pedalActions?.length || part.events.some(event => event.pedalActions?.length)))
                         ? check('pedalGuidance','Sustain pedal',display.pedal !== false) : ''}
                     ${check('chartHints','Hints',display.hints)}
+                    ${ChordChart.octaveToggle()}
                 </div>
                 <div class="studio-grid">${PianoInstrument.volumeControls()}</div>
                 <div class="studio-grid">
@@ -4613,29 +4613,24 @@ const Studio = (() => {
                 ${PianoInstrument.volumeControls(false)}
                 ${check('subdivide','Click subdivisions',state.subdivide)}
                 </div></details>`}
+            ${item.type !== 'unstructured' ? `
+                ${variation?.objective || variation?.considerations ? `<details><summary>Variation notes</summary>
+                    ${[variation.objective,variation.considerations].filter(Boolean).map(note => `<p>${formatVoicings(note)}</p>`).join('')}
+                </details>` : ''}
+                <div id="studioChart" class="chart-lines" aria-label="Practice chord chart"></div>
+                ` : ''}
+            ${transportControls}
+            <p id="studioPosition" role="status" hidden></p>
+            ${item.type !== 'unstructured' ? `<div id="studioKeyboardPanel">${builderKeyboard('studioKeyboard')}</div>` : ''}
             ${item.type !== 'unstructured' ? `<details id="studioGuideDetails" ${state.guidanceOpen === false ? '' : 'open'}>
                     <summary>How to play this bar</summary>
-                    <div id="studioBar"></div><div id="studioGuidance" class="chart-guidance"></div>
+                    <div id="studioGuidance" class="chart-guidance"></div>
                 </details>` : ''}
             ${previewState ? '' : `<div class="studio-grid">${input('completed','Cycles I completed',state.result.completed,'number','min="0" step="1"')}
                 ${check('confirmed','I completed this stage successfully',state.result.confirmed)}</div>`}
             <p id="studioPlayerMessage" role="status"></p>
 
             </article>`;
-    }
-
-    function paintBeatIndicator(score, position) {
-        const container = $('studioBar');
-        const {bar,beat} = score.metre;
-        if (!container.firstElementChild) {
-            const labels = Array.from({length:bar/beat},(_,i) => `<span>${i+1}</span>`).join('');
-            container.innerHTML = `<div class="studio-bar-beats" style="grid-template-columns:repeat(${bar/beat},1fr)">${labels}</div>
-                <div class="studio-bar-track"><span class="studio-beat-marker" aria-hidden="true"></span></div>`;
-        }
-        const within = ((position % bar) + bar) % bar;
-        const selected = Math.floor(within / beat);
-        [...container.firstElementChild.children].forEach((label,i) => label.classList.toggle('studio-beat-active',i === selected));
-        container.lastElementChild.firstElementChild.style.left = within/bar*100 + '%';
     }
 
     function connectPlayer(previewState) {
@@ -4651,11 +4646,11 @@ const Studio = (() => {
         const chartNode = $('studioChart');
         const guidanceNode = $('studioGuidance'), status = $('studioPosition');
         const guidanceDetails = $('studioGuideDetails');
-        const timeline = $('practiceTimeline');
-        const playhead = timeline?.querySelector('[data-demo-seek]');
+        const keyboardPanel = $('studioKeyboardPanel');
+        const paintKeyboard = keyboardPainter($('studioKeyboard'));
         let chart, measures, guidanceBar, activeBar, activeChord;
         let score, slice, offset = 0, position = 0;
-        let scrub, startAtPlayhead = false, partialBarEnd;
+        let drag;
         state.activity ||= previewState ? 'demo' : 'play';
         state.handMode ||= 'both';
         state.phase = 'stopped';
@@ -4668,23 +4663,19 @@ const Studio = (() => {
         };
 
         function paintRange(first,last) {
-            const start = field('first'), end = field('last');
-            start.value = first;
-            end.value = last+1;
-            const from = 'Bar '+(first+1), to = 'Bar '+(last+1);
-            start.setAttribute('aria-valuetext',from);
-            end.setAttribute('aria-valuetext',to);
-            timeline.querySelector('[data-demo-start-label]').textContent = from;
-            timeline.querySelector('[data-demo-end-label]').textContent = to;
-            const rail = playhead.parentElement;
-            rail.style.setProperty('--range-start',100*first/measures.length+'%');
-            rail.style.setProperty('--range-end',100*(last+1)/measures.length+'%');
             paintPassage(chartNode,chart.measures,chart.measures[first].start,chart.measures[last].end,score.metre.bar);
+            for (const kind of ['start','end']) {
+                const index = kind === 'start' ? first : last;
+                const handle = chartNode.querySelector('[data-range-edge="'+kind+'"]');
+                measures[index].append(handle);
+                handle.setAttribute('aria-label',(kind === 'start' ? 'Start' : 'End')+' bar '+(index+1));
+            }
         }
 
         function paint(score, position, done, musicFrom = 0) {
             const target = stage.completion === 'reps' ? stage.reps + ' cycles' : timeText(stage.minutes*60);
             if (!score.ticks) {
+                status.hidden = false;
                 status.textContent = done ? 'Practice time complete. Assess your stage below.' :
                     'Practice time: ' + timeText(Math.max(0,position)) + ' / ' + target;
                 return;
@@ -4693,16 +4684,12 @@ const Studio = (() => {
             const countIn = position < musicFrom;
             const tick = Math.min(score.ticks-.001,Math.max(musicFrom,position-(done ? .001 : 0)));
             const barIndex = Math.floor(tick/bar);
-            const playheadBar = chart.measures[barIndex];
-            playhead.value = barIndex+(tick-playheadBar.start)/(playheadBar.end-playheadBar.start);
-            const playheadLabel = 'Bar '+(barIndex+1)+' · Beat '+M.onsetLabel(Math.floor(tick)-playheadBar.start,score.metre);
-            if (playhead.getAttribute('aria-valuetext') !== playheadLabel)
-                playhead.setAttribute('aria-valuetext',playheadLabel);
             const chordIndex = chart.measures[barIndex].segments.findLast(segment => tick >= segment.from && tick < segment.to)?.index;
             const measure = measures[barIndex];
             const chord = measure.querySelector('[data-chart-chord="' + chordIndex + '"]');
             if (activeBar !== measure) {
                 activeBar?.removeAttribute('aria-current');
+                activeBar?.removeAttribute('data-beat');
                 measure.setAttribute('aria-current','true');
                 activeBar = measure;
             }
@@ -4711,22 +4698,23 @@ const Studio = (() => {
                 chord?.classList.add('is-active');
                 activeChord = chord;
             }
-            const indicator = countIn ? position-musicFrom : tick;
-            const number = Math.floor(((indicator % bar + bar) % bar) / beat)+1;
-            if (prefs.mode !== 'chart') paintBeatIndicator(score,indicator);
-            const nextChord = chordIndex === undefined ?
-                score.harmonies.find(harmony => harmony.start > tick) : score.harmonies[(chordIndex+1)%score.harmonies.length];
-            const next = score.harmonies.length > 1 && nextChord ? ' · Next ' + nextChord.name : '';
-            const text = done ? 'Playback complete.' :
-                countIn ? 'Count-in · beat ' + number :
-                    'Cycle ' + (Math.floor(Math.max(0,position-(done ? .001 : 0))/score.ticks)+1) +
-                    ' · Bar ' + (barIndex+1) + ' · Beat ' + number + next + ' · Target ' + target;
+            const within = tick - chart.measures[barIndex].start;
+            const beatStart = Math.floor(within/beat)*beat;
+            measure.toggleAttribute('data-beat',!countIn && prefs.mode !== 'chart');
+            measure.style.setProperty('--beat-start',100*beatStart/bar+'%');
+            measure.style.setProperty('--beat-width',100*beat/bar+'%');
+            const text = countIn ? 'Count-in · beat ' + (Math.floor(((position-musicFrom)%bar+bar)%bar/beat)+1) :
+                done ? 'Playback complete.' : '';
+            status.hidden = !text;
             if (status.textContent !== text) status.textContent = text;
+            const local = tick-offset;
+            const sounding = !done && !countIn && state.phase !== 'stopped' && slice;
+            paintKeyboard(sounding || score,sounding ? local : -1,prefs.pedal !== false);
             if (prefs.mode !== 'guided') return;
             if (guidanceBar !== barIndex) {
                 guidanceBar = barIndex;
                 if (!chart.measures[0].groups) ChordChart.prepareGuidance(chart);
-                guidanceNode.innerHTML = ChordChart.guidance(chart,barIndex,prefs.pedal !== false);
+                guidanceNode.innerHTML = ChordChart.guidance(chart,barIndex,prefs.pedal !== false,false);
             }
             guidanceNode.querySelectorAll('[data-guidance-start]').forEach(row => row.classList.toggle(
                 'is-active',!countIn && Number(row.dataset.guidanceStart) <= tick && tick < Number(row.dataset.guidanceEnd)));
@@ -4737,9 +4725,8 @@ const Studio = (() => {
         function applyDisplay() {
             if (!chartNode) return;
             chartNode.classList.toggle('hide-hints',!prefs.hints);
-            guidanceDetails.hidden = status.hidden = prefs.mode === 'chart';
-            guidanceDetails.querySelector('summary').textContent = prefs.mode === 'playalong' ? 'Beat guide' : 'How to play this bar';
-            guidanceNode.hidden = prefs.mode !== 'guided';
+            guidanceDetails.hidden = prefs.mode !== 'guided';
+            keyboardPanel.hidden = prefs.mode === 'chart';
         }
 
 
@@ -4747,20 +4734,20 @@ const Studio = (() => {
             const running = state.phase === 'running', paused = state.phase === 'paused';
             const pending = !previewState && capture && !['recording','paused'].includes(capture.recorder?.state);
             action('start').disabled = running || paused || Boolean(!previewState && capture);
-            action('start').textContent = state.activity === 'demo' ? 'Start demo' : 'Play';
+            if (action('demo')) action('demo').disabled = action('start').disabled;
             action('pause').textContent = paused ? 'Continue' : 'Pause';
             action('pause').disabled = Boolean(pending) || (!running && !paused);
             action('stop').disabled = Boolean(pending) || (!running && !paused);
-            if (action('record')) action('record').disabled = running || paused || Boolean(capture) || state.activity === 'demo';
+            if (action('record')) action('record').disabled = running || paused || Boolean(capture);
             host.querySelectorAll('[data-field]').forEach(el => {
                 const name = el.dataset.field;
-                el.disabled = ['activity','handMode'].includes(name) ? running || paused :
+                el.disabled = name === 'handMode' ? running || paused :
                     ['completed','confirmed'].includes(name) ? state.activity === 'demo' || running || paused || (chart && (state.first !== 0 || state.last !== measures.length-1)) :
-                    ['chartMode','chartHints','pedalGuidance'].includes(name) ? false : running || (paused && !['tempo','clickTempo','first','last','repetitions','loop'].includes(name));
+                    ['chartMode','chartHints','pedalGuidance'].includes(name) ? false : running || (paused && !['tempo','clickTempo','repetitions','loop'].includes(name));
             });
-            if (field('handMode')) field('handMode').closest('label').hidden = state.activity === 'demo';
-            if (playhead) playhead.disabled = Boolean(!previewState && capture);
-            if (previewState && field('activity')) field('activity').disabled = true;
+            chartNode?.querySelectorAll('[data-range-edge]').forEach(handle => {
+                handle.disabled = running || Boolean(!previewState && capture);
+            });
             if (!previewState && capture) host.querySelectorAll('[data-field]').forEach(el => {
                 if (!['chartMode','chartHints','pedalGuidance'].includes(el.dataset.field)) el.disabled = true;
             });
@@ -4769,20 +4756,20 @@ const Studio = (() => {
         function display(reset = true) {
             if (reset) {
                 position = 0;
-                scrub = undefined;
-                startAtPlayhead = false;
-                partialBarEnd = undefined;
+                slice = undefined;
             }
             score = scoreFor();
             if (chartNode) {
                 chart = ChordChart.make(score,M.effectiveVariation(item,stage),stage.key);
                 chart.recall = Boolean(item.randomRecall);
-                chartNode.innerHTML = ChordChart.markup(chart,true);
+                chartNode.innerHTML = ChordChart.markup(chart,'group');
                 measures = [...chartNode.querySelectorAll('[data-chart-bar]')];
                 activeBar = activeChord = guidanceBar = undefined;
                 state.first = Math.min(state.first,measures.length-1);
                 state.last = Math.max(state.first,Math.min(state.last ?? measures.length-1,measures.length-1));
-                field('first').max = field('last').max = playhead.max = measures.length;
+                measures[0].insertAdjacentHTML('beforeend',
+                    '<button type="button" class="practice-range-edge" data-range-edge="start">‹</button>'+
+                    '<button type="button" class="practice-range-edge" data-range-edge="end">›</button>');
                 paintRange(state.first,state.last);
                 offset = chart.measures[state.first].start;
                 if (!reset && state.phase === 'paused') {
@@ -4800,11 +4787,16 @@ const Studio = (() => {
             state.result.position = null;
             display();
         }
-        function inspect(measure) {
-            if (!measure || state.phase === 'running') return;
-            state.first = Number(measure.dataset.chartBar);
-            state.last = Math.max(state.first,state.last);
+        const canSelect = () => state.phase !== 'running' && (previewState || !capture);
+        function selectRange(first,last) {
+            state.first = first;
+            state.last = last;
             stop();
+        }
+        function rangeTo(index) {
+            if (drag.edge === 'start') return [Math.min(index,state.last),state.last];
+            if (drag.edge === 'end') return [state.first,Math.max(index,state.first)];
+            return [Math.min(drag.anchor,index),Math.max(drag.anchor,index)];
         }
         function openTechnique(id) {
             const technique=M.get(item.techniqueDefinitions || current().techniques || [],id);
@@ -4819,44 +4811,58 @@ const Studio = (() => {
             document.body.append(dialog);dialog.showModal();
         }
         if (chartNode) {
-            chartNode.onclick = e => {const ref=e.target.closest('[data-technique-ref]');if(ref){e.stopPropagation();openTechnique(ref.dataset.techniqueRef);return;}inspect(e.target.closest('[data-chart-bar]'));};
-            chartNode.onkeydown = e => { if (!e.target.closest('[data-technique-ref]') && ['Enter',' '].includes(e.key) && e.target.closest('[data-chart-bar]')) { e.preventDefault(); inspect(e.target.closest('[data-chart-bar]')); } };
-        }
-        if (timeline) timeline.oninput = event => {
-            const name = event.target.dataset.field;
-            if (!['first','last'].includes(name) || event.target.disabled) return;
-            const first = Math.min(Number(field('first').value),measures.length-1);
-            const last = Math.max(0,Number(field('last').value)-1);
-            paintRange(name === 'first' ? Math.min(first,last) : first,
-                name === 'last' ? Math.max(first,last) : last);
-        };
-        if (playhead) {
-            playhead.oninput = () => {
-                if (playhead.disabled) return;
-                const value = Number(playhead.value);
-                const end = chart.measures[state.last].end;
-                const length = end-offset;
-                if (!scrub) {
-                    const resume = state.phase === 'running';
-                    stopPractice();
-                    if (resume) { state.phase = 'paused'; controls(); }
-                    const cycleStart = state.phase === 'paused' ? Math.floor(Math.max(0,position)/length)*length : 0;
-                    scrub = {resume,cycleStart};
-                }
-                const index = Math.min(state.last,Math.max(state.first,Math.floor(value)));
-                const measure = chart.measures[index];
-                const within = Math.max(0,Math.round((value-index)*(measure.end-measure.start)));
-                const tick = Math.min(end-1,measure.end-1,measure.start+within);
-                position = scrub.cycleStart+tick-offset;
-                startAtPlayhead = position > 0;
-                partialBarEnd = tick > measure.start && measure.end-measure.start === score.metre.bar
-                    ? scrub.cycleStart+measure.end-offset : undefined;
-                paint(score,tick,false,offset);
+            chartNode.onclick = event => {
+                const ref = event.target.closest('[data-technique-ref]');
+                if (ref) openTechnique(ref.dataset.techniqueRef);
             };
-            playhead.onchange = playhead.onpointercancel = () => {
-                const resume = scrub?.resume;
-                scrub = undefined;
-                if (resume) action('pause').click();
+            chartNode.onpointerdown = event => {
+                const bar = event.target.closest('[data-chart-bar]');
+                if (!bar || !event.isPrimary || event.button !== 0 || !canSelect() ||
+                    event.target.closest('[data-technique-ref]')) return;
+                event.preventDefault();
+                const anchor = Number(bar.dataset.chartBar);
+                drag = {pointer:event.pointerId,anchor,edge:event.target.closest('[data-range-edge]')?.dataset.rangeEdge};
+                drag.range = rangeTo(anchor);
+                chartNode.setPointerCapture(event.pointerId);
+                paintRange(...drag.range);
+            };
+            chartNode.onpointermove = event => {
+                if (drag?.pointer !== event.pointerId) return;
+                const bar = document.elementFromPoint(event.clientX,event.clientY)?.closest('[data-chart-bar]');
+                if (!bar || !chartNode.contains(bar)) return;
+                drag.range = rangeTo(Number(bar.dataset.chartBar));
+                paintRange(...drag.range);
+            };
+            chartNode.onpointerup = event => {
+                if (drag?.pointer !== event.pointerId) return;
+                const {range} = drag;
+                drag = undefined;
+                selectRange(...range);
+            };
+            chartNode.onlostpointercapture = () => {
+                if (!drag) return;
+                drag = undefined;
+                paintRange(state.first,state.last);
+            };
+            chartNode.onkeydown = event => {
+                if (!canSelect() || event.target.closest('[data-technique-ref]')) return;
+                const bar = event.target.closest('[data-chart-bar]');
+                if (!bar) return;
+                const index = Number(bar.dataset.chartBar);
+                const edge = event.target.dataset.rangeEdge;
+                const step = {ArrowLeft:-1,ArrowRight:1}[event.key];
+                if (edge && (step || ['Home','End'].includes(event.key))) {
+                    event.preventDefault();
+                    const next = event.key === 'Home' ? 0 : event.key === 'End' ? measures.length-1 :
+                        Math.max(0,Math.min(index+step,measures.length-1));
+                    selectRange(edge === 'start' ? Math.min(next,state.last) : state.first,
+                        edge === 'end' ? Math.max(next,state.first) : state.last);
+                    chartNode.querySelector('[data-range-edge="'+edge+'"]').focus({preventScroll:true});
+                } else if (!edge && ['Enter',' '].includes(event.key)) {
+                    event.preventDefault();
+                    selectRange(index,index);
+                    measures[index].focus({preventScroll:true});
+                }
             };
         }
         if(guidanceNode) guidanceNode.onclick=e=>{const ref=e.target.closest('[data-technique-ref]');if(ref)openTechnique(ref.dataset.techniqueRef);};
@@ -4880,14 +4886,9 @@ const Studio = (() => {
                     if (chart) paint(score,offset+(slice?.ticks ? Math.max(0,position)%slice.ticks : 0),false,offset);
                     return;
                 }
-                if (['first','last'].includes(name)) {
-                    state.first = Number(field('first').value);
-                    state.last = Number(field('last').value)-1;
-                    stop(); return;
-                }
                 if (['tempo','clickTempo'].includes(name)) M.need(M.number(value,30,240),'Choose a tempo between 30 and 240 BPM.');
                 if (name === 'repetitions') M.need(Number.isInteger(value) && value >= 0,'Enter a non-negative repetition count.');
-                if (['activity','handMode','repetitions','loop','click','subdivide','timedClick','clickMetre','clickTempo'].includes(name)) state[name] = value;
+                if (['handMode','repetitions','loop','click','subdivide','timedClick','clickMetre','clickTempo'].includes(name)) state[name] = value;
                 else {
                     if (['variation','rh','lh'].includes(name)) {
                         state.overrides ||= {};
@@ -4928,7 +4929,8 @@ const Studio = (() => {
                     if (!await recordSection()) { controls(); return; }
                 }
                 if (command === 'resume' && !previewState && capture?.recorder?.state === 'paused') capture.recorder.resume();
-                if (!['start','resume','record'].includes(command)) return;
+                if (!['demo','start','resume','record'].includes(command)) return;
+                if (command !== 'resume') state.activity = command === 'demo' ? 'demo' : 'play';
                 if (command === 'resume' && transport) { state.phase = 'running'; controls(); await transport.start(); return; }
                 const resume = command === 'resume';
                 score = scoreFor();
@@ -4941,8 +4943,7 @@ const Studio = (() => {
                 const demo = state.activity === 'demo';
                 const sound = demo ? state.rhythmHand || 'both' : state.handMode === 'lh-user' ? 'rh' : state.handMode === 'rh-user' ? 'lh' : 'metronome';
                 const prescription = score.ticks && (state.repetitions || !full || demo) ? {...stage,completion:'reps',reps:state.repetitions || 1} : stage;
-                const initial = resume || (startAtPlayhead && command === 'start') ? position : undefined;
-                if (initial === undefined) partialBarEnd = undefined;
+                const initial = resume ? position : undefined;
                 if (!demo) {
                     state.result.prescribed = M.copy(prescribed);
                     state.result.achievedTempo = stage.tempo;
@@ -4962,13 +4963,8 @@ const Studio = (() => {
                         if (demo) state.result.demoSeconds = (state.result.demoSeconds || 0)+seconds;
                         else state.result.activeSeconds += seconds;
                         position = p; state.result.position = p;
-                        let passes = fullBars.reduce((sum,end) => sum + Math.max(0,
+                        const passes = fullBars.reduce((sum,end) => sum + Math.max(0,
                             Math.floor((p-end)/slice.ticks)-Math.max(-1,Math.floor((previous-end)/slice.ticks))),0);
-                        // A seek into a bar earns time played, but does not complete that bar.
-                        if (previous < partialBarEnd && p >= partialBarEnd) {
-                            passes = Math.max(0,passes-1);
-                            partialBarEnd = undefined;
-                        }
                         if (passes) {
                             active.activityBars = (active.activityBars || 0)+passes;
                             Persistence.observe();
@@ -4982,8 +4978,6 @@ const Studio = (() => {
                         } else paint(score,p,done,musicFrom);
                         if (done) {
                             state.phase = 'stopped';
-                            startAtPlayhead = false;
-                            partialBarEnd = undefined;
                             if (!previewState && capture) stopSectionRecording();
                             controls();
                         }

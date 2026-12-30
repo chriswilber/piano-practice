@@ -231,7 +231,7 @@ const ChordChart = (() => {
             const startsEnding = measure.number || (line.length === 0 && measure.ending);
             const label = 'Bar ' + (index+1) + ', ' + measure.segments.map(({harmony}) => harmony.repeat ? 'repeat '+harmony.name : harmony.name).join(', ');
             line.push(`<div class="chart-measure" ${interactive ?
-                `role="button" tabindex="0" data-chart-bar="${index}" aria-label="${esc(label)}"` : ''}>
+                `role="${interactive === 'group' ? 'group' : 'button'}" tabindex="0" data-chart-bar="${index}" aria-label="${esc(label)}"` : ''}>
                 <div class="chart-ending ${measure.ending ? 'chart-ending-mark' : ''} ${startsEnding ? 'chart-ending-start' : ''}">${startsEnding ? measure.ending + '.' : ''}</div>
                 <div class="chart-symbols" style="grid-template-columns:${chordGrid}">
                     ${columns.map(({segments}) => !segments ? '<span aria-hidden="true"></span>' :
@@ -278,7 +278,7 @@ const ChordChart = (() => {
         chart.independent = independent;
     }
 
-    function guidance(chart, barIndex, showPedal = true) {
+    function guidance(chart, barIndex, showPedal = true, showHeader = true) {
         const {score,key} = chart;
         const measure = chart.measures[barIndex];
         const pedal = showPedal ? (score.pedal || []).filter(entry => entry.tick >= measure.start && entry.tick < measure.end) : [];
@@ -388,12 +388,15 @@ const ChordChart = (() => {
         const bassWarnings = (chart.bassWarnings || []).filter(({tick}) => tick >= measure.start && tick < measure.end)
             .map(({tick,name,pitch}) => `<p class="chart-playing-note">Beat ${esc(M.onsetLabel(tick,score.metre))} · Chart says
                 ${esc(name)}. Lowest sounding note is ${esc(pitchLabel(pitch,key))}.</p>`).join('');
-        return `<h4>Bar ${barIndex+1} guidance</h4>
-            <label class="chart-octave-toggle"><input type="checkbox" data-guidance-octaves ${octaveNumbers ? 'checked' : ''}> Show octave numbers</label>
-            ${bassWarnings}${down ? '<p class="chart-pedal-state">Pedal already down at the start of this bar</p>' : ''}<table><thead><tr><th scope="col">Beat</th>
+        return `${showHeader ? `<h4>Bar ${barIndex+1} guidance</h4>${octaveToggle(true)}` : ''}
+            ${bassWarnings}${showHeader && down ? '<p class="chart-pedal-state">Pedal already down at the start of this bar</p>' : ''}<table><thead><tr><th scope="col">Beat</th>
             <th scope="col">Left hand</th><th scope="col">Right hand</th></tr></thead><tbody>${rows}</tbody></table>
             ${[...playingNotes].map(note => `<p class="chart-playing-note">${esc(note)}</p>`).join('')}`;
     }
 
-    return {formatEstimate,preferences,savePreferences,make,markup,prepareGuidance,guidance,customBasis};
+    function octaveToggle(inGuidance = false) {
+        return `<label class="studio-check ${inGuidance ? 'chart-octave-toggle' : ''}"><input type="checkbox" data-guidance-octaves ${octaveNumbers ? 'checked' : ''}> Show octave numbers</label>`;
+    }
+
+    return {octaveToggle,formatEstimate,preferences,savePreferences,make,markup,prepareGuidance,guidance,customBasis};
 })();

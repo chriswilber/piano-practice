@@ -81,7 +81,7 @@ async function run() {
         assert.equal(await rhBeat(96).locator('[aria-label="held to release"]').count(),1);
         assert.equal((await rhBeat(96).locator('.chart-group').textContent()).trim(),'');
         assert.deepEqual(initial.notes.filter(hit => hit.hand === 'rh' && hit.tick >= 384 && hit.tick < 576)
-            .map(hit => [hit.tick,hit.end]),[[384,480],[480,576]]);
+            .map(hit => [hit.tick,hit.end,hit.notes]),[[384,480,[55,64]],[480,576,[55,64]]]);
         const keyboard = page.locator('#builderKeyboard');
         assert.equal(await keyboard.locator('[data-preview-pitch]').count(),88);
         assert.deepEqual(await keyboard.locator('small').allTextContents(),
@@ -91,8 +91,8 @@ async function run() {
         assert.equal(await keyboard.locator('[data-preview-pitch="36"]').getAttribute('data-playing'),'pressed');
         assert.equal(await keyboard.locator('[data-preview-pedal]').textContent(),'Pedal down');
         await bar(1).tap();
-        assert.match(await rhBeat(384).textContent(),/G₃ E₃/);
-        assert.match(await rhBeat(480).textContent(),/G₃ E₃/);
+        assert.match(await rhBeat(384).textContent(),/G₃ E₄/);
+        assert.match(await rhBeat(480).textContent(),/G₃ E₄/);
         await bar(0).tap();
 
         const add = page.locator('#barAddChord');

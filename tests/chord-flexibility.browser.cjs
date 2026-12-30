@@ -287,8 +287,7 @@ async function run() {
         ]);
         assert.deepEqual(saved.variations[0].sections[0].pedalActions,[{offset:0,action:'down'},{offset:384,action:'up'}]);
         await page.evaluate(() => { attacks.length = 0; });
-        await practice.locator('[data-field=activity]').selectOption('demo');
-        await practice.locator('[data-action=start]').click();
+        await practice.getByRole('button',{name:'Demo',exact:true}).click();
         await page.waitForFunction(() => attacks.some(([pitch]) => pitch === 65),null,{timeout:12000});
         const played = await page.evaluate(length => attacks.slice(0,length).map(entry => entry[0]),preview.length);
         assert.deepEqual(played,preview.map(entry => entry[0]));
