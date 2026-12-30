@@ -19,7 +19,7 @@ const ChordChart = (() => {
         try {
             const saved = JSON.parse(localStorage.getItem(preferenceKey));
             return {mode:['guided','playalong','chart'].includes(saved?.mode) ? saved.mode : 'guided',
-                hints:saved?.hints !== false,pedal:saved?.pedal !== false};
+                hints:saved?.hints !== false,pedal:saved?.pedal !== false,guidance:saved?.guidance};
         } catch { return {mode:'guided',hints:true}; }
     }
 
@@ -281,6 +281,7 @@ const ChordChart = (() => {
     function guidance(chart, barIndex, showPedal = true, showHeader = true) {
         const {score,key} = chart;
         const measure = chart.measures[barIndex];
+        const pedalColumn = showPedal && Boolean(score.pedal?.length || score.initialPedalDown);
         const pedal = showPedal ? (score.pedal || []).filter(entry => entry.tick >= measure.start && entry.tick < measure.end) : [];
         const pedalIndices = new Map(pedal.map((entry,index) => [entry,index]));
         const down = showPedal && M.pedalDownBefore(score,measure.start);
@@ -381,16 +382,20 @@ const ChordChart = (() => {
                 return '<td>'+(!complex&&hints.size?hintLine:'')+'<div class="chart-rhythm'+(complex?' chart-rhythm-complex':'')+'">'+body+'</div></td>';
             }
             const cues = pedal.filter(entry => entry.tick >= tick && entry.tick < end);
-            const pedalRow = cues.length ? `<tr class="chart-pedal-cues" data-guidance-start="${tick}" data-guidance-end="${end}">
-                <td colspan="3">${cues.map(entry => `<span data-pedal-cue="${pedalIndices.get(entry)}" data-from="${entry.tick}" data-to="${cues.find(cue => cue.tick > entry.tick)?.tick ?? end}">${esc(M.onsetLabel(entry.tick,score.metre))} · Pedal ${entry.action}</span>`).join('')}</td></tr>` : '';
-            return `<tr data-guidance-start="${tick}" data-guidance-end="${end}"><th scope="row">${esc(beatLabel(tick,score.metre))}</th>${handCell('lh')}${handCell('rh')}</tr>${pedalRow}`;
+            const pedalCell = pedalColumn ? `<td class="chart-pedal-column"><div class="chart-pedal-cues">${cues.map(entry => {
+                const onset = M.onsetLabel(entry.tick,score.metre);
+                return `<span role="img" data-pedal-cue="${pedalIndices.get(entry)}" data-from="${entry.tick}" data-to="${cues.find(cue => cue.tick > entry.tick)?.tick ?? end}"
+                    aria-label="${esc(onset)} · Pedal ${entry.action}" title="${esc(onset)} · Pedal ${entry.action}">
+                    <strong aria-hidden="true">${entry.action === 'up' ? '↑' : '↓'}</strong><small aria-hidden="true">${esc(onset)}</small></span>`;
+            }).join('')}</div></td>` : '';
+            return `<tr data-guidance-start="${tick}" data-guidance-end="${end}"><th scope="row">${esc(beatLabel(tick,score.metre))}</th>${handCell('lh')}${handCell('rh')}${pedalCell}</tr>`;
         }).join('');
         const bassWarnings = (chart.bassWarnings || []).filter(({tick}) => tick >= measure.start && tick < measure.end)
             .map(({tick,name,pitch}) => `<p class="chart-playing-note">Beat ${esc(M.onsetLabel(tick,score.metre))} · Chart says
                 ${esc(name)}. Lowest sounding note is ${esc(pitchLabel(pitch,key))}.</p>`).join('');
         return `${showHeader ? `<h4>Bar ${barIndex+1} guidance</h4>${octaveToggle(true)}` : ''}
             ${bassWarnings}${showHeader && down ? '<p class="chart-pedal-state">Pedal already down at the start of this bar</p>' : ''}<table><thead><tr><th scope="col">Beat</th>
-            <th scope="col">Left hand</th><th scope="col">Right hand</th></tr></thead><tbody>${rows}</tbody></table>
+            <th scope="col">Left hand</th><th scope="col">Right hand</th>${pedalColumn ? '<th class="chart-pedal-column" scope="col">Pedal</th>' : ''}</tr></thead><tbody>${rows}</tbody></table>
             ${[...playingNotes].map(note => `<p class="chart-playing-note">${esc(note)}</p>`).join('')}`;
     }
 

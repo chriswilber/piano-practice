@@ -625,8 +625,8 @@ const Studio = (() => {
                 <summary id="builderBarHeading">Bar ${(editor.chartBar || 0)+1}</summary>
                 ${builderTransport()}
                 <div id="builderBarPanes">
-                    <section id="builderGuidePane" aria-label="How to play this bar">
-                        <div id="builderGuidance"><h3>How to play this bar</h3><div class="chart-guidance"></div></div>
+                    <section id="builderGuidePane" aria-label="How to play this bar" ${editor.showGuidance === false ? 'hidden' : ''}>
+                        <div id="builderGuidance"><div class="chart-guidance"></div></div>
                     </section>
                     ${partForm(item,part)}
                 </div>
@@ -2018,6 +2018,11 @@ const Studio = (() => {
                 keepBuilderChartPosition(chartTop);
                 return;
             }
+            if (event.target.id === 'builderShowGuidance') {
+                editor.showGuidance = event.target.checked;
+                $('builderGuidePane').hidden = !editor.showGuidance;
+                return;
+            }
             if (event.target.id === 'builderPreviewTempo') {
                 editor.previewTempo = event.target.value;
                 return updateChartEditor(true);
@@ -2460,7 +2465,7 @@ const Studio = (() => {
             <div class="preview-keys" role="img" aria-label="88-key piano, A0 to C8. Blue keys show notes sounding in the arrangement.">
                 ${white.join('')}${black.join('')}
             </div>
-            <div class="preview-pedal" data-preview-pedal>Pedal up</div>
+            <div class="preview-pedal" data-preview-pedal role="img" aria-label="Pedal up"></div>
         </div>`;
     }
 
@@ -2502,7 +2507,7 @@ const Studio = (() => {
             const down = tick >= 0 && M.pedalDownBefore(score,Math.floor(tick)+1);
             pedal.hidden = !showPedal;
             const label = down ? 'Pedal down' : 'Pedal up';
-            if (pedal.textContent !== label) pedal.textContent = label;
+            if (pedal.getAttribute('aria-label') !== label) pedal.setAttribute('aria-label',label);
             pedal.toggleAttribute('data-pedal-down',down);
         };
     }
@@ -3268,6 +3273,7 @@ const Studio = (() => {
                 <label><input type="checkbox" data-demo-loop> Loop</label>
             </div>
             <span data-audition-status role="status"></span>
+            <label class="studio-check"><input id="builderShowGuidance" type="checkbox" ${editor.showGuidance === false ? '' : 'checked'}> How to play this bar</label>
             <div class="studio-grid">${PianoInstrument.volumeControls()}</div>
             </div>
         </details>`;
@@ -3461,10 +3467,9 @@ const Studio = (() => {
                     if (audition !== player) return;
                     if (done) {
                         if (transport === player) transport = undefined;
-                        return reset('Playback complete. '+description(),true);
+                        return reset(description(),true);
                     }
                     if (here < 0) {
-                        status.textContent = 'Count-in';
                         paintKeyboard(chart.score,-1);
                         return;
                     }
@@ -4544,7 +4549,7 @@ const Studio = (() => {
     function lessonDisplay(item) {
         const preferences = ChordChart.preferences();
         if (item.assistanceDefault === 'chart') return {mode:'chart',hints:false};
-        if (item.assistanceDefault === 'playalong') return {...preferences,mode:'playalong'};
+        if (item.assistanceDefault === 'playalong') return {...preferences,mode:'playalong',guidance:false};
         if (item.assistanceDefault === 'no-hints') return {...preferences,hints:false};
         return preferences;
     }
@@ -4553,30 +4558,24 @@ const Studio = (() => {
         const state = previewState || ensurePlayer(section);
         const {lesson:item,stage:prescribed} = section.studio;
         const stage = state.result.settings;
-        const blockAvailable = item.type !== 'unstructured' && canPlayBlockChords(item,stage,section.studio.rhythms);
-        if (!blockAvailable && stage.mode === 'block') stage.mode = 'authored';
+        if (stage.mode === 'block' && item.type !== 'unstructured' && !canPlayBlockChords(item,stage,section.studio.rhythms)) stage.mode = 'authored';
         const inherited = state.section.studio.stage;
         const display = state.display ||= lessonDisplay(item);
         const variation = M.effectiveVariation(item,stage);
-        const handChoices = hand => section.studio.rhythms.filter(r => (variation?.[hand + 'Allowed']?.length ?
-            variation[hand + 'Allowed'] : item[hand + 'Allowed']).includes(r.id));
-        function musicalChoice(name,title) {
-            const isVariation = name === 'variation';
-            const effective = config => isVariation ? M.effectiveVariation(item,config)?.id || '' :
-                config[name] || M.defaultRhythm(item,variation,name);
-            const lessonValue = effective({});
-            const planValue = effective(inherited);
-            const value = effective(stage);
-            const choices = isVariation ? pairs(item.variations) : pairs(handChoices(name));
+        function variationChoice() {
+            const lessonValue = M.effectiveVariation(item,{})?.id || '';
+            const planValue = M.effectiveVariation(item,inherited)?.id || '';
+            const value = variation?.id || '';
+            const choices = pairs(item.variations);
             const names = new Map(choices);
-            const label = id => names.get(id) || (isVariation ? M.get(item.variations,id)?.name : M.get(section.studio.rhythms,id)?.name) || (name === 'lh' ? 'Bass note' : 'Block chord');
-            const available = id => !id || names.has(id);
+            const label = id => names.get(id) || 'Voicing variation';
             const source = value === lessonValue ? 'Lesson default' : value === planValue ? 'Practice plan variation' : 'Current session variation';
-            const entries = [[state.overrides?.[name] ?? '@inherit',label(value)]];
+            const selection = state.overrides?.variation ?? '@inherit';
+            const entries = [[selection,label(value)]];
             for (const [id,label] of choices) if (id !== value && id !== lessonValue && id !== planValue) entries.push([id,label]);
-            if (lessonValue !== value && available(lessonValue)) entries.push(['','Restore lesson default · '+label(lessonValue)]);
-            if (planValue !== value && planValue !== lessonValue && available(planValue)) entries.push(['@inherit','Restore practice plan variation · '+label(planValue)]);
-            return sel(name,title,entries,state.overrides?.[name] ?? '@inherit').replace('</label>','<small class="muted playback-source">'+source+'</small></label>');
+            if (lessonValue !== value && (!lessonValue || names.has(lessonValue))) entries.push(['','Restore lesson default · '+label(lessonValue)]);
+            if (planValue !== value && planValue !== lessonValue && (!planValue || names.has(planValue))) entries.push(['@inherit','Restore practice plan variation · '+label(planValue)]);
+            return sel('variation','Voicing variation',entries,selection).replace('</label>','<small class="muted playback-source">'+source+'</small></label>');
         }
         const targetTempo = M.number(item.targetTempo,30,240) ? item.targetTempo : null;
         const tempoInput = input('tempo','Tempo (BPM)',stage.tempo,'number',
@@ -4594,18 +4593,17 @@ const Studio = (() => {
                         ? check('pedalGuidance','Sustain pedal',display.pedal !== false) : ''}
                     ${check('chartHints','Hints',display.hints)}
                     ${ChordChart.octaveToggle()}
+                    ${check('showGuidance','How to play this bar',display.guidance ?? (display.mode === 'guided'))}
+                    ${check('showKeyboard','Show keyboard',display.mode !== 'chart')}
                 </div>
                 <div class="studio-grid">${PianoInstrument.volumeControls()}</div>
                 <div class="studio-grid">
                 ${input('repetitions','Repetitions (0 = stage default)',state.repetitions,'number','min="0" step="1"')}${check('loop','Repeat passage continuously',state.loop)}
                 ${sel('handMode','Hands to practise',[['lh','LH only'],['rh','RH only'],['lh-user','LH user, RH machine'],['rh-user','RH user, LH machine'],['both','LH & RH']],state.handMode)}
                 ${sel('count','Count-in',[[0,'Off'],[1,'One bar'],[2,'Two bars']],stage.count)}
-                ${sel('chartMode','Display',[['guided','Chart, play-along and guidance'],['playalong','Chart and play-along'],['chart','Chord chart only']],display.mode)}
                 ${targetTempo ? `<div>${tempoInput}<small class="muted" id="studioTargetTempo">Lesson target · ${esc(targetTempo)} BPM</small></div>` : tempoInput}
                 ${sel('key','Key',item.keys.map(key => [key,key]),stage.key) +
-                    musicalChoice('variation','Voicing variation') + musicalChoice('lh','Left-hand rhythm') +
-                    musicalChoice('rh','Right-hand rhythm')}
-                ${blockAvailable ? rhythmModeControl(stage) : ''}
+                    variationChoice()}
                 </div></details>` : `<details><summary>Metronome settings</summary><div class="studio-grid">
                 ${check('timedClick','Play metronome during practice',state.timedClick)}
                 ${sel('clickMetre','Metre',metrePairs,state.clickMetre)}
@@ -4620,12 +4618,9 @@ const Studio = (() => {
                 <div id="studioChart" class="chart-lines" aria-label="Practice chord chart"></div>
                 ` : ''}
             ${transportControls}
-            <p id="studioPosition" role="status" hidden></p>
+            ${item.type === 'unstructured' ? '<p id="studioPosition" role="status" hidden></p>' : ''}
             ${item.type !== 'unstructured' ? `<div id="studioKeyboardPanel">${builderKeyboard('studioKeyboard')}</div>` : ''}
-            ${item.type !== 'unstructured' ? `<details id="studioGuideDetails" ${state.guidanceOpen === false ? '' : 'open'}>
-                    <summary>How to play this bar</summary>
-                    <div id="studioGuidance" class="chart-guidance"></div>
-                </details>` : ''}
+            ${item.type !== 'unstructured' ? '<section id="studioGuideDetails" aria-label="How to play this bar"><div id="studioGuidance" class="chart-guidance"></div></section>' : ''}
             ${previewState ? '' : `<div class="studio-grid">${input('completed','Cycles I completed',state.result.completed,'number','min="0" step="1"')}
                 ${check('confirmed','I completed this stage successfully',state.result.confirmed)}</div>`}
             <p id="studioPlayerMessage" role="status"></p>
@@ -4658,16 +4653,14 @@ const Studio = (() => {
         state.repetitions ??= 0;
         const field = name => host.querySelector('[data-field="'+name+'"]');
         const action = name => host.querySelector('[data-action="'+name+'"]');
-        if (guidanceDetails) guidanceDetails.ontoggle = () => {
-            if (guidanceDetails.isConnected) state.guidanceOpen = guidanceDetails.open;
-        };
+        const showGuidance = () => prefs.guidance ?? (prefs.mode === 'guided');
 
         function paintRange(first,last) {
             paintPassage(chartNode,chart.measures,chart.measures[first].start,chart.measures[last].end,score.metre.bar);
             for (const kind of ['start','end']) {
                 const index = kind === 'start' ? first : last;
                 const handle = chartNode.querySelector('[data-range-edge="'+kind+'"]');
-                measures[index].append(handle);
+                if (handle.parentElement !== measures[index]) measures[index].append(handle);
                 handle.setAttribute('aria-label',(kind === 'start' ? 'Start' : 'End')+' bar '+(index+1));
             }
         }
@@ -4700,17 +4693,13 @@ const Studio = (() => {
             }
             const within = tick - chart.measures[barIndex].start;
             const beatStart = Math.floor(within/beat)*beat;
-            measure.toggleAttribute('data-beat',!countIn && prefs.mode !== 'chart');
+            measure.toggleAttribute('data-beat',!countIn);
             measure.style.setProperty('--beat-start',100*beatStart/bar+'%');
             measure.style.setProperty('--beat-width',100*beat/bar+'%');
-            const text = countIn ? 'Count-in · beat ' + (Math.floor(((position-musicFrom)%bar+bar)%bar/beat)+1) :
-                done ? 'Playback complete.' : '';
-            status.hidden = !text;
-            if (status.textContent !== text) status.textContent = text;
             const local = tick-offset;
             const sounding = !done && !countIn && state.phase !== 'stopped' && slice;
             paintKeyboard(sounding || score,sounding ? local : -1,prefs.pedal !== false);
-            if (prefs.mode !== 'guided') return;
+            if (!showGuidance()) return;
             if (guidanceBar !== barIndex) {
                 guidanceBar = barIndex;
                 if (!chart.measures[0].groups) ChordChart.prepareGuidance(chart);
@@ -4725,7 +4714,7 @@ const Studio = (() => {
         function applyDisplay() {
             if (!chartNode) return;
             chartNode.classList.toggle('hide-hints',!prefs.hints);
-            guidanceDetails.hidden = prefs.mode !== 'guided';
+            guidanceDetails.hidden = !showGuidance();
             keyboardPanel.hidden = prefs.mode === 'chart';
         }
 
@@ -4743,13 +4732,13 @@ const Studio = (() => {
                 const name = el.dataset.field;
                 el.disabled = name === 'handMode' ? running || paused :
                     ['completed','confirmed'].includes(name) ? state.activity === 'demo' || running || paused || (chart && (state.first !== 0 || state.last !== measures.length-1)) :
-                    ['chartMode','chartHints','pedalGuidance'].includes(name) ? false : running || (paused && !['tempo','clickTempo','repetitions','loop'].includes(name));
+                    ['showKeyboard','showGuidance','chartHints','pedalGuidance'].includes(name) ? false : running || (paused && !['tempo','clickTempo','repetitions','loop'].includes(name));
             });
             chartNode?.querySelectorAll('[data-range-edge]').forEach(handle => {
                 handle.disabled = running || Boolean(!previewState && capture);
             });
             if (!previewState && capture) host.querySelectorAll('[data-field]').forEach(el => {
-                if (!['chartMode','chartHints','pedalGuidance'].includes(el.dataset.field)) el.disabled = true;
+                if (!['showKeyboard','showGuidance','chartHints','pedalGuidance'].includes(el.dataset.field)) el.disabled = true;
             });
         }
         state.refreshControls = controls;
@@ -4785,13 +4774,22 @@ const Studio = (() => {
             state.phase = 'stopped';
             position = 0;
             state.result.position = null;
-            display();
+            slice = undefined;
+            if (chart) {
+                paintRange(state.first,state.last);
+                offset = chart.measures[state.first].start;
+                paint(score,offset,false,offset);
+                controls();
+            } else display();
         }
         const canSelect = () => state.phase !== 'running' && (previewState || !capture);
         function selectRange(first,last) {
+            const top = chartNode.getBoundingClientRect().top;
             state.first = first;
             state.last = last;
             stop();
+            const shift = chartNode.getBoundingClientRect().top - top;
+            if (Math.abs(shift) > 1) window.scrollBy(0,shift);
         }
         function rangeTo(index) {
             if (drag.edge === 'start') return [Math.min(index,state.last),state.last];
@@ -4880,8 +4878,15 @@ const Studio = (() => {
             try {
                 if (name === 'completed') { state.result.completed = Math.max(0,Math.floor(value)||0); return; }
                 if (name === 'confirmed') { state.result.confirmed = value; return; }
-                if (['chartMode','chartHints','pedalGuidance'].includes(name)) {
-                    prefs[{chartMode:'mode',chartHints:'hints',pedalGuidance:'pedal'}[name]] = value; if (!item.assistanceDefault) ChordChart.savePreferences(prefs); applyDisplay();
+                if (['showKeyboard','showGuidance','chartHints','pedalGuidance'].includes(name)) {
+                    if (name === 'showKeyboard') {
+                        prefs.guidance = showGuidance();
+                        prefs.mode = value ? 'playalong' : 'chart';
+                    } else {
+                        prefs[{showGuidance:'guidance',chartHints:'hints',pedalGuidance:'pedal'}[name]] = value;
+                    }
+                    if (!item.assistanceDefault) ChordChart.savePreferences(prefs);
+                    applyDisplay();
                     guidanceBar = undefined;
                     if (chart) paint(score,offset+(slice?.ticks ? Math.max(0,position)%slice.ticks : 0),false,offset);
                     return;
@@ -4890,21 +4895,18 @@ const Studio = (() => {
                 if (name === 'repetitions') M.need(Number.isInteger(value) && value >= 0,'Enter a non-negative repetition count.');
                 if (['handMode','repetitions','loop','click','subdivide','timedClick','clickMetre','clickTempo'].includes(name)) state[name] = value;
                 else {
-                    if (['variation','rh','lh'].includes(name)) {
-                        state.overrides ||= {};
-                        state.overrides[name] = value;
-                        stage[name] = value === '@inherit' ? prescribed[name] || '' : value;
-                    } else stage[name] = name === 'count' ? Number(value) : value;
                     if (name === 'variation') {
+                        (state.overrides ||= {}).variation = value;
+                        stage.variation = value === '@inherit' ? prescribed.variation || '' : value;
                         const chosen = M.effectiveVariation(item,stage);
                         if (!M.get(chosen.sections,stage.section)) stage.section = '';
                         stage.firstChord = stage.lastChord = 0;
                         for (const hand of hands) if (stage[hand] && chosen[hand+'Allowed'].length && !chosen[hand+'Allowed'].includes(stage[hand])) { stage[hand] = ''; (state.overrides ||= {})[hand] = ''; }
                         state.first = 0; state.last = undefined;
-                    }
+                    } else stage[name] = name === 'count' ? Number(value) : value;
                     scoreFor();
                 }
-                if (['variation','rh','lh'].includes(name)) {
+                if (name === 'variation') {
                     if (state.phase === 'paused') stopPractice();
                     const open = $('studioPlaybackSettings')?.open;
                     host.outerHTML = playerMarkup(state.section,previewState);

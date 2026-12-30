@@ -681,15 +681,15 @@ async function run() {
         await addPedal('1+5t');
         assert.deepEqual(await pedalEditor.locator('[data-pedal-select]').allTextContents(),
             ['1+5t · Pedal up','1+5t · Pedal down']);
-        assert.deepEqual(await page.locator('#builderGuidance [data-pedal-cue]').allTextContents(),
+        assert.deepEqual(await page.locator('#builderGuidance [data-pedal-cue]').evaluateAll(cues => cues.map(cue => cue.getAttribute('aria-label'))),
             ['1+5t · Pedal up','1+5t · Pedal down']);
         await pedalOnset(2).fill('1+6t');
         await pedalOnset(2).press('Tab');
         await addPedal('3');
         await pedalRow(3).getByRole('button',{name:'Remove pedal action'}).click();
         assert(await addHeading.evaluate(summary => document.activeElement === summary));
-        assert.match(await page.locator('#builderGuidance').textContent(),/1\+5t · Pedal up/);
-        assert.match(await page.locator('#builderGuidance').textContent(),/1\+6t · Pedal down/);
+        assert.equal(await page.locator('#builderGuidance [aria-label="1+5t · Pedal up"]').count(),1);
+        assert.equal(await page.locator('#builderGuidance [aria-label="1+6t · Pedal down"]').count(),1);
         await page.evaluate(() => {
             const prepare = PianoInstrument.prepare;
             window.scheduledPedalTails = [];
@@ -726,9 +726,10 @@ async function run() {
         const practice = page.locator('#studioPlayer');
         const settings = practice.locator('#studioPlaybackSettings');
         await settings.locator('summary').click();
+        assert.equal(await settings.locator('[data-field=lh], [data-field=rh], [data-field=mode]').count(),0);
         const toggleRow = settings.locator('.playback-toggles');
         assert.deepEqual((await toggleRow.locator('label').allTextContents()).map(label => label.trim()),
-            ['Metronome','Subdivisions','Sustain pedal','Hints','Show octave numbers']);
+            ['Metronome','Subdivisions','Sustain pedal','Hints','Show octave numbers','How to play this bar','Show keyboard']);
         const volumeRow = settings.locator('.playback-toggles + .studio-grid');
         const pianoSlider = volumeRow.getByRole('slider',{name:'Piano volume'});
         const clickSlider = volumeRow.getByRole('slider',{name:'Metronome volume'});
@@ -751,7 +752,11 @@ async function run() {
         assert.equal(await startBar.getAttribute('aria-label'),'Start bar 2');
         assert.equal(await chartNode.locator('[aria-current="true"]').getAttribute('data-chart-bar'),'1');
         await settings.locator('summary').click();
+        await page.setViewportSize({width:1024,height:768});
         await bars.nth(1).scrollIntoViewIfNeeded();
+        const chartTop = () => chartNode.evaluate(node => node.getBoundingClientRect().top);
+        const topBeforeDrag = await chartTop();
+        await bars.nth(1).evaluate(node => { node.dataset.selectionProbe = 'present'; });
         const point = async index => {
             const box = await bars.nth(index).boundingBox();
             return {x:Math.round(box.x+box.width/2),y:Math.round(box.y+box.height/2)};
@@ -769,8 +774,11 @@ async function run() {
         await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
         assert.equal(await startBar.getAttribute('aria-label'),'Start bar 3');
         assert.equal(await endBar.getAttribute('aria-label'),'End bar 5');
+        assert.equal(await bars.nth(1).getAttribute('data-selection-probe'),'present');
+        assert(Math.abs(await chartTop()-topBeforeDrag) <= 1,'selecting a passage keeps the chart in place');
         await startBar.press('Home');
         await endBar.press('End');
+        await page.setViewportSize({width:768,height:1024});
         await settings.locator('summary').click();
         assert.equal(piano.y,metronome.y);
         assert(piano.x < metronome.x);
@@ -780,19 +788,20 @@ async function run() {
         const barGuidance = practice.locator('#studioGuideDetails');
         assert((await barGuidance.boundingBox()).y > (await settings.boundingBox()).y);
         assert.equal(await practice.locator('#studioKeyboard [data-preview-pitch]').count(),88);
-        await barGuidance.getByText('How to play this bar',{exact:true}).click();
+        const guidanceToggle = toggleRow.getByRole('checkbox',{name:'How to play this bar'});
+        await guidanceToggle.uncheck();
         assert(await practice.locator('#studioGuidance').isHidden());
         assert(await practice.locator('#studioKeyboard').isVisible());
-        await barGuidance.getByText('How to play this bar',{exact:true}).click();
+        await guidanceToggle.check();
         assert.doesNotMatch(await practice.locator('#studioGuidance').textContent(),/Bar \d+ guidance|Pedal already down/);
         const octaves = toggleRow.getByRole('checkbox',{name:'Show octave numbers'});
         await octaves.uncheck();
         assert.equal(await page.evaluate(() => localStorage.getItem('piano-studio:guidance-octaves')),'off');
         await octaves.check();
         const pedalGuidance = toggleRow.getByRole('checkbox',{name:'Sustain pedal',exact:true});
-        assert.match(await practice.locator('#studioGuidance').textContent(),/Pedal down/);
+        assert(await practice.locator('#studioGuidance td.chart-pedal-column [data-pedal-cue]').count());
         await pedalGuidance.uncheck();
-        assert.doesNotMatch(await practice.locator('#studioGuidance').textContent(),/Pedal down/);
+        assert.equal(await practice.locator('#studioGuidance .chart-pedal-column').count(),0);
         await pedalGuidance.check();
         const practiceTempo = settings.getByRole('spinbutton',{name:'Tempo (BPM)',exact:true});
         assert.equal(await practiceTempo.inputValue(),String(updatedLesson.tempo));

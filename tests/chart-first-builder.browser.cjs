@@ -61,7 +61,7 @@ async function run() {
         const barHeading = page.locator('#builderBarDetails > summary');
         const build = page.locator('#partForm');
         assert((await guide.boundingBox()).x < (await build.boundingBox()).x,'iPad portrait shows both panes side by side');
-        const rhBeat = tick => guide.locator(`tr[data-guidance-start="${tick}"]:not(.chart-pedal-cues) td`).last();
+        const rhBeat = tick => guide.locator(`tr[data-guidance-start="${tick}"] td:nth-of-type(2)`).last();
         const octaves = guide.getByRole('checkbox',{name:'Show octave numbers'});
         assert(await octaves.isChecked());
         assert.equal(await guide.locator('.chart-voicing').count(),0);
@@ -82,6 +82,11 @@ async function run() {
         assert.equal((await rhBeat(96).locator('.chart-group').textContent()).trim(),'');
         assert.deepEqual(initial.notes.filter(hit => hit.hand === 'rh' && hit.tick >= 384 && hit.tick < 576)
             .map(hit => [hit.tick,hit.end,hit.notes]),[[384,480,[55,64]],[480,576,[55,64]]]);
+        const guidanceToggle = page.getByRole('checkbox',{name:'How to play this bar'});
+        await guidanceToggle.uncheck();
+        assert(await guide.isHidden());
+        await guidanceToggle.check();
+        assert(await guide.isVisible());
         const keyboard = page.locator('#builderKeyboard');
         assert.equal(await keyboard.locator('[data-preview-pitch]').count(),88);
         assert.deepEqual(await keyboard.locator('small').allTextContents(),
@@ -89,7 +94,7 @@ async function run() {
         const playhead = page.getByRole('slider',{name:'Playback position'});
         await playhead.press('ArrowRight');
         assert.equal(await keyboard.locator('[data-preview-pitch="36"]').getAttribute('data-playing'),'pressed');
-        assert.equal(await keyboard.locator('[data-preview-pedal]').textContent(),'Pedal down');
+        assert.equal(await keyboard.locator('[data-preview-pedal]').getAttribute('aria-label'),'Pedal down');
         await bar(1).tap();
         assert.match(await rhBeat(384).textContent(),/G₃ E₄/);
         assert.match(await rhBeat(480).textContent(),/G₃ E₄/);
@@ -170,16 +175,16 @@ async function run() {
         await page.locator('[data-pedal-editor] > summary').tap();
         const pedal = page.locator('[data-pedal-select]');
         await pedal.filter({hasText:'3 · Pedal up'}).tap();
-        assert.equal(await guide.locator('[data-pedal-cue].is-selected').textContent(),'3 · Pedal up');
+        assert.equal(await guide.locator('[data-pedal-cue].is-selected').getAttribute('aria-label'),'3 · Pedal up');
         await pedal.filter({hasText:'3 · Pedal down'}).tap();
-        assert.equal(await guide.locator('[data-pedal-cue].is-selected').textContent(),'3 · Pedal down');
+        assert.equal(await guide.locator('[data-pedal-cue].is-selected').getAttribute('aria-label'),'3 · Pedal down');
         await action('audition-bar').tap();
         assert(await panes.isVisible());
-        assert.equal(await guide.locator('[data-pedal-cue].is-selected').textContent(),'3 · Pedal down');
+        assert.equal(await guide.locator('[data-pedal-cue].is-selected').getAttribute('aria-label'),'3 · Pedal down');
         await guide.locator('.chart-group[data-from="48"].is-sounding').waitFor();
         await guide.locator('.chart-group[data-from="72"].is-sounding').waitFor();
         await guide.locator('.chart-group[data-from="192"].is-sounding').first().waitFor();
-        assert.deepEqual(await guide.locator('[data-pedal-cue][data-from="192"].is-sounding').allTextContents(),
+        assert.deepEqual(await guide.locator('[data-pedal-cue][data-from="192"].is-sounding').evaluateAll(cues => cues.map(cue => cue.getAttribute('aria-label'))),
             ['3 · Pedal up','3 · Pedal down']);
         await page.locator('#editorMusicalPreview [data-action=stop]').tap();
         assert.equal(await guide.locator('.is-sounding').count(),0);
