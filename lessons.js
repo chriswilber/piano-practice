@@ -4674,18 +4674,10 @@ const Studio = (() => {
             });
         }
 
+        let inspectionOnsets;
         function inspectionSlots(beatStart) {
-            const {beat,subdivision} = score.metre;
-            const parts = subdivision === 3 ? 3 : 4;
-            const slots = Array.from({length:parts+1},(_,index) => beatStart+index*beat/parts);
-            if (parts === 4) {
-                for (const fraction of [1/3,2/3]) {
-                    const tick = beatStart + fraction*beat;
-                    if (chart.rhythm.hits.some(hit => hit.tick === tick)) slots.push(tick);
-                }
-                slots.sort((left,right) => left-right);
-            }
-            return slots;
+            const end = beatStart+score.metre.beat;
+            return [beatStart,...(inspectionOnsets.get(beatStart) || []),end];
         }
 
         const chartCounts = document.createElement('div');
@@ -4823,6 +4815,19 @@ const Studio = (() => {
             score = scoreFor();
             if (chartNode) {
                 chart = ChordChart.make(score,M.effectiveVariation(item,stage),stage.key);
+                const {beat} = score.metre;
+                const onsets = new Set([
+                    ...chart.rhythm.hits.map(hit => hit.tick),
+                    ...score.harmonies.map(harmony => harmony.start),
+                    ...(score.pedal || []).map(cue => cue.tick)
+                ]);
+                inspectionOnsets = new Map();
+                for (const tick of [...onsets].sort((left,right) => left-right)) {
+                    const beatStart = Math.floor(tick/beat)*beat;
+                    if (tick === beatStart) continue;
+                    if (!inspectionOnsets.has(beatStart)) inspectionOnsets.set(beatStart,[]);
+                    inspectionOnsets.get(beatStart).push(tick);
+                }
                 chart.recall = Boolean(item.randomRecall);
                 chartNode.innerHTML = ChordChart.markup(chart,'group');
                 selectionLine = undefined;

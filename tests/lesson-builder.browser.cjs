@@ -811,12 +811,8 @@ async function run() {
         const practiceGuidance = practice.locator('#studioGuidance');
         assert.equal(await practiceGuidance.locator('tr.is-active th').textContent(),'2');
         assert(await practiceGuidance.getByRole('button',{name:'Inspect beat 2',exact:true}).first().getAttribute('aria-pressed') === 'true');
-        const straightOnsets = ['1','1e','1&','1a','2','2e','2&','2a','3','3e','3&','3a','4','4e','4&','4a'];
-        for (const [index,onset] of straightOnsets.entries()) {
-            await bars.first().tap({position:{x:Math.round(firstBarBox.width*(index+.5)/16),y:12}});
-            assert.equal(await bars.first().getAttribute('data-inspected-onset'),onset);
-        }
-        await practiceGuidance.getByRole('button',{name:'Inspect beat 1',exact:true}).first().click();
+        const countLabels = bar => bar.locator('.practice-chart-counts span').allTextContents();
+        assert((await countLabels(bars.first())).length < 16);
         const litKeys = practice.locator('#studioKeyboard [data-playing]');
         assert(await litKeys.count());
         await practiceGuidance.getByRole('button',{name:'Inspect beat 1',exact:true}).first().click();
@@ -879,8 +875,15 @@ async function run() {
         const inspectionBarBox = await inspectionBar.boundingBox();
         await inspectionBar.tap({position:{x:Math.round(inspectionBarBox.width*.8),y:12}});
         await subdivision.tap();
-        assert.deepEqual(await inspectionBar.locator('.practice-chart-counts span').allTextContents(),
-            ['1','e','&','a','2','e','&','a','3','e','&','a','4','e','&','a']);
+        const fillCounts = await countLabels(inspectionBar);
+        assert(fillCounts.includes('e'));
+        assert(fillCounts.length < 16);
+        await bars.first().tap({position:{x:10,y:12}});
+        const firstCounts = await countLabels(bars.first());
+        assert.deepEqual(firstCounts.filter(label => /^[0-9]+$/.test(label)),['1','2','3','4']);
+        assert.notDeepEqual(firstCounts,fillCounts);
+        await inspectionBar.tap({position:{x:Math.round(inspectionBarBox.width*.8),y:12}});
+        await subdivision.tap();
         await page.evaluate(() => {
             const prepare = PianoInstrument.prepare;
             window.swipeNotes = [];
@@ -903,7 +906,7 @@ async function run() {
         await page.waitForFunction(() => window.swipeNotes.length > 0);
         const initialAttacks = await page.evaluate(() => window.swipeNotes.length);
         await page.mouse.move(swipeX(1),swipeY);
-        assert.equal(await inspectionBar.getAttribute('data-inspected-onset'),'1e');
+        assert.equal(await inspectionBar.getAttribute('data-inspected-onset'),'1');
         assert.equal(await page.evaluate(() => window.swipeNotes.length),initialAttacks);
         await page.mouse.up();
         await page.evaluate(() => { window.swipeNotes.length = 0; });
@@ -997,11 +1000,10 @@ async function run() {
             .getByRole('button',{name:'Practise',exact:true}).click();
         await page.getByRole('button',{name:'Discard and start new',exact:true}).click();
         const compoundBar = bars.first();
-        const compoundWidth = (await compoundBar.boundingBox()).width;
-        for (const [index,onset] of ['1','1la','1li','2','2la','2li'].entries()) {
-            await compoundBar.tap({position:{x:Math.round(compoundWidth*(index+.5)/6),y:12}});
-            assert.equal(await compoundBar.getAttribute('data-inspected-onset'),onset);
-        }
+        await compoundBar.tap({position:{x:10,y:12}});
+        const compoundCounts = await countLabels(compoundBar);
+        assert.deepEqual(compoundCounts.filter(label => /^[0-9]+$/.test(label)),['1','2']);
+        assert(compoundCounts.every(label => ['1','2','la','li'].includes(label)));
         assert.deepEqual(errors,[]);
         console.log('Browser lesson builder regression passed.');
     } finally {
