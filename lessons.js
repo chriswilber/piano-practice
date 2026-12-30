@@ -2475,7 +2475,7 @@ const Studio = (() => {
         const pedal = keyboard?.querySelector('[data-preview-pedal]');
         let lit = new Map();
         let previousScore, notes;
-        return (score,tick,showPedal = true) => {
+        return (score,tick,showPedal = true,includeSustain = true) => {
             if (!pedal) return;
             const playing = new Map();
             if (tick >= 0) {
@@ -2487,7 +2487,7 @@ const Studio = (() => {
                 }
                 for (const hit of notes) {
                     if (hit.tick > tick) break;
-                    if ((hit.soundEnd ?? hit.end) <= tick) continue;
+                    if ((includeSustain ? hit.soundEnd ?? hit.end : hit.end) <= tick) continue;
                     const state = tick >= hit.end ? 'sustained' :
                         tick - hit.tick < strikeTicks ? 'struck' : 'pressed';
                     for (const pitch of hit.notes) {
@@ -4753,7 +4753,7 @@ const Studio = (() => {
             }
             const local = tick-offset;
             const sounding = !done && !countIn && state.phase !== 'stopped' && slice;
-            paintKeyboard(inspecting ? score : sounding || score,inspecting ? tick : sounding ? local : -1,prefs.pedal !== false);
+            paintKeyboard(inspecting ? score : sounding || score,inspecting ? tick : sounding ? local : -1,prefs.pedal !== false,!inspecting || prefs.pedal !== false);
             if (!showGuidance()) return;
             if (guidanceBar !== barIndex) {
                 guidanceBar = barIndex;
@@ -4900,20 +4900,41 @@ const Studio = (() => {
                 return null;
             }
         }
+        function releaseSwipe(gesture,tick) {
+            gesture.voices = (gesture.voices || []).filter(voice => {
+                if (tick !== undefined && voice.from <= tick && tick < voice.to) return true;
+                voice.release?.();
+                return false;
+            });
+        }
         async function soundSwipe(gesture,tick) {
-            gesture.notes ||= M.soundingHits(score);
-            const pitches = new Set(gesture.notes.filter(hit => hit.tick <= tick && tick < (hit.soundEnd ?? hit.end))
-                .flatMap(hit => hit.notes));
-            PianoInstrument.stop();
-            if (!pitches.size) return;
             try {
                 const context = await gesture.audio;
                 if (!context || drag !== gesture || gesture.tick !== tick || !host.isConnected) return;
                 gesture.instrument ||= PianoInstrument.prepare(context,() => {});
                 const instrument = await gesture.instrument;
                 if (drag !== gesture || gesture.tick !== tick || !host.isConnected) return;
+                gesture.notes ||= M.soundingHits(score);
+                const previous = gesture.audioTick;
+                gesture.audioTick = tick;
+                const from = previous ?? chartTickAt(gesture.anchor,gesture.x);
+                const forward = tick >= from;
+                releaseSwipe(gesture,tick);
+                const attacks = gesture.notes.filter(hit => {
+                    if (hit.tick === tick) return true;
+                    if (forward) return hit.tick > from && hit.tick < tick || previous === undefined && hit.tick === from;
+                    return false;
+                });
                 const at = context.currentTime+.01;
-                for (const pitch of pitches) instrument.note(pitch,at,at+.12,.06);
+                for (const hit of attacks) {
+                    const end = prefs.pedal !== false ? hit.soundEnd ?? hit.end : hit.end;
+                    // A fast swipe may pass a complete note between pointer events.
+                    const duration = Math.max(.04,(end-Math.max(tick,hit.tick))*score.secondsPerTick);
+                    for (const pitch of hit.notes) {
+                        const release = instrument.note(pitch,at,at+duration,.06);
+                        if (end > tick) gesture.voices.push({from:hit.tick,to:end,release});
+                    }
+                }
             } catch {
                 // Inspection remains available if the instrument cannot start.
             }
@@ -4972,20 +4993,18 @@ const Studio = (() => {
             chartNode.onpointerup = event => {
                 if (drag?.pointer !== event.pointerId) return;
                 const {range,anchor,edge,x,tick} = drag;
+                releaseSwipe(drag);
                 drag = undefined;
                 if (range) selectRange(...range,true);
                 else if (!edge) {
                     void prepareSwipeAudio();
                     if (tick === undefined) inspectTick(chartTickAt(anchor,x));
-                    else {
-                        PianoInstrument.stop();
-                        inspectTick(chartTickAt(anchor,event.clientX),true);
-                    }
+                    else inspectTick(chartTickAt(anchor,event.clientX),true);
                 }
             };
             chartNode.onlostpointercapture = () => {
                 if (!drag) return;
-                if (drag.tick !== undefined) PianoInstrument.stop();
+                releaseSwipe(drag);
                 drag = undefined;
                 paintRange(state.first,state.last);
             };

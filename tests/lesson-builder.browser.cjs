@@ -897,6 +897,16 @@ async function run() {
         const swipeX = index => swipeBar.x+swipeBar.width*(index+.5)/16;
         const swipeY = swipeBar.y+12;
         const selectedCount = await chartNode.locator('[data-in-passage]').count();
+        await page.mouse.move(swipeX(0)-4,swipeY);
+        await page.mouse.down();
+        await page.mouse.move(swipeX(0)+1,swipeY);
+        await page.waitForFunction(() => window.swipeNotes.length > 0);
+        const initialAttacks = await page.evaluate(() => window.swipeNotes.length);
+        await page.mouse.move(swipeX(1),swipeY);
+        assert.equal(await inspectionBar.getAttribute('data-inspected-onset'),'1e');
+        assert.equal(await page.evaluate(() => window.swipeNotes.length),initialAttacks);
+        await page.mouse.up();
+        await page.evaluate(() => { window.swipeNotes.length = 0; });
         await page.mouse.move(swipeX(11),swipeY);
         await page.mouse.down();
         await page.mouse.move(swipeX(13),swipeY,{steps:5});

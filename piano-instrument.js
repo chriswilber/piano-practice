@@ -229,10 +229,13 @@ const PianoInstrument = (() => {
         return {
             note(note, start, end, velocity, pedal) {
                 const hz = 440 * 2 ** ((midi(note) - 69) / 12);
-                strike(output, hz, start, end, velocity, 1.8, pedal);
-                strike(output, hz * 2.002, start, end, velocity * .42, .55, pedal);
-                strike(output, hz * 3.009, start, end, velocity * .19, .20, pedal);
-                strike(output, hz * 4.026, start, end, velocity * .09, .08, pedal);
+                const partials = [
+                    strike(output, hz, start, end, velocity, 1.8, pedal),
+                    strike(output, hz * 2.002, start, end, velocity * .42, .55, pedal),
+                    strike(output, hz * 3.009, start, end, velocity * .19, .20, pedal),
+                    strike(output, hz * 4.026, start, end, velocity * .09, .08, pedal)
+                ];
+                return () => partials.forEach(release => release?.());
             }
         };
     }
@@ -293,6 +296,7 @@ const PianoInstrument = (() => {
                 };
                 source.start(start,elapsed*rate);
                 source.stop(end);
+                return () => cancel(voice,context.currentTime);
             }
         };
     }
