@@ -345,3 +345,21 @@
     font-size:.75em;
     pointer-events:none;
 }
+
+#studioChart .practice-chart-counts {
+    position:absolute;
+    inset-inline:0;
+    top:calc(var(--chart-ending-height,0px) + 4rem);
+    height:1.2em;
+    font-size:clamp(.55rem,1.1vw,.72rem);
+    color:#465e54;
+    pointer-events:none;
+}
+#studioChart.hide-hints .practice-chart-counts,
+#studioChart .chart-measure:has(.chart-hint) .practice-chart-counts {
+    top:calc(var(--chart-ending-height,0px) + 4rem - 1.2em);
+}
+#studioChart .practice-chart-counts span {
+    position:absolute;
+    text-align:center;
+}

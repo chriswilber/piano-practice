@@ -4688,6 +4688,26 @@ const Studio = (() => {
             return slots;
         }
 
+        const chartCounts = document.createElement('div');
+        chartCounts.className = 'practice-chart-counts';
+        chartCounts.setAttribute('aria-hidden','true');
+
+        function showChartCounts(node,index) {
+            const {start,end} = chart.measures[index];
+            const {bar,beat} = score.metre;
+            const labels = [];
+            for (let tick = start; tick < end; tick += beat) {
+                const slots = inspectionSlots(tick);
+                for (let i = 0; i < slots.length-1 && slots[i] < end; i++) {
+                    const onset = M.onsetLabel(slots[i],score.metre);
+                    const label = i === 0 ? onset : onset.replace(/^\d+/,'');
+                    labels.push(`<span style="left:${100*(slots[i]-start)/bar}%;width:${100*(Math.min(end,slots[i+1])-slots[i])/bar}%">${esc(label)}</span>`);
+                }
+            }
+            chartCounts.innerHTML = labels.join('');
+            node.append(chartCounts);
+        }
+
         function paint(score, position, done, musicFrom = 0, inspecting = false) {
             const target = stage.completion === 'reps' ? stage.reps + ' cycles' : timeText(stage.minutes*60);
             if (!score.ticks) {
@@ -4710,6 +4730,7 @@ const Studio = (() => {
                 measure.setAttribute('aria-current','true');
                 activeBar = measure;
                 showChartContext(measure);
+                showChartCounts(measure,barIndex);
             }
             if (chord !== activeChord) {
                 activeChord?.classList.remove('is-active');
@@ -4852,28 +4873,58 @@ const Studio = (() => {
             const shift = chartNode.getBoundingClientRect().top - top;
             if (Math.abs(shift) > 1) window.scrollBy(0,shift);
         }
-        function inspectTick(tick) {
+        function inspectTick(tick, scrubbing = false) {
             if (!canSelect()) return;
             const index = Math.floor(tick/score.metre.bar);
-            if (index < state.first || index > state.last) selectRange(index,index);
-            selectionLine = undefined;
+            if (!scrubbing && (index < state.first || index > state.last)) selectRange(index,index);
+            if (!scrubbing) selectionLine = undefined;
             inspectedTick = tick;
             paint(score,tick,false,0,true);
             showChartContext(activeBar);
         }
-        function inspectChartPosition(index,clientX) {
+        function chartTickAt(index,clientX) {
             const {left,width} = measures[index].getBoundingClientRect();
             const {bar,beat} = score.metre;
             const measure = chart.measures[index];
             const within = Math.min(measure.end-measure.start-.001,Math.max(0,(clientX-left)/width*bar));
             const position = measure.start+within;
             const slots = inspectionSlots(measure.start+Math.floor(within/beat)*beat);
-            inspectTick(slots.findLast(tick => tick <= position));
+            return slots.findLast(tick => tick <= position);
         }
-        function rangeTo(index) {
-            if (drag.edge === 'start') return [Math.min(index,state.last),state.last];
-            if (drag.edge === 'end') return [state.first,Math.max(index,state.first)];
-            return [Math.min(drag.anchor,index),Math.max(drag.anchor,index)];
+        async function prepareSwipeAudio() {
+            try {
+                ac ||= new (window.AudioContext || window.webkitAudioContext)();
+                if (ac.state !== 'running') await ac.resume();
+                return ac;
+            } catch {
+                return null;
+            }
+        }
+        async function soundSwipe(gesture,tick) {
+            gesture.notes ||= M.soundingHits(score);
+            const pitches = new Set(gesture.notes.filter(hit => hit.tick <= tick && tick < (hit.soundEnd ?? hit.end))
+                .flatMap(hit => hit.notes));
+            PianoInstrument.stop();
+            if (!pitches.size) return;
+            try {
+                const context = await gesture.audio;
+                if (!context || drag !== gesture || gesture.tick !== tick || !host.isConnected) return;
+                gesture.instrument ||= PianoInstrument.prepare(context,() => {});
+                const instrument = await gesture.instrument;
+                if (drag !== gesture || gesture.tick !== tick || !host.isConnected) return;
+                const at = context.currentTime+.01;
+                for (const pitch of pitches) instrument.note(pitch,at,at+.12,.06);
+            } catch {
+                // Inspection remains available if the instrument cannot start.
+            }
+        }
+        function scrubChart(event,gesture) {
+            const tick = chartTickAt(gesture.anchor,event.clientX);
+            if (gesture.tick === tick) return;
+            gesture.tick = tick;
+            selectionLine ??= chartLines.indexOf(activeBar.parentElement);
+            inspectTick(tick,true);
+            void soundSwipe(gesture,tick);
         }
         function openTechnique(id) {
             const technique=M.get(item.techniqueDefinitions || current().techniques || [],id);
@@ -4900,27 +4951,41 @@ const Studio = (() => {
                 const anchor = Number(bar.dataset.chartBar);
                 drag = {pointer:event.pointerId,anchor,x:event.clientX,y:event.clientY,
                     edge:event.target.closest('[data-range-edge]')?.dataset.rangeEdge};
+                if (!drag.edge) drag.audio = prepareSwipeAudio();
                 chartNode.setPointerCapture(event.pointerId);
             };
             chartNode.onpointermove = event => {
                 if (drag?.pointer !== event.pointerId) return;
+                if (!drag.edge) {
+                    if (drag.tick !== undefined || Math.hypot(event.clientX-drag.x,event.clientY-drag.y) >= 4)
+                        scrubChart(event,drag);
+                    return;
+                }
                 const bar = document.elementFromPoint(event.clientX,event.clientY)?.closest('[data-chart-bar]');
                 if (!bar || !chartNode.contains(bar)) return;
                 const index = Number(bar.dataset.chartBar);
-                if (!drag.range && index === drag.anchor &&
-                    Math.hypot(event.clientX-drag.x,event.clientY-drag.y) < 8) return;
-                drag.range = rangeTo(index);
+                if (index === drag.anchor && !drag.range) return;
+                drag.range = drag.edge === 'start' ? [Math.min(index,state.last),state.last] :
+                    [state.first,Math.max(index,state.first)];
                 paintRange(...drag.range);
             };
             chartNode.onpointerup = event => {
                 if (drag?.pointer !== event.pointerId) return;
-                const {range,anchor,edge,x} = drag;
+                const {range,anchor,edge,x,tick} = drag;
                 drag = undefined;
                 if (range) selectRange(...range,true);
-                else if (!edge) inspectChartPosition(anchor,x);
+                else if (!edge) {
+                    void prepareSwipeAudio();
+                    if (tick === undefined) inspectTick(chartTickAt(anchor,x));
+                    else {
+                        PianoInstrument.stop();
+                        inspectTick(chartTickAt(anchor,event.clientX),true);
+                    }
+                }
             };
             chartNode.onlostpointercapture = () => {
                 if (!drag) return;
+                if (drag.tick !== undefined) PianoInstrument.stop();
                 drag = undefined;
                 paintRange(state.first,state.last);
             };

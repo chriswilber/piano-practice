@@ -757,6 +757,7 @@ async function run() {
         await startBar.press('ArrowRight');
         assert.equal(await startBar.getAttribute('aria-label'),'Start bar 2');
         assert.equal(await chartNode.locator('[aria-current="true"]').getAttribute('data-chart-bar'),'1');
+        await endBar.press('Home');
         await settings.locator('summary').click();
         await page.setViewportSize({width:1024,height:768});
         await bars.nth(1).scrollIntoViewIfNeeded();
@@ -767,7 +768,11 @@ async function run() {
             const box = await bars.nth(index).boundingBox();
             return {x:Math.round(box.x+box.width/2),y:Math.round(box.y+box.height/2)};
         };
-        const from = await point(1), to = await point(4);
+        const centre = async control => {
+            const box = await control.boundingBox();
+            return {x:Math.round(box.x+box.width/2),y:Math.round(box.y+box.height/2)};
+        };
+        const from = await centre(endBar), to = await point(4);
         await page.mouse.move(from.x,from.y);
         await page.mouse.down();
         await page.mouse.move(to.x,to.y,{steps:5});
@@ -775,7 +780,7 @@ async function run() {
         assert.equal(await startBar.getAttribute('aria-label'),'Start bar 2');
         assert.equal(await endBar.getAttribute('aria-label'),'End bar 5');
         const touch = await page.context().newCDPSession(page);
-        await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[to]});
+        await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[await centre(startBar)]});
         await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[await point(2)]});
         await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
         assert.equal(await startBar.getAttribute('aria-label'),'Start bar 3');
@@ -874,6 +879,31 @@ async function run() {
         const inspectionBarBox = await inspectionBar.boundingBox();
         await inspectionBar.tap({position:{x:Math.round(inspectionBarBox.width*.8),y:12}});
         await subdivision.tap();
+        assert.deepEqual(await inspectionBar.locator('.practice-chart-counts span').allTextContents(),
+            ['1','e','&','a','2','e','&','a','3','e','&','a','4','e','&','a']);
+        await page.evaluate(() => {
+            const prepare = PianoInstrument.prepare;
+            window.swipeNotes = [];
+            PianoInstrument.prepare = async (...args) => {
+                const instrument = await prepare(...args);
+                return {...instrument,note(...note) {
+                    window.swipeNotes.push(note[0]);
+                    return instrument.note(...note);
+                }};
+            };
+        });
+        await inspectionBar.scrollIntoViewIfNeeded();
+        const swipeBar = await inspectionBar.boundingBox();
+        const swipeX = index => swipeBar.x+swipeBar.width*(index+.5)/16;
+        const swipeY = swipeBar.y+12;
+        const selectedCount = await chartNode.locator('[data-in-passage]').count();
+        await page.mouse.move(swipeX(11),swipeY);
+        await page.mouse.down();
+        await page.mouse.move(swipeX(13),swipeY,{steps:5});
+        await page.waitForFunction(() => window.swipeNotes.length > 0);
+        await page.mouse.up();
+        assert.equal(await inspectionBar.getAttribute('data-inspected-onset'),'4e');
+        assert.equal(await chartNode.locator('[data-in-passage]').count(),selectedCount);
         assert.equal(await subdivision.getAttribute('aria-pressed'),'true');
         assert.equal(await practiceGuidance.locator('tr.is-active th').textContent(),'4');
         const expectedKeys = await page.evaluate(tick => {
@@ -913,11 +943,12 @@ async function run() {
         const lineBar = row => chartLines.nth(row).locator('[data-chart-bar]').first();
         await settings.locator('summary').click();
         await lineBar(2).scrollIntoViewIfNeeded();
-        const singleBar = await lineBar(2).boundingBox();
-        await page.mouse.move(singleBar.x+singleBar.width*.3,singleBar.y+12);
-        await page.mouse.down();
-        await page.mouse.move(singleBar.x+singleBar.width*.7,singleBar.y+12,{steps:5});
-        await page.mouse.up();
+        await settings.locator('summary').click();
+        await fullChart.check();
+        await endBar.press('Home');
+        await lineBar(2).tap({position:{x:36,y:12}});
+        await fullChart.uncheck();
+        await settings.locator('summary').click();
         assert.deepEqual(await visibleLineIndices(),[1,2,3,4]);
         assert.equal(await chartNode.locator('[data-in-passage]').count(),1);
         const dragHandleTo = async (handle,bar) => {
