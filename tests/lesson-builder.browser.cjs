@@ -925,6 +925,20 @@ async function run() {
         },Number(await subdivision.getAttribute('data-inspect-tick')));
         assert(expectedKeys.length);
         assert.deepEqual(await litKeys.evaluateAll(keys => keys.map(key=>Number(key.dataset.previewPitch)).sort((a,b)=>a-b)),expectedKeys);
+        const previousBar = bars.first();
+        await previousBar.scrollIntoViewIfNeeded();
+        const previousBox = await previousBar.boundingBox();
+        const nextBox = await inspectionBar.boundingBox();
+        await page.evaluate(() => { window.swipeNotes.length = 0; });
+        const nearBoundary = {x:Math.round(previousBox.x+previousBox.width*.90),y:Math.round(previousBox.y+12)};
+        const nextOnset = {x:Math.round(nextBox.x+nextBox.width/32),y:Math.round(nextBox.y+12)};
+        await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[nearBoundary]});
+        await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[nextOnset]});
+        await page.waitForFunction(() => window.swipeNotes.length > 0);
+        await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+        assert.equal(await inspectionBar.getAttribute('aria-current'),'true');
+        assert.equal(await inspectionBar.getAttribute('data-inspected-onset'),'1');
+        assert.equal(await chartNode.locator('[data-in-passage]').count(),selectedCount);
         await page.setViewportSize({width:1024,height:768});
         const visibleLineIndices = () => chartNode.locator('.chart-line').evaluateAll(
             lines => lines.flatMap((line,index) => line.hidden ? [] : [index]));

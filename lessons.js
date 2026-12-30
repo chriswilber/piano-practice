@@ -4939,8 +4939,14 @@ const Studio = (() => {
                 // Inspection remains available if the instrument cannot start.
             }
         }
+        function chartBarAt(event) {
+            const bar = document.elementFromPoint(event.clientX,event.clientY)?.closest('[data-chart-bar]');
+            return bar && chartNode.contains(bar) ? Number(bar.dataset.chartBar) : undefined;
+        }
         function scrubChart(event,gesture) {
-            const tick = chartTickAt(gesture.anchor,event.clientX);
+            const index = chartBarAt(event);
+            if (index === undefined) return;
+            const tick = chartTickAt(index,event.clientX);
             if (gesture.tick === tick) return;
             gesture.tick = tick;
             selectionLine ??= chartLines.indexOf(activeBar.parentElement);
@@ -4982,10 +4988,8 @@ const Studio = (() => {
                         scrubChart(event,drag);
                     return;
                 }
-                const bar = document.elementFromPoint(event.clientX,event.clientY)?.closest('[data-chart-bar]');
-                if (!bar || !chartNode.contains(bar)) return;
-                const index = Number(bar.dataset.chartBar);
-                if (index === drag.anchor && !drag.range) return;
+                const index = chartBarAt(event);
+                if (index === undefined || (index === drag.anchor && !drag.range)) return;
                 drag.range = drag.edge === 'start' ? [Math.min(index,state.last),state.last] :
                     [state.first,Math.max(index,state.first)];
                 paintRange(...drag.range);
@@ -4999,7 +5003,10 @@ const Studio = (() => {
                 else if (!edge) {
                     void prepareSwipeAudio();
                     if (tick === undefined) inspectTick(chartTickAt(anchor,x));
-                    else inspectTick(chartTickAt(anchor,event.clientX),true);
+                    else {
+                        const index = chartBarAt(event);
+                        inspectTick(index === undefined ? tick : chartTickAt(index,event.clientX),true);
+                    }
                 }
             };
             chartNode.onlostpointercapture = () => {
