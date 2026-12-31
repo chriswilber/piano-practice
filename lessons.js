@@ -2027,6 +2027,10 @@ const Studio = (() => {
                 editor.previewTempo = event.target.value;
                 return updateChartEditor(true);
             }
+            if (event.target.id === 'builderHintLevel') {
+                ChordChart.savePreferences({...ChordChart.preferences(),hintLevel:event.target.value,hintLevelExplicit:true});
+                return renderBuilderChart(editor.chartValid ? editor.liveChart : editor.fallbackChart);
+            }
             if (event.target.matches('[data-hint-field="key"]')) return editHintField(event.target);
             if (event.target.closest('#editorMusicalPreview, #studioPreview')) return;
             if (event.target.closest('#barFillEditor')) {
@@ -2588,6 +2592,8 @@ const Studio = (() => {
             Number(range.querySelector('[data-demo-end]').value),chart.score.metre.bar);
     }
 
+    const chartHintLevels = [...ChordChart.hintLevelOptions,['off','Off']];
+
     function updateChartEditor(keepControls = false) {
         const host = $('editorChartBody');
         if (!host) return;
@@ -2644,6 +2650,8 @@ const Studio = (() => {
         const presentation = editor.area === 'presentation';
         const layoutControl = presentation ? '#chartHintPosition' : '[data-action="builder-bar:add"]';
         if (!keepControls || !$('builderTimeline') || !host.querySelector(layoutControl)) host.innerHTML = `
+            <label for="builderHintLevel">Chart hints</label>
+            <select id="builderHintLevel">${options(chartHintLevels,ChordChart.preferences().hintLevel)}</select>
             <div class="chart-lines"></div>
             ${passageTimeline('builderTimeline')}
             ${presentation ? `
@@ -2652,19 +2660,26 @@ const Studio = (() => {
                 ${chordHints.length ? '<p class="muted">A hint placed beyond its chord stays on that beat if you move or delete the chord.</p>' : ''}
                 ${hints.map((hint,i) => `<div class="chart-hint-editor" data-hint-index="${i}">
                     <strong>${esc(chart.score.events[hint.index]?.name ?? 'Bar hint')}</strong>
-                    ${hint.automatic ? `<small> · Library hint: ${esc(hint.automatic)}</small>` : ''}
+                    ${hint.suggestion ? `<small> · ${hint.pending ? 'Suggested hint' : hint.decision?.text ? 'Approved suggestion' : 'Dismissed suggestion'}</small>` :
+                        hint.automatic ? `<small> · Library hint: ${esc(hint.automatic)}</small>` : ''}
                     ${mark(hint)}
-                    <label>Position in bar<input data-hint-field="position" aria-describedby="hint-position-issue-${i}"
-                        value="${esc(M.onsetLabel(Math.max(0,(hint.tick ?? chart.score.events[hint.index].start+hint.offset)-measure.start),chart.score.metre))}"></label>
+                    ${hint.pending || (hint.suggestion && hint.hidden && !hint.decision?.text) ? '' :
+                        `<label>Position in bar<input data-hint-field="position" aria-describedby="hint-position-issue-${i}"
+                        value="${esc(M.onsetLabel(Math.max(0,(hint.tick ?? chart.score.events[hint.index].start+hint.offset)-measure.start),chart.score.metre))}"></label>`}
                     <p id="hint-position-issue-${i}" data-hint-issue class="chart-review" role="status"></p>
                     <label>Wording<textarea data-hint-field="text" rows="2">${esc(hint.text)}</textarea></label>
-                    <label><input type="checkbox" data-hint-field="show" ${hint.hidden ? '' : 'checked'}> Show on chart</label>
-                    ${hint.review ? button('Keep wording','keep-chart-hint:'+i,true) : ''}
-                    ${button(hint.automatic ? 'Restore library wording' : 'Remove hint','restore-chart-hint:' + i,true)}
+                    <label>Hint level<select data-hint-field="level">${options(
+                        hint.suggestion ? ChordChart.hintLevelOptions : [['','All levels'],...ChordChart.hintLevelOptions],hint.level ?? '')}</select></label>
+                    ${hint.pending ? button('Approve hint','approve-chart-hint:'+i) + button('Dismiss suggestion','dismiss-chart-hint:'+i,true) :
+                        hint.suggestion && hint.hidden && !hint.decision?.text ? button('Restore suggestion','restore-chart-hint:'+i,true) : `
+                            <label><input type="checkbox" data-hint-field="show" ${hint.hidden ? '' : 'checked'}> Show on chart</label>
+                            ${hint.review ? button('Keep wording','keep-chart-hint:'+i,true) : ''}
+                            ${button(hint.suggestion ? 'Reset to suggestion' : hint.automatic ? 'Restore library wording' : 'Remove hint','restore-chart-hint:'+i,true)}`}
                     </div>`).join('')}
                 <div class="studio-grid">
                     <label>Position in bar<input id="chartHintPosition" placeholder="e.g. 4, 4e or 4&amp;" value="1" aria-describedby="chartHintIssue"></label>
                     <label>Custom hint<textarea id="chartHintText" rows="2"></textarea></label>
+                    <label>Hint level<select id="chartHintLevel">${options([['','All levels'],...ChordChart.hintLevelOptions],'')}</select></label>
                 </div><p id="chartHintIssue" class="chart-review" role="status"></p>${button('Add hint','add-chart-hint',true)}` : barOperations()}
             ${presentation ? builderTransport(chart) : ''}
             ${presentation ? '<details id="builderGuidance"><summary>How this bar plays</summary><div class="chart-guidance"></div></details>' : ''}`;
@@ -2854,6 +2869,8 @@ const Studio = (() => {
             return updateChartEditor();
         }
         const row = control.closest('[data-hint-index]');
+        const hint = row && editor.chartHints[Number(row.dataset.hintIndex)];
+        if (hint?.pending || (hint?.suggestion && hint.hidden && !hint.decision?.text)) return;
         try { changeChartHint(control.dataset.hintField,row,control); }
         catch (error) { msg(error); }
     }
@@ -2904,7 +2921,9 @@ const Studio = (() => {
                     if (!decisions.length) delete chord.chartHints;
                 }
                 if (hint?.index !== undefined || !hint) {
-                    (part.chartHints ||= []).push({id:'bar:'+uid(),offset:tick-start,text,hidden:Boolean(hint?.hidden)});
+                    const level = row ? row.querySelector('[data-hint-field="level"]').value : $('chartHintLevel').value;
+                    (part.chartHints ||= []).push({id:'bar:'+uid(),offset:tick-start,text,
+                        hidden:Boolean(hint?.hidden),...(level ? {level} : {})});
                     const focused = document.activeElement === position;
                     updateChartEditor();
                     if (focused && row) {
@@ -2930,6 +2949,10 @@ const Studio = (() => {
                     return updateChartEditor();
                 }
                 if (command === 'show') decision.hidden = !control.checked;
+                if (command === 'level') {
+                    if (control.value) decision.level = control.value;
+                    else delete decision.level;
+                }
                 if (command === 'text') {
                     const wording = control.value.trim();
                     M.need(wording,'Enter hint wording.');
@@ -2956,18 +2979,35 @@ const Studio = (() => {
         const hints = event.chartHints ||= [];
         const previous = hints.find(entry => entry.id === hint?.id);
         const decision = previous || {id:hint?.id ?? 'custom:' + uid()};
-        if (command === 'keep-chart-hint') {
+        if (command === 'approve-chart-hint') {
+            M.need(hint.pending,'Choose a suggestion to approve.');
+            const text = row.querySelector('[data-hint-field="text"]').value.trim();
+            M.need(text,'Enter hint wording.');
+            const level = row.querySelector('[data-hint-field="level"]').value;
+            Object.assign(decision,{text,basis:hint.basis,key:chart.key,hidden:false});
+            if (level) decision.level = level;
+            else delete decision.level;
+            if (!previous) hints.push(decision);
+        } else if (command === 'dismiss-chart-hint') {
+            M.need(hint.pending,'Choose a suggestion to dismiss.');
+            decision.hidden = true;
+            if (!previous) hints.push(decision);
+        } else if (command === 'keep-chart-hint') {
             M.need(previous?.text && hint.review,'Choose wording that needs review.');
             previous.basis = hint.basis;
             previous.key = chart.key;
         } else if (command === 'restore-chart-hint') {
-            if (hint.automatic && previous?.hidden) {
+            if (hint.automatic && !hint.suggestion && previous?.hidden) {
                 delete previous.text;
                 delete previous.basis;
                 delete previous.key;
             } else if (previous) hints.splice(hints.indexOf(previous),1);
         } else {
             if (command === 'show') decision.hidden = !control.checked;
+            if (command === 'level') {
+                if (control.value) decision.level = control.value;
+                else delete decision.level;
+            }
             if (command === 'text') {
                 const text = control.value.trim();
                 M.need(text,'Enter hint wording.');
@@ -2978,7 +3018,7 @@ const Studio = (() => {
             if (!previous) hints.push(decision);
         }
         if (!hints.length) delete event.chartHints;
-        updateChartEditor(command === 'text' || command === 'show');
+        updateChartEditor(['text','show','level'].includes(command));
         if (command === 'text' && !editor.chartHints[Number(row.dataset.hintIndex)]?.review) {
             row.querySelector('.chart-review')?.remove();
             row.querySelector('[data-action^="keep-chart-hint:"]')?.remove();
@@ -3869,7 +3909,7 @@ const Studio = (() => {
             if (ctx?.kind === kind && ctx.compatible(item)) ctx.selected = item.id;
             return show(returnView);
         }
-        if (['add-chart-hint','restore-chart-hint','keep-chart-hint'].includes(command)) {
+        if (['add-chart-hint','restore-chart-hint','keep-chart-hint','approve-chart-hint','dismiss-chart-hint'].includes(command)) {
             const row = command !== 'add-chart-hint' ?
                 $('editorChartBody').querySelectorAll('[data-hint-index]')[i] : null;
             return changeChartHint(command,row);
@@ -4548,9 +4588,10 @@ const Studio = (() => {
 
     function lessonDisplay(item) {
         const preferences = ChordChart.preferences();
-        if (item.assistanceDefault === 'chart') return {...preferences,mode:'chart',hints:false,guidance:false};
+        const hintLevel = preferences.hintLevelExplicit ? preferences.hintLevel : 'off';
+        if (item.assistanceDefault === 'chart') return {...preferences,mode:'chart',hintLevel,guidance:false};
         if (item.assistanceDefault === 'playalong') return {...preferences,mode:'playalong',guidance:false};
-        if (item.assistanceDefault === 'no-hints') return {...preferences,hints:false};
+        if (item.assistanceDefault === 'no-hints') return {...preferences,hintLevel};
         return preferences;
     }
 
@@ -4591,7 +4632,7 @@ const Studio = (() => {
                     ${check('subdivide','Subdivisions',state.subdivide)}
                     ${item.variations.some(v => v.sections.some(part => part.pedalActions?.length || part.events.some(event => event.pedalActions?.length)))
                         ? check('pedalGuidance','Sustain pedal',display.pedal !== false) : ''}
-                    ${check('chartHints','Hints',display.hints)}
+                    ${sel('hintLevel','Chart hints',chartHintLevels,display.hintLevel)}
                     ${ChordChart.octaveToggle()}
                     ${check('showGuidance','How to play this bar',display.guidance ?? (display.mode === 'guided'))}
                     ${check('showKeyboard','Show keyboard',display.mode !== 'chart')}
@@ -4778,7 +4819,7 @@ const Studio = (() => {
 
         function applyDisplay() {
             if (!chartNode) return;
-            chartNode.classList.toggle('hide-hints',!prefs.hints);
+            chartNode.classList.toggle('hide-hints',prefs.hintLevel === 'off');
             guidanceDetails.hidden = !showGuidance();
             keyboardPanel.hidden = prefs.mode === 'chart';
         }
@@ -4797,13 +4838,13 @@ const Studio = (() => {
                 const name = el.dataset.field;
                 el.disabled = name === 'handMode' ? running || paused :
                     ['completed','confirmed'].includes(name) ? state.activity === 'demo' || running || paused || (chart && (state.first !== 0 || state.last !== measures.length-1)) :
-                    ['showKeyboard','showGuidance','chartHints','pedalGuidance','fullChart'].includes(name) ? false : running || (paused && !['tempo','clickTempo','repetitions','loop'].includes(name));
+                    ['showKeyboard','showGuidance','hintLevel','pedalGuidance','fullChart'].includes(name) ? false : running || (paused && !['tempo','clickTempo','repetitions','loop'].includes(name));
             });
             chartNode?.querySelectorAll('[data-range-edge]').forEach(handle => {
                 handle.disabled = running || Boolean(!previewState && capture);
             });
             if (!previewState && capture) host.querySelectorAll('[data-field]').forEach(el => {
-                if (!['showKeyboard','showGuidance','chartHints','pedalGuidance','fullChart'].includes(el.dataset.field)) el.disabled = true;
+                if (!['showKeyboard','showGuidance','hintLevel','pedalGuidance','fullChart'].includes(el.dataset.field)) el.disabled = true;
             });
         }
         state.refreshControls = controls;
@@ -4829,7 +4870,7 @@ const Studio = (() => {
                     inspectionOnsets.get(beatStart).push(tick);
                 }
                 chart.recall = Boolean(item.randomRecall);
-                chartNode.innerHTML = ChordChart.markup(chart,'group');
+                chartNode.innerHTML = ChordChart.markup(chart,'group',0,chart.measures.length,prefs.hintLevel);
                 selectionLine = undefined;
                 guidanceNode.style.setProperty('--guide-beats',score.metre.bar/score.metre.beat);
                 chartLines = [...chartNode.children];
@@ -5067,12 +5108,23 @@ const Studio = (() => {
                     if (activeBar) showChartContext(activeBar);
                     return;
                 }
-                if (['showKeyboard','showGuidance','chartHints','pedalGuidance'].includes(name)) {
+                if (name === 'hintLevel') {
+                    prefs.hintLevel = value;
+                    prefs.hintLevelExplicit = true;
+                    ChordChart.savePreferences({...ChordChart.preferences(),hintLevel:value,hintLevelExplicit:true});
+                    measures.forEach((measure,index) => {
+                        measure.querySelector('.chart-hints').innerHTML =
+                            ChordChart.annotationMarkup(chart,chart.measures[index],'group',value);
+                    });
+                    applyDisplay();
+                    return;
+                }
+                if (['showKeyboard','showGuidance','pedalGuidance'].includes(name)) {
                     if (name === 'showKeyboard') {
                         prefs.guidance = showGuidance();
                         prefs.mode = value ? 'playalong' : 'chart';
                     } else {
-                        prefs[{showGuidance:'guidance',chartHints:'hints',pedalGuidance:'pedal'}[name]] = value;
+                        prefs[{showGuidance:'guidance',pedalGuidance:'pedal'}[name]] = value;
                     }
                     if (!item.assistanceDefault) ChordChart.savePreferences(prefs);
                     applyDisplay();

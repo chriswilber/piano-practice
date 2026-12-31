@@ -2,6 +2,9 @@
 
 const ChordChart = (() => {
     const M = Music;
+    const hintLevels = M.hintLevels;
+    const hintLevelOptions = hintLevels.map(level => [level,level[0].toUpperCase()+level.slice(1)]);
+    const defaultHintLevel = 'beginner';
     const preferenceKey = 'piano-studio:chart-display';
     const subscript = value => String(value).replace(/[\d-]/g, digit => digit === '-' ? '₋' : '₀₁₂₃₄₅₆₇₈₉'[digit]);
     const octave = pitch => Math.floor(pitch / 12) - 1;
@@ -19,8 +22,9 @@ const ChordChart = (() => {
         try {
             const saved = JSON.parse(localStorage.getItem(preferenceKey));
             return {mode:['guided','playalong','chart'].includes(saved?.mode) ? saved.mode : 'guided',
-                hints:saved?.hints !== false,pedal:saved?.pedal !== false,guidance:saved?.guidance,fullChart:saved?.fullChart === true};
-        } catch { return {mode:'guided',hints:true}; }
+                hintLevel:[...hintLevels,'off'].includes(saved?.hintLevel) ? saved.hintLevel :
+                    saved?.hints === false ? 'off' : defaultHintLevel,hintLevelExplicit:saved?.hintLevelExplicit === true,pedal:saved?.pedal !== false,guidance:saved?.guidance,fullChart:saved?.fullChart === true};
+        } catch { return {mode:'guided',hintLevel:defaultHintLevel}; }
     }
 
     function savePreferences(display) {
@@ -49,6 +53,50 @@ const ChordChart = (() => {
         return rhythm ? [rhythm.id,rhythm.unit,rhythm.notation] : null;
     }
 
+    function proposeHints(event, previousPatterns, key, metre, add) {
+        const chord = event.name.split('/')[0];
+        const intervals = M.qualities[event.chord.quality].map(interval => interval % 12);
+        const degrees = pitches => new Set(pitches.map(pitch => (pitch-event.rootPc+12)%12));
+        const spells = pitches => [...pitches].sort((a,b) => a-b)
+            .map(pitch => pitchLabel(pitch,key)).join('–');
+        const complete = notes => intervals.length === notes.size && intervals.every(interval => notes.has(interval));
+        for (const [hand,pitches] of [['RH',event.rh],['LH',event.lh]]) {
+            if (!pitches?.length || !complete(degrees(pitches))) continue;
+            const degree = (Math.min(...pitches)-event.rootPc+12)%12;
+            const inversion = ['','1st','2nd','3rd','4th'][intervals.indexOf(degree)];
+            if (inversion) add('suggestion:inversion:'+hand,
+                `${hand} ${chord}, ${inversion} inversion (${spells(pitches)})`,
+                [chord,hand,pitches],'beginner');
+        }
+        const left = [...(event.bassNotes || []),...(event.lh || []),
+            ...(event.inheritedSlashBass === undefined ? [] : [event.inheritedSlashBass])];
+        const right = event.rh || [];
+        if (left.length && right.length && !complete(degrees(left)) && !complete(degrees(right)) &&
+            complete(degrees([...left,...right]))) {
+            add('suggestion:split',`Share ${chord} between the hands. LH ${spells(left)}, RH ${spells(right)}.`,
+                [chord,left,right],'intermediate');
+        }
+        for (const hand of ['rh','lh']) {
+            const pattern = event.patterns[hand];
+            if (!pattern || pattern.id === previousPatterns[hand]?.id || pattern.hint?.trim() ||
+                !pattern.notation || !pattern.hand) continue;
+            const slots = M.parsePattern(pattern.notation,pattern.hand);
+            const ticks = M.units[pattern.unit];
+            const pitches = event[hand] || [];
+            if (!ticks || ticks >= metre.beat || !pitches.length) continue;
+            if (slots.some(slot => slot.roll) && pitches.length > 1 &&
+                (metre.beat/ticks)%pitches.length) {
+                add('suggestion:rhythm:'+hand,
+                    `Keep the ${pitches.length}-note ${hand.toUpperCase()} pattern rolling across the beats.`,
+                    [rhythmBasis(pattern),pitches.length,metre.beat],'intermediate');
+            } else if (previousPatterns[hand] && ticks < M.units[previousPatterns[hand].unit] &&
+                slots.filter(slot => slot.kind === 'play').length > 1) {
+                add('suggestion:rhythm:'+hand,`Switch to ${pattern.unit} subdivision in the ${hand.toUpperCase()} at this chord.`,
+                    [rhythmBasis(pattern),rhythmBasis(previousPatterns[hand])],'intermediate');
+            }
+        }
+    }
+
     function resolveHints(score, key) {
         let previousPatterns = {};
         return score.events.map((event,index) => {
@@ -63,6 +111,8 @@ const ChordChart = (() => {
                 seenRhythms.add(pattern.id);
                 add('rhythm:'+pattern.id,text,0,[rhythmBasis(pattern),text]);
             }
+            proposeHints(event,previousPatterns,key,score.metre,(id,text,basis,level) =>
+                candidates.push({id,text,offset:0,basis:JSON.stringify(basis),index,level,suggestion:true}));
             previousPatterns = event.patterns;
             const applications = new Set();
             for (const figure of event.figures) {
@@ -77,13 +127,14 @@ const ChordChart = (() => {
                 const decision = saved.find(hint => hint.id === candidate.id);
                 return {...candidate,automatic:candidate.text,decision,
                     text:decision?.text ?? candidate.text,hidden:decision?.hidden,
+                    level:decision?.level ?? candidate.level,pending:candidate.suggestion && !decision?.text && !decision?.hidden,
                     review:Boolean(decision?.text && (decision.basis !== candidate.basis || decision.key !== key))};
             });
             for (const decision of saved) {
                 if (byId.has(decision.id) || !decision.text) continue;
                 const basis = customBasis(event);
                 hints.push({id:decision.id,index,offset:Math.min(decision.offset ?? 0,event.ticks-1),text:decision.text,
-                    decision,basis,hidden:decision.hidden,
+                    decision,basis,hidden:decision.hidden,level:decision.level,
                     review:decision.basis !== basis || decision.key !== key});
             }
             return hints;
@@ -143,7 +194,7 @@ const ChordChart = (() => {
                 const event = score.events[index];
                 for (const hint of hints[index]) {
                     const tick = event.start + hint.offset;
-                    if (tick >= start && tick < end && !hint.hidden && hint.text)
+                    if (tick >= start && tick < end && !hint.hidden && !hint.pending && hint.text)
                         annotations.push({...hint,tick});
                 }
             }
@@ -157,7 +208,37 @@ const ChordChart = (() => {
         return {score,key,measures,hints,rhythm};
     }
 
-    function markup(chart, interactive = false, firstBar = 0, endBar = chart.measures.length) {
+    function annotationMarkup(chart, measure, interactive, level) {
+        if (level === 'off') return '';
+        const minimum = hintLevels.indexOf(level);
+        const groups = new Map();
+        for (const hint of [...measure.annotations].sort((a,b) => a.tick-b.tick)) {
+            if (hint.level && hintLevels.indexOf(hint.level) < minimum) continue;
+            if (!groups.has(hint.tick)) groups.set(hint.tick,[]);
+            groups.get(hint.tick).push(hint);
+        }
+        const lanes = [];
+        return [...groups.values()].map(hints => {
+            const [hint] = hints;
+            const {bar,beat} = chart.score.metre;
+            const position = hint.tick-measure.start;
+            const anchor = Math.floor(position/bar*100);
+            const longestLine = Math.max(...hints.flatMap(entry => entry.text.split('\n').map(line => line.length)));
+            const span = Math.min(85,Math.max(45,longestLine*7));
+            // Give final-beat wording room near the barline while retaining subdivision order.
+            const finalBeat = hint.index === undefined && position >= bar-beat;
+            const placeLeft = hint.index === undefined && (finalBeat || anchor+span > 100);
+            const rightEdge = finalBeat ? Math.round(100-(100-anchor)/4) : anchor+1;
+            const from = placeLeft ? Math.max(0,rightEdge-span) : Math.min(anchor,100-span);
+            const to = placeLeft ? rightEdge : from+span;
+            let row = lanes.findIndex(end => end <= from);
+            if (row < 0) row = lanes.length;
+            lanes[row] = to;
+            return `<span class="chart-hint" data-hint-tick="${hint.tick}" style="grid-area:${row+1}/${from+1}/auto/${to+1};text-align:${!placeLeft && anchor === from ? 'left' : 'right'}" data-review="${hints.some(entry => entry.review)}">${hints.map(entry => entry.technique && interactive ? techniqueLink(entry.technique,entry.text) : esc(entry.text)).join('\n')}${hints.some(entry => entry.review) ? ' <span title="Review this wording">⚑</span>' : ''}</span>`;
+        }).join('');
+    }
+
+    function markup(chart, interactive = false, firstBar = 0, endBar = chart.measures.length, level = preferences().hintLevel) {
         const lines = [];
         let line;
         let lineEnd = 0;
@@ -197,24 +278,7 @@ const ChordChart = (() => {
                 const width = 'calc('+(letters+1)+'ch + 2 * var(--chart-symbol-inset))';
                 return 'minmax(min(calc(100% / '+chordColumns+'), '+width+'), '+ticks+'fr)';
             }).join(' ');
-            const lanes = [];
-            const annotations = [...measure.annotations].sort((a,b) => a.tick-b.tick).map(hint => {
-                const {bar,beat} = chart.score.metre;
-                const position = hint.tick-measure.start;
-                const anchor = Math.floor(position/bar*100);
-                const longestLine = Math.max(...hint.text.split('\n').map(line => line.length));
-                const span = Math.min(85,Math.max(45,longestLine*7));
-                // Give final-beat wording room near the barline while retaining subdivision order.
-                const finalBeat = hint.index === undefined && position >= bar-beat;
-                const placeLeft = hint.index === undefined && (finalBeat || anchor+span > 100);
-                const rightEdge = finalBeat ? Math.round(100-(100-anchor)/4) : anchor+1;
-                const from = placeLeft ? Math.max(0,rightEdge-span) : Math.min(anchor,100-span);
-                const to = placeLeft ? rightEdge : from+span;
-                let row = lanes.findIndex(end => end <= from);
-                if (row < 0) row = lanes.length;
-                lanes[row] = to;
-                return `<span class="chart-hint" data-hint-tick="${hint.tick}" style="grid-area:${row+1}/${from+1}/auto/${to+1};text-align:${!placeLeft && anchor === from ? 'left' : 'right'}" data-review="${hint.review}">${hint.technique && interactive ? techniqueLink(hint.technique,hint.text) : esc(hint.text)}${hint.review ? ' <span title="Review this wording">⚑</span>' : ''}</span>`;
-            }).join('');
+            const annotations = annotationMarkup(chart,measure,interactive,level);
             let active;
             const overlaps = measure.segments.flatMap(segment => {
                 let overlap = [];
@@ -406,5 +470,5 @@ const ChordChart = (() => {
         return `<label class="studio-check ${inGuidance ? 'chart-octave-toggle' : ''}"><input type="checkbox" data-guidance-octaves ${octaveNumbers ? 'checked' : ''}> Show octave numbers</label>`;
     }
 
-    return {octaveToggle,formatEstimate,preferences,savePreferences,make,markup,prepareGuidance,guidance,customBasis};
+    return {hintLevelOptions,annotationMarkup,octaveToggle,formatEstimate,preferences,savePreferences,make,markup,prepareGuidance,guidance,customBasis};
 })();

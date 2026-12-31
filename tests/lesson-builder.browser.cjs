@@ -51,7 +51,11 @@ async function run() {
             const inspection = {...Music.copy(template),id:'test-beat-inspection',name:'Beat inspection fixture'};
             const inspectionPart = inspection.variations[0].sections[0];
             inspectionPart.events.push(...Array.from({length:20},() => Music.copy(fill)));
-            bundle.lessons.push(template,placements,inspection);
+            const hintLesson = {...Music.copy(template),id:'test-chart-hints',name:'Chart hint fixture'};
+            const hintChord = hintLesson.variations[0].sections[0].events[1];
+            hintChord.voicing = {rh:[55,59,64]};
+            hintChord.chord = {root:'E',quality:'m'};
+            bundle.lessons.push(template,placements,inspection,hintLesson);
             const music = ContentLibrary.merge(data.music,ContentLibrary.inspect(bundle,data.music),false);
             const history = [{id:'past-practice',sections:[{duration:10}],sectionAudio:['data:audio/wav;base64,UklGRg=='],
                 stageResults:[{completed:2}],notes:['Preserve this note.']}];
@@ -77,6 +81,33 @@ async function run() {
             await page.locator('.library-list').waitFor();
         }
         assert.deepEqual(await stored(),stateBefore,'opening and saving stored lessons must preserve the full snapshot');
+
+        await open('Chart hint fixture');
+        await action('builder-area:presentation').click();
+        const hintBar = page.locator('#editorChartBody [data-chart-bar="1"]');
+        await hintBar.click();
+        const inversion = page.locator('.chart-hint-editor').filter({has:page.getByRole('button',{name:'Approve hint',exact:true})});
+        assert.match(await inversion.getByRole('textbox',{name:'Wording'}).inputValue(),/RH Em, 1st inversion.*G₃–B₃–E₄/);
+        assert.equal(await hintBar.getByText('1st inversion',{exact:false}).count(),0);
+        await inversion.getByRole('textbox',{name:'Wording'}).fill('Put your thumb on G');
+        await inversion.getByRole('combobox',{name:'Hint level'}).selectOption('intermediate');
+        await inversion.getByRole('button',{name:'Approve hint'}).click();
+        await hintBar.getByText('Put your thumb on G',{exact:true}).waitFor();
+        await page.locator('#builderHintLevel').selectOption('expert');
+        assert.equal(await hintBar.getByText('Put your thumb on G',{exact:true}).count(),0);
+        await action('save-exit').click();
+        await page.reload();
+        await page.evaluate(() => go('Lesson library'));
+        await open('Chart hint fixture');
+        assert.equal(await page.locator('#builderHintLevel').inputValue(),'expert');
+        await page.locator('#builderHintLevel').selectOption('beginner');
+        await hintBar.getByText('Put your thumb on G',{exact:true}).waitFor();
+        await action('cancel').click();
+        const storedHint = (await stored()).music.lessons.find(item=>item.id==='test-chart-hints')
+            .variations[0].sections[0].events[1].chartHints.find(hint=>hint.id==='suggestion:inversion:RH');
+        assert.equal(storedHint.level,'intermediate');
+        assert.equal(storedHint.text,'Put your thumb on G');
+        await page.evaluate(initial => commitData(initial),stateBefore);
 
         await open('Test fill and held bass');
         const addBarChord = page.locator('#barAddChord');

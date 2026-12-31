@@ -18,6 +18,7 @@ const Music = (() => {
     const naturals = {C:0,D:2,E:4,F:5,G:7,A:9,B:11};
     const sharpNames = ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
     const flatNames = ['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'];
+    const hintLevels = ['beginner','intermediate','expert','pro'];
     const allowances = {prepare:20, transition:15, reset:10, reflect:30};
     const copy = item => JSON.parse(JSON.stringify(item));
     const mod = (number, divisor) => ((number % divisor) + divisor) % divisor;
@@ -646,6 +647,7 @@ const Music = (() => {
         need(list(hints) && hints.length <= 256 && hints.every(hint => object(hint) && label(hint.id) &&
             (hint.offset === undefined || integer(hint.offset,0,98303)) &&
             ['text','basis','key'].every(field => hint[field] === undefined || typeof hint[field] === 'string') &&
+            (hint.level === undefined || hintLevels.includes(hint.level)) &&
             (hint.hidden === undefined || typeof hint.hidden === 'boolean')) &&
             new Set(hints.map(hint => hint.id)).size === hints.length, 'Invalid chord chart hints.');
     }
@@ -1070,6 +1072,6 @@ const Music = (() => {
             })};
     }
 
-    return {version,metres,units,qualities,allowances,copy,need,number,integer,get,parseNote,parseChord,parseChordSymbol,durationTicks,leftPitch,transpose,
+    return {version,metres,units,qualities,hintLevels,allowances,copy,need,number,integer,get,parseNote,parseChord,parseChordSymbol,durationTicks,leftPitch,transpose,
         pitchName,eventNotes,harmonyChanges,chordRepeats,figureNoteLabels,resolveFigures,validateTechnique,techniqueFigures,parsePattern,rhythmEvents,compatible,stageDefaults,effectiveVariation,defaultRhythm,resolve,estimate,planStages,validateState,validationReport,hits,soundingHits,slashBassWarnings,passage,pedalActions,sectionPedalActions,sectionSpans,sectionTicks,spanTicks,fillHits,pedalDownBefore,onsetLabel,onsetFractions,validateChartLayout,validateChartHints};
 })();
