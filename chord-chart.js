@@ -150,6 +150,7 @@ const ChordChart = (() => {
             ...(event.voicing ? [event.voicing] : []),
             ...(event.lhInversion !== undefined ? [event.lhInversion] : []),
             ...(event.lhOctave !== undefined || event.rhOctave !== undefined ? [{lh:event.lhOctave,rh:event.rhOctave}] : []),
+            ...(event.bassChanges?.length ? [event.bassChanges] : []),
             ...(event.bassPart && !migratedBass ? [event.bassPart,rhythmBasis(event.patterns.bass)] : [])]);
     }
 

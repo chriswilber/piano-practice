@@ -28,9 +28,23 @@ const ContentLibrary = (() => {
     }
 
     function currentLesson(lesson) {
-        if (!sectionList(lesson).some(section => Object.hasOwn(section,'lh') || Object.hasOwn(section,'rh'))) return lesson;
+        const hasLegacyPhrases = (owner,field) => Object.hasOwn(owner,field);
+        if (!sectionList(lesson).some(section => Object.hasOwn(section,'lh') || Object.hasOwn(section,'rh') ||
+            hasLegacyPhrases(section,'fills') || (Array.isArray(section.events) && section.events.some(event => event && hasLegacyPhrases(event,'figures'))))) return lesson;
         const copy = M.copy(lesson);
         removeSectionRhythms(copy);
+        for (const section of sectionList(copy)) {
+            const convert = (owner,field) => {
+                if (!hasLegacyPhrases(owner,field)) return;
+                M.need(Array.isArray(owner[field]) && (owner.customPhrases === undefined || Array.isArray(owner.customPhrases)),
+                    'Invalid custom phrase data.');
+                owner.customPhrases = [...(owner.customPhrases || []),...owner[field]];
+                delete owner[field];
+                if (!owner.customPhrases.length) delete owner.customPhrases;
+            };
+            convert(section,'fills');
+            if (Array.isArray(section.events)) for (const event of section.events) if (event) convert(event,'figures');
+        }
         return copy;
     }
 
@@ -69,7 +83,7 @@ const ContentLibrary = (() => {
     function upgradeState(state) {
         M.need([1,2,3,M.version].includes(state?.version),'Unsupported lesson data version.');
         const copy = M.copy(state);
-        for (const lesson of copy.lessons) removeSectionRhythms(lesson);
+        copy.lessons = copy.lessons.map(currentLesson);
         return {...copy,techniques:copy.techniques ?? [],version:M.version};
     }
 
@@ -119,6 +133,8 @@ const ContentLibrary = (() => {
             // Historical sessions carry their own snapshots, independently of the current content contract.
             if (music.version === M.version) M.validateState(music);
             const lessons = music.lessons.map(currentLesson);
+            if (music.version === M.version && lessons.some((lesson,i) => lesson !== music.lessons[i]))
+                M.validateState({...music,lessons});
             if (!Object.hasOwn(snapshot,'suppliedSeen') && music.techniques !== undefined &&
                 lessons.every((lesson,i) => lesson === music.lessons[i])) return snapshot;
             const {suppliedSeen,...saved} = snapshot;
@@ -249,5 +265,5 @@ const ContentLibrary = (() => {
         return {summary,conflicts,resolve};
     }
 
-    return {inspect,merge,prepare,reconcileFirstConnection,removeSectionRhythms};
+    return {currentLesson,inspect,merge,prepare,reconcileFirstConnection,removeSectionRhythms};
 })();

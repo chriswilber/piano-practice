@@ -97,9 +97,11 @@ const Persistence = (() => {
         if (activity.kind !== 'lessons') return 1;
         const events = item => (item.variations || []).flatMap(variation =>
             (variation.sections || []).flatMap(section => section.events || []));
-        const chords = item => events(item).map(({figures, ...chord}) => chord);
-        const figures = item => events(item).flatMap(event => event.figures || []);
-        return compareLists(chords(a),chords(b)) + compareLists(figures(a),figures(b)) +
+        const chords = item => events(item).map(({customPhrases,figures,...chord}) => chord);
+        const phrases = item => (item.variations || []).flatMap(variation => (variation.sections || []).flatMap(section =>
+            [...(section.customPhrases ?? section.fills ?? []),
+                ...(section.events || []).flatMap(event => event.customPhrases ?? event.figures ?? [])]));
+        return compareLists(chords(a),chords(b)) + compareLists(phrases(a),phrases(b)) +
             ['tempo','targetTempo','key','lh','rh'].filter(key => a[key] !== b[key]).length;
     }
 

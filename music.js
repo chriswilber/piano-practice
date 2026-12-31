@@ -153,7 +153,7 @@ const Music = (() => {
 
     function sectionTicks(section, duration = event => event.ticks) {
         const chords = sectionSpans(section,duration).reduce((end,span) => Math.max(end,span.next),0);
-        const fills = section.fills ?? [];
+        const fills = section.customPhrases ?? section.fills ?? [];
         need(list(fills) && fills.every(fill => object(fill) && owns(units,fill.unit) && list(fill.slots) &&
             Number.isInteger(fill.offset)), 'Enter valid fill positions and subdivisions.');
         return fills.reduce((end,fill) => Math.max(end,fill.offset+units[fill.unit]*fill.slots.length),chords);
@@ -161,13 +161,14 @@ const Music = (() => {
 
     function fillHits(section, shift, metre) {
         const limit = metre.bar*256;
-        const fills = section.fills ?? [];
+        const fills = section.customPhrases ?? section.fills ?? [];
         need(list(fills), 'Enter a list of fills.');
         return fills.flatMap(fill => {
             need(object(fill) && ['LH','RH'].includes(fill.hand) && owns(units,fill.unit) &&
                 list(fill.slots) && integer(fill.slots.length,1,64) &&
                 integer(fill.offset,0,limit-units[fill.unit]*fill.slots.length),
-                'Choose a fill onset, subdivision and 1–64 positions inside the arrangement.');
+                'Choose a phrase onset, subdivision and 1–64 positions inside the arrangement.');
+            need(fill.mode === undefined || ['add','replace'].includes(fill.mode),'Choose Add or Replace for the phrase.');
             const duration = units[fill.unit];
             const hits = [];
             let previous;
@@ -232,6 +233,28 @@ const Music = (() => {
     function blockVoicing(event, harmony) {
         return {...event,chord:harmony.chord,bass:harmony.bass,chartBass:harmony.chartBass,custom:null,inversion:0,voicing:undefined,lhInversion:undefined,
             noteSpellings:event.noteSpellings?.bass ? {bass:event.noteSpellings.bass} : undefined};
+    }
+
+    function resolveBassChanges(event,lesson,key) {
+        const changes = event.bassChanges;
+        if (changes === undefined) return [];
+        need(list(changes) && changes.length <= 64,'Enter up to 64 bass changes per chord.');
+        if (!changes.length) return [];
+        need(event.bassPart && event.bassPart.notes === undefined && event.bassPart.rhythm === '@block' &&
+            event.bassPart.ticks === undefined,'Choose the held bass preset with no custom hold length to add bass changes.');
+        const octave = event.bassOctave ?? lesson.bassOctave;
+        const shift = transpose(lesson,key);
+        let previous = 0;
+        return changes.map(change => {
+            need(object(change) && integer(change.offset,previous+1,event.ticks-1),
+                'Place each bass change after the chord starts and before it ends, with one change per position.');
+            previous = change.offset;
+            const pitch = (octave+1)*12+parseNote(change.note).chromatic+shift;
+            need(integer(pitch,21,108),'A bass change falls outside the keyboard in '+key+'.');
+            return {offset:change.offset,pitch,
+                label:shift ? pitchName(pitch,key)+(Math.floor(pitch/12)-1) :
+                    change.note+octave};
+        });
     }
 
     function validateKeyboard(notes, key) {
@@ -330,7 +353,7 @@ const Music = (() => {
             need(t.qualities.includes(active.quality) && ((event.custom || event.voicing?.[t.hand.toLowerCase()]?.length) ? t.allowCustom === true :
                 t.inversions.includes(event.inversion)), t.name + ': incompatible chord or voicing.');
             const overlaps = f => f.hand === a.hand && f.offset < a.offset+a.ticks && f.offset+f.ticks > a.offset;
-            need(!windows.some(overlaps) && !(event.figures || []).some(f => f.mode === 'replace' && overlaps(f)),
+            need(!windows.some(overlaps) && !(event.customPhrases ?? event.figures ?? []).some(f => f.mode === 'replace' && overlaps(f)),
                 t.name + ': overlapping replacement windows.');
             windows.push({...a});
             const root = a.hand === 'RH' ? (notes.rhTechniqueRoot ?? notes.rhRoot) : notes.lhRoot;
@@ -356,7 +379,7 @@ const Music = (() => {
     }
 
     function resolveFigures(event, notes, arrangementRemaining = event.ticks) {
-        const figures = event.figures ?? [];
+        const figures = event.customPhrases ?? event.figures ?? [];
         need(list(figures) && figures.length <= 64, 'Use up to 64 timed figures per chord.');
         const ids = figures.filter(figure => figure?.id !== undefined).map(figure => figure.id);
         need(ids.every(label) && new Set(ids).size === ids.length, 'Timed figure IDs must be unique.');
@@ -526,14 +549,21 @@ const Music = (() => {
 
         let sourceTicks = 0;
         const arrangementTicks = variation.sections.reduce((total,part) => total+sectionTicks(part),0);
-        const pedal = [], independent = [], chartHints = [];
+        const pedal = [], independent = [], phraseReplacements = [], chartHints = [];
         const shift = transpose(lesson,stage.key);
         const sequence = variation.sections.flatMap(part => {
             const sectionStart = sourceTicks;
             const sectionEnd = sectionStart+sectionTicks(part);
             for (const {action,offset} of sectionPedalActions(part)) pedal.push({action,tick:sectionStart+offset});
-            if (stage.mode === 'authored') for (const hit of fillHits(part,shift,metre))
-                independent.push({...hit,tick:hit.tick+sectionStart,end:hit.end+sectionStart});
+            if (stage.mode === 'authored') {
+                for (const hit of fillHits(part,shift,metre))
+                    independent.push({...hit,tick:hit.tick+sectionStart,end:hit.end+sectionStart});
+                for (const phrase of part.customPhrases ?? part.fills ?? []) {
+                    if (phrase.mode !== 'replace') continue;
+                    const tick = sectionStart+phrase.offset;
+                    phraseReplacements.push({hand:phrase.hand.toLowerCase(),tick,end:tick+units[phrase.unit]*phrase.slots.length});
+                }
+            }
             for (const hint of part.chartHints || []) chartHints.push({...hint,tick:sectionStart+hint.offset});
             const entries = sectionSpans(part).map(({event,start,next}) => ({
                 part,event,sourceStart:sectionStart+start,sourceEnd:sectionStart+next,
@@ -607,7 +637,7 @@ const Music = (() => {
             }
             const applied = stage.mode === 'block' ? {figures:[],windows:[]} : techniqueFigures(event,notes,lesson.techniqueDefinitions);
             const figures = stage.mode === 'block' ? [] : [...resolveFigures(event,notes,arrangementRemaining),...applied.figures];
-            events.push({...event,...notes,techniqueWindows:applied.windows,spanIndex:events.length,section:part.name,sectionInstructions:part.instructions,
+            events.push({...event,...notes,resolvedBassChanges:stage.mode === 'block' ? [] : resolveBassChanges(event,lesson,stage.key),techniqueWindows:applied.windows,spanIndex:events.length,section:part.name,sectionInstructions:part.instructions,
                 start:localStart,end:localStart + event.ticks,sourceStart,sourceBassOctave:event.bassOctave ?? lesson.bassOctave,patterns,figures});
             if (stage.mode === 'block' && !changes.length) blockEvents.push(events.at(-1));
         }
@@ -621,7 +651,9 @@ const Music = (() => {
         const hintEnd = rangeEnd === arrangementTicks ? Math.ceil(rangeEnd/metre.bar)*metre.bar : rangeEnd;
         const positionedHints = chartHints.filter(hint => hint.tick >= rangeStart && hint.tick < hintEnd)
             .map(hint => ({...hint,tick:hint.tick-rangeStart}));
-        return {events,harmonies,fills,positionedHints,sourceStart:rangeStart,pedal:actions,initialPedalDown,...(stage.mode === 'block' ? {blockEvents} : {}),ticks,secondsPerTick:60 / stage.tempo / beat,countTicks:stage.count * metre.bar,metre,metreName:lesson.metre};
+        const replacementPhrases = phraseReplacements.filter(phrase => phrase.tick < rangeEnd && phrase.end > rangeStart)
+            .map(phrase => ({...phrase,tick:phrase.tick-rangeStart,end:phrase.end-rangeStart}));
+        return {events,harmonies,fills,replacementPhrases,positionedHints,sourceStart:rangeStart,pedal:actions,initialPedalDown,...(stage.mode === 'block' ? {blockEvents} : {}),ticks,secondsPerTick:60 / stage.tempo / beat,countTicks:stage.count * metre.bar,metre,metreName:lesson.metre};
     }
 
     function checkList(items, title) {
@@ -757,6 +789,7 @@ const Music = (() => {
                                     }
                                 }
                                 resolveFigures(event,notes,spanRemaining);
+                                resolveBassChanges(event,lesson,permittedKey);
                                 techniqueFigures(event,notes,definitions);
                             }
                             const notes = eventNotes(event,lesson,key);
@@ -914,8 +947,20 @@ const Music = (() => {
                     if (!voicing?.length) continue;
                     const end = bass && !score.blockEvents && event.bassPart.ticks ?
                         Math.min(score.ticks,event.start+event.bassPart.ticks) : event.end;
-                    emit(event.start,end,voicing,hand);
-                    if (bass && !event.bassPart.followHand) output.at(-1).bassPart = true;
+                    const changes = bass ? event.resolvedBassChanges || [] : [];
+                    if (changes.length) {
+                        const entries = [{offset:0,pitch:voicing[0]},...changes];
+                        entries.forEach(({offset,pitch,label},i) => {
+                            const start = event.start+offset;
+                            const next = entries[i+1];
+                            output.push({tick:start,end:next ? event.start+next.offset : end,
+                                notes:[pitch],hand,accent:false,bassPart:true,
+                                ...(label ? {noteLabels:[label]} : {})});
+                        });
+                    } else {
+                        emit(event.start,end,voicing,hand);
+                        if (bass && !event.bassPart.followHand) output.at(-1).bassPart = true;
+                    }
                     if (displaySlot) displaySlot({hand,index:event.spanIndex ?? index,tick:event.start,end:event.end,
                         token:hand === 'lh' ? (bass ? event.bassPart.notes !== undefined : event.explicitLH) ? '*' : 'B' : event.rh.length === 3 ? '(LMH)' :
                             event.rh.length === 1 ? '1' : '(' + event.rh.map((_,i) => i+1).join('+') + ')'});
@@ -977,15 +1022,19 @@ const Music = (() => {
             ...(figure.noteLabels ? {noteLabels:figure.noteLabels} : {})
         }))).sort((a,b) => a.tick-b.tick);
         const replacements = [...figures.filter(figure => figure.mode === 'replace' && !figure.technique),...score.events.flatMap(event => (event.techniqueWindows || []).map(w => ({hand:w.hand.toLowerCase(),tick:event.start+w.offset,end:event.start+w.offset+w.ticks})))];
-        const patternHits = output.filter(hit => {
-            const replacement = !hit.bassPart && replacements.find(figure => figure.hand === hit.hand &&
+        const gridReplacements = score.replacementPhrases || [];
+        const outsideReplacements = (hit,windows) => {
+            const replacement = !hit.bassPart && windows.find(figure => figure.hand === hit.hand &&
                 figure.tick < hit.end && figure.end > hit.tick);
             if (!replacement) return true;
             if (replacement.tick <= hit.tick) return false;
             hit.end = replacement.tick;
             return true;
-        });
-        const combined = [...patternHits,...repeatHits,...figures,...(score.fills || [])];
+        };
+        const windows = gridReplacements.length ? [...replacements,...gridReplacements].sort((a,b) => a.tick-b.tick) : replacements;
+        const patternHits = output.filter(hit => outsideReplacements(hit,windows));
+        const combined = [...patternHits,...repeatHits.filter(hit => outsideReplacements(hit,gridReplacements)),
+            ...figures,...(score.fills || [])];
         const inherited = events.filter(event => event.inheritedSlashBass !== undefined && event.patterns.lh?.id !== 'lh-silence');
         if (inherited.length) {
             const lifts = (score.pedal || []).filter(entry => entry.action === 'up');
@@ -1073,5 +1122,5 @@ const Music = (() => {
     }
 
     return {version,metres,units,qualities,hintLevels,allowances,copy,need,number,integer,get,parseNote,parseChord,parseChordSymbol,durationTicks,leftPitch,transpose,
-        pitchName,eventNotes,harmonyChanges,chordRepeats,figureNoteLabels,resolveFigures,validateTechnique,techniqueFigures,parsePattern,rhythmEvents,compatible,stageDefaults,effectiveVariation,defaultRhythm,resolve,estimate,planStages,validateState,validationReport,hits,soundingHits,slashBassWarnings,passage,pedalActions,sectionPedalActions,sectionSpans,sectionTicks,spanTicks,fillHits,pedalDownBefore,onsetLabel,onsetFractions,validateChartLayout,validateChartHints};
+        pitchName,eventNotes,harmonyChanges,chordRepeats,figureNoteLabels,resolveFigures,resolveBassChanges,validateTechnique,techniqueFigures,parsePattern,rhythmEvents,compatible,stageDefaults,effectiveVariation,defaultRhythm,resolve,estimate,planStages,validateState,validationReport,hits,soundingHits,slashBassWarnings,passage,pedalActions,sectionPedalActions,sectionSpans,sectionTicks,spanTicks,fillHits,pedalDownBefore,onsetLabel,onsetFractions,validateChartLayout,validateChartHints};
 })();
