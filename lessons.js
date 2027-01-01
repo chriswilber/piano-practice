@@ -2087,7 +2087,7 @@ const Studio = (() => {
             return `<fieldset data-stage="${i}"><legend>Stage ${i+1}</legend><div class="studio-grid">
                 ${input('name','Stage name',stage.name)}
                 ${item.type === 'unstructured' ? '' : `
-                ${sel('variation','Arrangement',empty(pairs(item.variations),'Lesson default · '+(M.effectiveVariation(item,{})?.name || '')),stage.variation || '',true)}
+                ${sel('variation','Arrangement',pairs(item.variations),variation?.id || '',true)}
                 ${sel('section','Section',empty(pairs(variation?.sections || []),'Whole arrangement'),stage.section,true)}
                 ${input('firstChord','First performance span (optional)',stage.firstChord || '','number','min="1" step="1"')}
                 ${input('lastChord','Last performance span (optional)',stage.lastChord || '','number','min="1" step="1"')}
@@ -2491,18 +2491,21 @@ const Studio = (() => {
     function readStages(host, stages, item, editingDefault) {
         for (const node of host.querySelectorAll(':scope > [data-stage]')) {
             const stage = stages[Number(node.dataset.stage)];
-            const oldVariation = stage.variation;
+            const oldVariation = M.effectiveVariation(item,stage)?.id;
+            const chosenVariation = fieldReader(node,'variation',oldVariation);
+            const variationChanged = chosenVariation !== oldVariation;
             const oldSection = stage.section;
-            take(node,stage,['name','section','firstChord','lastChord','key','variation','rh','lh','mode','tempo','completion','reps','retries',
+            take(node,stage,['name','section','firstChord','lastChord','key','rh','lh','mode','tempo','completion','reps','retries',
                 'minutes','partial','instructions','success']);
             if (node.querySelector('[data-field="exactTime"]')) stage.exactTime = fieldReader(node,'exactTime');
             stage.count = Number(fieldReader(node,'count',stage.count));
-            if (stage.variation !== oldVariation) {
+            if (variationChanged) {
+                stage.variation = chosenVariation;
                 const selected = M.effectiveVariation(item,stage);
                 stage.section = '';
                 for (const hand of hands) if (stage[hand] && selected?.[hand + 'Allowed'].length && !selected[hand + 'Allowed'].includes(stage[hand])) stage[hand] = '';
             }
-            if (oldSection !== stage.section || oldVariation !== stage.variation) {
+            if (oldSection !== stage.section || variationChanged) {
                 stage.firstChord = 0;
                 stage.lastChord = 0;
             }

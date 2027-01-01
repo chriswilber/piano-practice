@@ -98,7 +98,12 @@ async function run() {
         assert.equal(await page.locator('#lessonSong').inputValue(),linkedSong.id);
         assert.equal(await page.locator('#editorChartBody').count(),0);
         const passage = page.locator('[data-stage="0"]');
-        assert(await passage.getByRole('combobox',{name:'Arrangement',exact:true}).isVisible());
+        const stageArrangement = passage.getByRole('combobox',{name:'Arrangement',exact:true});
+        assert(await stageArrangement.isVisible());
+        assert.deepEqual(await stageArrangement.locator('option').allTextContents(),
+            linkedSong.variations.map(choice => choice.name));
+        assert.equal(await stageArrangement.inputValue(),
+            linkedLesson.stages[0].variation || linkedSong.defaultVariation || linkedSong.variations[0].id);
         assert(await passage.getByRole('combobox',{name:'Section',exact:true}).isVisible());
         await action('open-lesson-song').click();
         await page.getByRole('heading',{name:'Arrangement editor',exact:true}).waitFor();
