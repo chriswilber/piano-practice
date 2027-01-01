@@ -760,7 +760,7 @@ const Studio = (() => {
             <div id="editorChart">
                 ${variation.sections.length > 1 ? `<label class="studio-check"><input type="checkbox" id="builderWholeArrangement"
                     ${editor.wholeArrangement ? 'checked' : ''}> Whole arrangement</label>` : ''}
-                <div id="editorChartBody"><div class="chart-lines"></div></div>
+                <div id="editorChartBody"><div class="chart-lines chart-lines--interactive"></div></div>
                 <p id="builderChartError" role="alert"></p>
             </div>
             <div ${presentation ? '' : 'hidden'}>
@@ -2859,7 +2859,9 @@ const Studio = (() => {
         const host = $('editorChartBody');
         const {first,end} = builderChartBars(timeline);
         const lines = host.querySelector('.chart-lines');
-        const markup = chart ? ChordChart.markup(chart,true,first,end) :
+        const {hintLevel} = ChordChart.preferences();
+        lines.classList.toggle('hide-hints',hintLevel === 'off');
+        const markup = chart ? ChordChart.markup(chart,true,first,end,hintLevel) :
             Array.from({length:Math.max(0,end-first)},(_,offset) => {
                 const index = first+offset;
                 return `<button type="button" class="alt" data-chart-bar="${index}">Bar ${index+1}</button>`;
@@ -2946,7 +2948,7 @@ const Studio = (() => {
         if (!keepControls || !$('builderTimeline') || !host.querySelector(layoutControl)) host.innerHTML = `
             <label for="builderHintLevel">Chart hints</label>
             <select id="builderHintLevel">${options(chartHintLevels,ChordChart.preferences().hintLevel)}</select>
-            <div class="chart-lines"></div>
+            <div class="chart-lines chart-lines--interactive"></div>
             ${passageTimeline('builderTimeline')}
             ${presentation ? `
                 <div class="row">${button(measure.lineBreak ? 'Remove line break' : 'Start new line at this bar','builder-line-break',true)}</div>
@@ -5457,7 +5459,7 @@ const Studio = (() => {
                 ${variation?.objective || variation?.considerations ? `<details><summary>Variation notes</summary>
                     ${[variation.objective,variation.considerations].filter(Boolean).map(note => `<p>${formatVoicings(note)}</p>`).join('')}
                 </details>` : ''}
-                <div id="studioChart" class="chart-lines" aria-label="Practice chord chart"></div>
+                <div id="studioChart" class="chart-lines chart-lines--interactive chart-lines--fixed-rows" aria-label="Practice chord chart"></div>
                 ${passageTimeline('practiceTimeline',true)}` : ''}
             ${transportControls}
             ${item.type === 'unstructured' ? '<p id="studioPosition" role="status" hidden></p>' : ''}

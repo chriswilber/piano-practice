@@ -340,6 +340,12 @@ async function run() {
         const editorChart = page.locator('#editorChartBody');
         assert.equal(await editorChart.locator('[data-chart-bar="0"]').getAttribute('data-inspected-onset'),'2');
         assert((await editorChart.locator('.practice-chart-counts span').allTextContents()).includes('2'));
+        const countsAtBottomOfChordRow = bar => bar.evaluate(node => {
+            const counts = node.querySelector('.practice-chart-counts').getBoundingClientRect();
+            const symbols = node.querySelector('.chart-symbols').getBoundingClientRect();
+            return Math.abs(counts.bottom-symbols.bottom) < 2;
+        });
+        assert(await countsAtBottomOfChordRow(editorChart.locator('[data-chart-bar="0"]')));
         assert.equal(await editorChart.locator('[data-chart-bar="0"]').locator('.chart-bar-number').textContent(),'1');
         assert.equal(await editorChart.locator('[data-chart-bar="0"]').evaluate(bar => getComputedStyle(bar,'::before').content),'none');
         assert((await editBeat.boundingBox()).height < 30,'timing labels fit the guidance lane');
@@ -1020,6 +1026,7 @@ async function run() {
         assert.equal(await practiceGuidance.locator('tr.is-active th').textContent(),'2');
         const activeHarmony = bars.first().locator('.chart-symbol.is-active');
         assert.equal(await activeHarmony.count(),1);
+        assert(await countsAtBottomOfChordRow(bars.first()));
         assert.equal(await bars.first().locator('.chart-bar-number').textContent(),'1');
         assert.equal(await bars.first().evaluate(bar => getComputedStyle(bar,'::before').content),'none');
         assert.equal(await activeHarmony.evaluate(chord => getComputedStyle(chord).backgroundColor),'rgb(169, 212, 184)');
