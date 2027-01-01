@@ -2723,7 +2723,10 @@ const Studio = (() => {
             </div>
             <details id="builderBarHelp" class="builder-bar-help">
                 <summary aria-label="Help with bar selection">?</summary>
-                <p id="builderBarSelection" role="status">Select whole bars to duplicate, delete or move them.</p>
+                <div class="builder-bar-tooltip">
+                    <p id="builderBarSelection" role="status">Select whole bars to duplicate, delete or move them.</p>
+                    <p>Drag either handle to a barline. Tap Start or End to fine-tune that endpoint within its bar for Demo.</p>
+                </div>
             </details>
         </div>
         <details>
@@ -2911,7 +2914,9 @@ const Studio = (() => {
             timeline.querySelector('[data-demo-start]').max = timeline.querySelector('[data-demo-end]').max = length;
             timeline.querySelector('[data-demo-start]').value = from;
             timeline.querySelector('[data-demo-end]').value = to;
-            for (const control of timeline.querySelectorAll('input')) control.disabled = true;
+            for (const control of timeline.querySelectorAll('input,button')) control.disabled = true;
+            timeline.querySelector('[data-demo-fine-panel]').hidden = true;
+            for (const control of timeline.querySelectorAll('[data-demo-fine-edge]')) control.setAttribute('aria-expanded','false');
             if (previous) paintPassage(host,previous.measures,from,to,score.metre.bar);
             if (!$('editorMusicalPreview')) host.insertAdjacentHTML('beforeend',builderTransport(previous));
             for (const control of $('editorMusicalPreview').querySelectorAll('button,input,select')) control.disabled = true;
@@ -3575,9 +3580,14 @@ const Studio = (() => {
     function passageTimeline(id, playback = false) {
         return `<div id="${id}" role="group" aria-label="${playback ? 'Playback passage' : 'Preview passage'}">
             <div class="demo-range-labels">
-                <span>Start <span data-demo-start-label></span></span>
-                <span>End <span data-demo-end-label></span></span>
+                ${playback ? '<span>Start <span data-demo-start-label></span></span><span>End <span data-demo-end-label></span></span>' : `
+                    <button type="button" class="alt" data-demo-fine-edge="start" aria-controls="builderFineRange" aria-expanded="false">Start <span data-demo-start-label></span></button>
+                    <strong data-demo-range-summary></strong>
+                    <button type="button" class="alt" data-demo-fine-edge="end" aria-controls="builderFineRange" aria-expanded="false">End <span data-demo-end-label></span></button>`}
             </div>
+            ${playback ? '' : `<div id="builderFineRange" data-demo-fine-panel hidden>
+                <label><span data-demo-fine-label></span><input type="range" data-demo-fine min="0" step="1" value="0"></label>
+            </div>`}
             <div class="demo-range">
                 <input type="range" data-demo-start aria-label="${playback ? 'Start bar' : 'Preview start'}" min="0" step="1" value="0">
                 ${playback ? '' : '<input type="range" data-demo-seek aria-label="Playback position" min="0" step="1" value="0">'}
@@ -3654,6 +3664,10 @@ const Studio = (() => {
         const rangeStart = timeline.querySelector('[data-demo-start]');
         const rangeEnd = timeline.querySelector('[data-demo-end]');
         const range = rangeStart.parentElement;
+        const finePanel = timeline.querySelector('[data-demo-fine-panel]');
+        const fineControl = timeline.querySelector('[data-demo-fine]');
+        const fineButtons = [...timeline.querySelectorAll('[data-demo-fine-edge]')];
+        const rangeSummary = timeline.querySelector('[data-demo-range-summary]');
         const loop = panel.querySelector('[data-demo-loop]');
         const status = panel.querySelector('[data-audition-status]');
         const paintKeyboard = keyboardPainter($('builderKeyboard'));
@@ -3665,6 +3679,7 @@ const Studio = (() => {
         let scrub;
         let pointerControl;
         let notes;
+        let fineEdge, fineBar, fineStops;
         loop.checked = Boolean(editor.demoLoop);
         demo.disabled = restart.disabled = seek.disabled = loop.disabled = false;
         const metre = chart.score.metre;
@@ -3673,6 +3688,7 @@ const Studio = (() => {
         for (let beat = 0; beat < length; beat += metre.beat)
             for (const offset of offsets) if (beat+offset < length) stops.push(beat+offset);
         stops.push(length);
+        const barStops = [visibleStart,...chart.measures.slice(first,end).map(measure => measure.end)];
         const location = (tick, subdivision = true) => {
             const withinBar = Math.floor(tick)%metre.bar;
             const withinBeat = withinBar%metre.beat;
@@ -3689,6 +3705,7 @@ const Studio = (() => {
         rangeStart.disabled = rangeEnd.disabled = false;
         rangeStart.min = rangeEnd.min = seek.min = visibleStart;
         rangeStart.max = rangeEnd.max = seek.max = visibleEnd;
+        closeFine();
         syncRange();
         PianoInstrument.connectVolumes(panel);
 
@@ -3699,13 +3716,50 @@ const Studio = (() => {
             const visibleLength = visibleEnd-visibleStart;
             range.style.setProperty('--range-start',(100*(from-visibleStart)/visibleLength)+'%');
             range.style.setProperty('--range-end',(100*(to-visibleStart)/visibleLength)+'%');
-            for (const [control,kind,value] of [[rangeStart,'start',from],[rangeEnd,'end',to]]) {
-                const label = location(value);
+            rangeSummary.textContent = description();
+            for (const [control,kind,value,bar] of [[rangeStart,'start',from,Math.floor(from/metre.bar)+1],
+                [rangeEnd,'end',to,Math.ceil(to/metre.bar)]]) {
+                const label = value % metre.bar && !(kind === 'end' && value === length) ? location(value) : 'Bar '+bar;
                 control.setAttribute('aria-valuetext',label);
                 timeline.querySelector('[data-demo-'+kind+'-label]').textContent = label;
             }
             if ($('builderBarSelection')) updateBuilderBarActions(editorTimeline());
         }
+
+        function closeFine(restoreFocus = false) {
+            finePanel.hidden = true;
+            for (const button of fineButtons) {
+                button.disabled = false;
+                button.setAttribute('aria-expanded','false');
+                if (restoreFocus && button.dataset.demoFineEdge === fineEdge) button.focus({preventScroll:true});
+            }
+            fineEdge = undefined;
+        }
+
+        function fineLabel(tick) {
+            if (tick === fineBar.end) return 'End of bar';
+            return 'Beat '+M.onsetLabel(tick-fineBar.start,metre);
+        }
+
+        for (const button of fineButtons) button.onclick = () => {
+            const edge = button.dataset.demoFineEdge;
+            if (fineEdge === edge) return closeFine();
+            closeFine();
+            fineEdge = edge;
+            const current = edge === 'start' ? from : to;
+            fineBar = chart.measures[Math.floor((edge === 'start' ? from : to-1)/metre.bar)];
+            fineStops = [...new Set([...stops,current,fineBar.end])].sort((a,b) => a-b).filter(tick =>
+                tick >= fineBar.start && (edge === 'start' ? tick < Math.min(fineBar.end,to) :
+                    tick > from && tick <= fineBar.end));
+            fineControl.max = fineStops.length-1;
+            fineControl.value = fineStops.indexOf(current);
+            fineControl.disabled = fineStops.length < 2;
+            const title = (edge === 'start' ? 'Start' : 'End')+' within bar '+(Math.floor(fineBar.start/metre.bar)+1);
+            finePanel.querySelector('[data-demo-fine-label]').textContent = title;
+            fineControl.setAttribute('aria-valuetext',fineLabel(current));
+            finePanel.hidden = false;
+            button.setAttribute('aria-expanded','true');
+        };
 
         function paintGuide(tick,index) {
             if (!guide?.isConnected) return;
@@ -3843,7 +3897,7 @@ const Studio = (() => {
         function sliderStops(control) {
             const min = control === rangeStart ? visibleStart : control === rangeEnd ? from+1 : from;
             const max = control === rangeEnd ? visibleEnd : to-1;
-            const available = stops.filter(tick => tick >= min && tick <= max);
+            const available = (control === seek ? stops : barStops).filter(tick => tick >= min && tick <= max);
             if (control === seek && available[0] !== from) available.unshift(from);
             return available;
         }
@@ -3856,14 +3910,20 @@ const Studio = (() => {
             return value-previous <= next-value ? previous : next;
         }
 
-        function updateScrub(control) {
+        function updateScrub(control, fineValue) {
+            const raw = fineValue ?? control.valueAsNumber;
+            const snap = fineValue === undefined && (control !== seek || control === pointerControl);
+            const value = snap ? nearestStop(raw,sliderStops(control)) : raw;
+            if (value === undefined) {
+                syncRange();
+                return;
+            }
+            if (control !== seek && fineValue === undefined) closeFine();
             if (!scrub) {
                 scrub = {resume:Boolean(audition?.busy)};
                 const player = stopAudition();
                 if (player?.position >= 0) position = player.position % (to-from);
             }
-            const raw = control.valueAsNumber;
-            const value = control === pointerControl ? nearestStop(raw,sliderStops(control)) ?? raw : raw;
             const atStart = position <= 0 && !scrub.resume;
             const absolute = from+Math.max(0,position);
             if (control === rangeStart) from = Math.min(value,to-1);
@@ -3901,21 +3961,38 @@ const Studio = (() => {
             }
         }
 
+        function finishScrub(control) {
+            if (!scrub) return;
+            pointerControl = undefined;
+            const {resume} = scrub;
+            stopScrub();
+            paint(Number(seek.value));
+            demo.disabled = false;
+            stop.disabled = pause.disabled = false;
+            pause.textContent = 'Resume';
+            if (control !== seek && !resume && position === 0) position = -count;
+            if (resume) play(false);
+        }
+
+        fineControl.oninput = () => {
+            const tick = fineStops[fineControl.valueAsNumber];
+            fineControl.setAttribute('aria-valuetext',fineLabel(tick));
+            updateScrub(fineEdge === 'start' ? rangeStart : rangeEnd,tick);
+        };
+        fineControl.onchange = fineControl.onpointercancel = () => finishScrub(fineControl);
+        fineControl.onkeydown = event => {
+            if (event.key !== 'Escape') return;
+            finishScrub(fineControl);
+            closeFine(true);
+        };
+
         for (const control of [seek,rangeStart,rangeEnd]) {
             control.onpointerdown = () => { pointerControl = control; };
             control.onpointerup = control.onlostpointercapture = () => { pointerControl = undefined; };
             control.oninput = () => updateScrub(control);
             control.onchange = () => {
                 if (!scrub) updateScrub(control);
-                pointerControl = undefined;
-                const {resume} = scrub;
-                stopScrub();
-                paint(Number(seek.value));
-                demo.disabled = false;
-                stop.disabled = pause.disabled = false;
-                pause.textContent = 'Resume';
-                if (control !== seek && !resume && position === 0) position = -count;
-                if (resume) play(false);
+                finishScrub(control);
             };
             control.onpointercancel = () => {
                 if (scrub) control.onchange();
@@ -3932,7 +4009,7 @@ const Studio = (() => {
                 if (key === 'Home') next = available[0];
                 else if (key === 'End') next = available.at(-1);
                 else if (key === 'PageUp' || key === 'PageDown')
-                    next = nearestStop(current+(key === 'PageUp' ? metre.beat : -metre.beat),available);
+                    next = nearestStop(current+(key === 'PageUp' ? 1 : -1)*(control === seek ? metre.beat : metre.bar),available);
                 else if (key === 'ArrowRight' || key === 'ArrowUp') next = available.find(tick => tick > current);
                 else next = available.findLast(tick => tick < current);
                 if (next === undefined || next === current) return;

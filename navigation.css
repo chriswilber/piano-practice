@@ -179,11 +179,21 @@ label > input:is([type=checkbox],[type=radio]) { width:auto; flex:none; margin:0
     border:1px solid #acbab2; border-radius:50%; background:#e3e9e3; list-style:none;
 }
 .builder-bar-help > summary::-webkit-details-marker { display:none; }
-.builder-bar-help > p {
+.builder-bar-tooltip {
     position:absolute; inset:100% 0 auto auto; z-index:5;
     box-sizing:border-box; width:min(18rem,calc(100vw - 4rem)); margin:6px 0 0; padding:10px 12px;
     border:1px solid #acbab2; border-radius:8px; background:#fdfdfc; box-shadow:0 4px 12px #20332e26;
 }
+.builder-bar-tooltip > p { margin:0; }
+.builder-bar-tooltip > p + p { margin-top:.5rem; }
+#builderTimeline .demo-range-labels {
+    display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:6px;
+}
+#builderTimeline [data-demo-fine-edge] { justify-self:start; margin:0; padding:.35rem .55rem; text-align:left; }
+#builderTimeline [data-demo-fine-edge="end"] { justify-self:end; text-align:right; }
+#builderFineRange { margin-bottom:.75rem; }
+#builderFineRange label { margin:0; }
+#builderFineRange input { display:block; min-height:34px; }
 #editorChartBody .chart-measure:focus-visible { outline-offset: -2px; }
 #builderChartError:not(:empty) { color: #8b3226; }
 #builderGuidance > div,
