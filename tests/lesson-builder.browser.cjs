@@ -108,6 +108,8 @@ async function run() {
         const labels = ['Add arrangement','Duplicate arrangement','Delete arrangement'];
         const selectedName = () => songArrangement.locator('option:checked').textContent();
         assert(await songArrangement.isVisible());
+        assert(await page.locator('#builderGuidance table').isVisible());
+        assert.equal(await page.getByRole('checkbox',{name:'How to play this bar',exact:true}).count(),0);
         for (const label of labels) {
             const control = arrangementActions.getByRole('button',{name:label,exact:true});
             assert(await control.isVisible());
@@ -118,6 +120,12 @@ async function run() {
         assert.equal(await presentationTab.getAttribute('aria-selected'),'true');
         assert.equal(await presentationTab.evaluate(tab => tab === document.activeElement),true);
         assert(await page.getByRole('tabpanel',{name:'Presentation',exact:true}).isVisible());
+        assert.equal(await page.locator('#builderGuidance').count(),0);
+        assert.equal(await page.getByRole('checkbox',{name:'How to play this bar',exact:true}).count(),0);
+        assert(await action('audition-bar').isEnabled());
+        assert(await page.locator('#editorChartBody [data-chart-bar]').first().isVisible());
+        assert(await page.getByRole('button',{name:'Add hint',exact:true}).isVisible());
+        assert(await page.getByText('Advanced chart markings',{exact:true}).isVisible());
         assert(await songArrangement.isVisible());
         for (const label of labels) assert(await arrangementActions.getByRole('button',{name:label,exact:true}).isVisible());
         assert.equal(await page.getByText('Manage arrangements',{exact:true}).count(),0);

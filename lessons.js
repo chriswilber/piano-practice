@@ -777,7 +777,7 @@ const Studio = (() => {
                 <summary id="builderBarHeading">Bar ${(editor.chartBar || 0)+1}</summary>
                 ${builderTransport()}
                 <div id="builderBarPanes">
-                    <section id="builderGuidePane" aria-label="How to play this bar" ${editor.showGuidance === false ? 'hidden' : ''}>
+                    <section id="builderGuidePane" aria-label="How to play this bar">
                         <div id="builderGuidance"><div class="chart-guidance"></div></div>
                     </section>
                     ${partForm(item,part)}
@@ -2243,11 +2243,6 @@ const Studio = (() => {
                 keepBuilderChartPosition(chartTop);
                 return;
             }
-            if (event.target.id === 'builderShowGuidance') {
-                editor.showGuidance = event.target.checked;
-                $('builderGuidePane').hidden = !editor.showGuidance;
-                return;
-            }
             if (event.target.id === 'builderPreviewTempo') {
                 editor.previewTempo = event.target.value;
                 return updateChartEditor(true);
@@ -2940,8 +2935,7 @@ const Studio = (() => {
                     <label>Custom hint<textarea id="chartHintText" rows="2"></textarea></label>
                     <label>Hint level<select id="chartHintLevel">${options([['','All levels'],...ChordChart.hintLevelOptions],'')}</select></label>
                 </div><p id="chartHintIssue" class="chart-review" role="status"></p>${button('Add hint','add-chart-hint',true)}` : barOperations()}
-            ${presentation ? builderTransport(chart) : ''}
-            ${presentation ? '<details id="builderGuidance"><summary>How this bar plays</summary><div class="chart-guidance"></div></details>' : ''}`;
+            ${presentation ? builderTransport(chart) : ''}`;
         const key = $('editorMusicalPreview').querySelector('[data-hint-field="key"]');
         key.value = chart.key;
         key.disabled = false;
@@ -2953,11 +2947,14 @@ const Studio = (() => {
         }
         tempo.value = chart.previewTempo;
         renderBuilderChart(chart);
-        $('builderGuidance').hidden = false;
-        ChordChart.prepareGuidance(chart,!presentation);
-        chart.bassWarnings = M.slashBassWarnings(chart.score);
-        $('builderGuidance').lastElementChild.innerHTML = ChordChart.guidance(chart,editor.chartBar);
-        paintSelectedPedal();
+        const guide = $('builderGuidance');
+        if (guide) {
+            guide.hidden = false;
+            ChordChart.prepareGuidance(chart,true);
+            chart.bassWarnings = M.slashBassWarnings(chart.score);
+            guide.lastElementChild.innerHTML = ChordChart.guidance(chart,editor.chartBar);
+            paintSelectedPedal();
+        }
         editor.chartHints = hints;
         showSelectedChords(chart);
         auditionDraft(chart);
@@ -3579,7 +3576,6 @@ const Studio = (() => {
                 <label><input type="checkbox" data-demo-loop> Loop</label>
             </div>
             <span data-audition-status role="status"></span>
-            <label class="studio-check"><input id="builderShowGuidance" type="checkbox" ${editor.showGuidance === false ? '' : 'checked'}> How to play this bar</label>
             <div class="studio-grid">${PianoInstrument.volumeControls()}</div>
             </div>
         </details>`;
@@ -3757,7 +3753,6 @@ const Studio = (() => {
         function revealGuidance() {
             const barDetails = $('builderBarDetails');
             if (barDetails) barDetails.open = true;
-            if (guide?.matches('details')) guide.open = true;
         }
 
         async function play(openGuidance = true) {
