@@ -20,7 +20,7 @@
 }
 .chart-measure[data-in-passage][aria-current="true"] .chart-symbols { background: transparent; }
 .chart-measure[data-in-passage][aria-current="true"] { box-shadow: inset 0 -2px #648c7c; }
-.chart-symbol.is-active { background:#cfe3d7; color:#163e32; }
+.chart-symbol.is-active { background:#a9d4b8; color:#163e32; }
 .chart-line:has(.chart-ending-mark) .chart-ending { min-height:1.1em; }
 .chart-hints { display:grid; grid-template-columns:repeat(100,minmax(0,1fr)); align-content:start; padding-block:.2em; min-width:0; color:#52665d; font-size:.77em; gap:.2em 0; }
 .chart-hint { min-width:0; white-space:pre-wrap; overflow-wrap:anywhere; padding-inline:.2em; }

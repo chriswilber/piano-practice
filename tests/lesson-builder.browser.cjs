@@ -1016,6 +1016,9 @@ async function run() {
         assert.equal(await chartNode.locator('[data-in-passage]').count(),totalBars);
         const practiceGuidance = practice.locator('#studioGuidance');
         assert.equal(await practiceGuidance.locator('tr.is-active th').textContent(),'2');
+        const activeHarmony = bars.first().locator('.chart-symbol.is-active');
+        assert.equal(await activeHarmony.count(),1);
+        assert.equal(await activeHarmony.evaluate(chord => getComputedStyle(chord).backgroundColor),'rgb(169, 212, 184)');
         assert(await practiceGuidance.getByRole('button',{name:'Inspect beat 2',exact:true}).first().getAttribute('aria-pressed') === 'true');
         const countLabels = bar => bar.locator('.practice-chart-counts span').allTextContents();
         assert((await countLabels(bars.first())).length < 16);

@@ -286,8 +286,6 @@ label > input:is([type=checkbox],[type=radio]) { width:auto; flex:none; margin:0
 }
 #variationForm [data-hand-voicing] label { margin: 0; }
 
-#editorChartBody .chart-symbol.is-active { background: #a9d4b8; }
-
 #barPhrases { container: custom-phrases / inline-size; }
 
 .timed-note-row {
