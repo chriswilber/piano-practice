@@ -345,6 +345,16 @@ async function run() {
         assert.equal(await editorChart.locator('[data-chart-bar="0"] .practice-chart-counts').count(),0);
         assert.equal(await editorChart.locator('[data-chart-bar="1"] [data-chart-chord].is-active').count(),1);
         assert.equal(await editorChart.locator('[data-chart-bar="1"] .practice-chart-counts').count(),1);
+        const editableBar = editorChart.locator('[data-chart-bar="1"]');
+        await editableBar.scrollIntoViewIfNeeded();
+        const editBox = await editableBar.boundingBox();
+        await page.mouse.move(editBox.x+editBox.width*.2,editBox.y+12);
+        await page.mouse.down();
+        await page.mouse.move(editBox.x+editBox.width*.4,editBox.y+12);
+        await page.mouse.move(editBox.x+editBox.width*.6,editBox.y+editBox.height+8);
+        await page.mouse.up();
+        assert.equal(await editableBar.getAttribute('data-inspected-onset'),'3');
+        assert.equal(await editRange.locator('[data-demo-range-summary]').textContent(),'Bars 1–2');
         assert.equal(await editRange.locator('[data-demo-range-summary]').textContent(),'Bars 1–2');
         await editPlayhead.press('Home');
         await fineStart.press('ArrowRight');
@@ -1117,7 +1127,8 @@ async function run() {
         await page.evaluate(() => { window.swipeNotes.length = 0; });
         await page.mouse.move(swipeX(11),swipeY);
         await page.mouse.down();
-        await page.mouse.move(swipeX(13),swipeY,{steps:5});
+        await page.mouse.move(swipeX(11)+6,swipeY);
+        await page.mouse.move(swipeX(13),swipeBar.y+swipeBar.height+8,{steps:5});
         await page.waitForFunction(() => window.swipeNotes.length > 0);
         await page.mouse.up();
         assert.equal(await inspectionBar.getAttribute('data-inspected-onset'),'4e');

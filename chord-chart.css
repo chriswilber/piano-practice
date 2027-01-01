@@ -241,9 +241,9 @@
 .chart-octave-toggle { display:inline-flex; align-items:center; gap:.35em; font-size:.9em; margin-bottom:.5em; }
 .chart-guidance:has([data-guidance-octaves]:not(:checked)) .chart-octave { display:none; }
 
-#studioChart .chart-measure {
+:is(#studioChart, #editorChartBody) .chart-measure {
     position:relative;
-    touch-action:none;
+    touch-action:pan-y;
     user-select:none;
 }
 :is(#studioChart, #editorChartBody) .chart-measure[data-beat]::after {
@@ -283,7 +283,7 @@
 #studioChart.hide-hints .chart-measure { grid-template-rows:var(--chart-ending-height,0px) 4rem 0; }
 #studioChart:has(.chart-ending-mark) { --chart-ending-height:1.05rem; }
 #studioChart .chart-ending { min-height:0; line-height:1.1; }
-#studioChart .chart-symbols, #studioChart .chart-hints { overflow:auto; touch-action:none; }
+#studioChart .chart-symbols, #studioChart .chart-hints { overflow:auto; touch-action:pan-y; }
 #studioChart .chart-hints { line-height:1.25; }
 
 #studioGuidance {
@@ -327,6 +327,5 @@
     text-align:center;
 }
 
-#editorChartBody .chart-measure { position:relative; }
 #editorChartBody .chart-symbols { padding-bottom:.8rem; }
 #editorChartBody .practice-chart-counts { grid-row:2 / 3; bottom:0; }

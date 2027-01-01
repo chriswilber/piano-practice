@@ -3632,6 +3632,91 @@ const Studio = (() => {
         }
     }
 
+    function passageChartTick(chart,timing,stops,node,x,from,to) {
+        const {left,width} = node.getBoundingClientRect();
+        const {bar,beat} = chart.score.metre;
+        const {start,end} = chart.measures[Number(node.dataset.chartBar)];
+        const position = start+Math.min(end-start-.001,Math.max(0,(x-left)/width*bar));
+        const slots = timing.slots(start+Math.floor((position-start)/beat)*beat);
+        const tick = slots.findLast(tick => tick <= position);
+        return tick >= to ? passageScrubStops(stops,from,to).at(-1) : Math.max(from,tick);
+    }
+
+    function bindChartScrub(host,{canStart,tickAt,move,finish,tap,click}) {
+        let drag, suppressClick = false;
+
+        function barUnderPointer(event,gesture) {
+            const hit = document.elementFromPoint(event.clientX,event.clientY)?.closest('[data-chart-bar]');
+            const previous = host.querySelector(`[data-chart-bar="${gesture.bar}"]`);
+            const row = previous?.closest('.chart-line');
+            if (row) {
+                const {top,bottom} = row.getBoundingClientRect();
+                // Keep projecting horizontal movement onto this row just beyond its edges.
+                if (!hit || !host.contains(hit) || (event.clientY >= top-12 && event.clientY <= bottom+24)) {
+                    const bars = [...row.querySelectorAll('[data-chart-bar]')];
+                    return bars.find(node => event.clientX < node.getBoundingClientRect().right) ?? bars.at(-1);
+                }
+            }
+            return hit && host.contains(hit) ? hit : previous;
+        }
+
+        function update(event,gesture) {
+            const bar = barUnderPointer(event,gesture);
+            if (!bar) return;
+            gesture.bar = Number(bar.dataset.chartBar);
+            const tick = tickAt(bar,event.clientX);
+            if (gesture.tick === tick) return;
+            gesture.tick = tick;
+            move(tick,gesture,() => drag === gesture && host.isConnected);
+        }
+
+        function end() {
+            if (!drag) return;
+            const gesture = drag;
+            drag = undefined;
+            if (!gesture.scrubbing) return;
+            releaseScrubAudio(gesture);
+            finish?.();
+        }
+
+        host.onpointerdown = event => {
+            suppressClick = false;
+            const bar = event.target.closest('[data-chart-bar]');
+            if (!bar || !event.isPrimary || event.button !== 0 || !canStart(bar) ||
+                event.target.closest('[data-technique-ref]')) return;
+            const {pointerId: pointer,clientX:x,clientY:y} = event;
+            drag = {pointer,x,y,bar:Number(bar.dataset.chartBar),start:tickAt(bar,x),audio:prepareScrubAudio()};
+        };
+        host.onpointermove = event => {
+            if (drag?.pointer !== event.pointerId) return;
+            if (!drag.scrubbing) {
+                const dx = Math.abs(event.clientX-drag.x), dy = Math.abs(event.clientY-drag.y);
+                if (dx < 4 || dx < dy) return;
+                drag.scrubbing = suppressClick = true;
+                host.setPointerCapture(event.pointerId);
+            }
+            update(event,drag);
+        };
+        host.onpointerup = event => {
+            if (drag?.pointer !== event.pointerId) return;
+            if (drag.scrubbing) update(event,drag);
+            else tap?.(drag.start);
+            end();
+        };
+        host.onpointercancel = event => { if (drag?.pointer === event.pointerId) end(); };
+        host.onlostpointercapture = event => {
+            // Implicit touch capture can move from the bar to the host at drag start.
+            if (drag?.pointer === event.pointerId && !host.hasPointerCapture(event.pointerId)) end();
+        };
+        host.onclick = event => {
+            if (suppressClick && event.detail > 0) {
+                event.preventDefault();
+                event.stopPropagation();
+                suppressClick = false;
+            } else click?.(event);
+        };
+    }
+
     function bindPassagePlayhead(control, {stops, beat, move, finish}) {
         let gesture;
         const begin = () => ({start:control.valueAsNumber,audio:prepareScrubAudio()});
@@ -4175,6 +4260,19 @@ const Studio = (() => {
                     void soundScrubAudio(gesture,gesture.tick,chart.score,true,isCurrent);
                 }
                 else finishScrub(seek);
+            },
+            finish:() => finishScrub(seek)
+        });
+        bindChartScrub(chartNode,{
+            canStart(node) {
+                const bar = chart.measures[Number(node.dataset.chartBar)];
+                return editor.chartValid && panel.isConnected && bar.start < to && bar.end > from;
+            },
+            tickAt:(node,x) => passageChartTick(chart,chartTiming,stops,node,x,from,to),
+            move(tick,gesture,isCurrent) {
+                seek.value = tick;
+                updateScrub(seek);
+                void soundScrubAudio(gesture,tick,chart.score,true,isCurrent);
             },
             finish:() => finishScrub(seek)
         });
@@ -5400,7 +5498,7 @@ const Studio = (() => {
         const paintKeyboard = keyboardPainter($('studioKeyboard'));
         let chart, measures, chartLines, guidanceBar, activeGuidanceRow, activeBar;
         let score, slice, offset = 0, position = 0;
-        let drag, inspectedTick, selectionLine;
+        let inspectedTick, selectionLine;
         state.activity ||= previewState ? 'demo' : 'play';
         state.handMode ||= 'both';
         state.phase = 'stopped';
@@ -5594,30 +5692,6 @@ const Studio = (() => {
             showChartContext(activeBar);
         }
         const availablePlayheadStops = () => passageScrubStops(playheadStops,from,to);
-        function chartTickAt(index,clientX) {
-            const {left,width} = measures[index].getBoundingClientRect();
-            const {bar,beat} = score.metre;
-            const measure = chart.measures[index];
-            const within = Math.min(measure.end-measure.start-.001,Math.max(0,(clientX-left)/width*bar));
-            const position = measure.start+within;
-            const slots = chartTiming.slots(measure.start+Math.floor(within/beat)*beat);
-            const tick = slots.findLast(tick => tick <= position);
-            return tick >= to ? availablePlayheadStops().at(-1) : Math.max(from,tick);
-        }
-        function chartBarAt(event) {
-            const bar = document.elementFromPoint(event.clientX,event.clientY)?.closest('[data-chart-bar]');
-            return bar && chartNode.contains(bar) ? Number(bar.dataset.chartBar) : undefined;
-        }
-        function scrubChart(event,gesture) {
-            const index = chartBarAt(event);
-            if (index === undefined) return;
-            const tick = chartTickAt(index,event.clientX);
-            if (gesture.tick === tick) return;
-            gesture.tick = tick;
-            selectionLine ??= chartLines.indexOf(activeBar.parentElement);
-            inspectTick(tick,true);
-            void soundScrubAudio(gesture,tick,score,prefs.pedal !== false,() => drag === gesture && host.isConnected);
-        }
         function openTechnique(id) {
             const technique=M.get(item.techniqueDefinitions || current().techniques || [],id);
             if (!technique) return;
@@ -5677,43 +5751,23 @@ const Studio = (() => {
                 };
                 endpoint.control.onchange = endpoint.control.onpointercancel = () => paintRange();
             }
-            chartNode.onclick = event => {
-                const ref = event.target.closest('[data-technique-ref]');
-                if (ref) openTechnique(ref.dataset.techniqueRef);
-            };
-            chartNode.onpointerdown = event => {
-                const bar = event.target.closest('[data-chart-bar]');
-                if (!bar || !event.isPrimary || event.button !== 0 || !canSelect() ||
-                    event.target.closest('[data-technique-ref]')) return;
-                const anchor = Number(bar.dataset.chartBar);
-                const measure = chart.measures[anchor];
-                if (measure.end <= from || measure.start >= to) return;
-                event.preventDefault();
-                const start = chartTickAt(anchor,event.clientX);
-                drag = {pointer:event.pointerId,x:event.clientX,y:event.clientY,start,audio:prepareScrubAudio()};
-                chartNode.setPointerCapture(event.pointerId);
-            };
-            chartNode.onpointermove = event => {
-                if (drag?.pointer !== event.pointerId) return;
-                if (drag.tick !== undefined || Math.hypot(event.clientX-drag.x,event.clientY-drag.y) >= 4)
-                    scrubChart(event,drag);
-            };
-            chartNode.onpointerup = event => {
-                if (drag?.pointer !== event.pointerId) return;
-                const {start,tick} = drag;
-                releaseScrubAudio(drag);
-                drag = undefined;
-                if (tick === undefined) inspectTick(start);
-                else {
-                    const index = chartBarAt(event);
-                    inspectTick(index === undefined ? tick : chartTickAt(index,event.clientX),true);
+            bindChartScrub(chartNode,{
+                canStart(node) {
+                    const bar = chart.measures[Number(node.dataset.chartBar)];
+                    return canSelect() && bar.start < to && bar.end > from;
+                },
+                tickAt:(node,x) => passageChartTick(chart,chartTiming,playheadStops,node,x,from,to),
+                tap:inspectTick,
+                move(tick,gesture,isCurrent) {
+                    selectionLine ??= chartLines.indexOf(activeBar.parentElement);
+                    inspectTick(tick,true);
+                    void soundScrubAudio(gesture,tick,score,prefs.pedal !== false,isCurrent);
+                },
+                click(event) {
+                    const ref = event.target.closest('[data-technique-ref]');
+                    if (ref) openTechnique(ref.dataset.techniqueRef);
                 }
-            };
-            chartNode.onlostpointercapture = () => {
-                if (!drag) return;
-                releaseScrubAudio(drag);
-                drag = undefined;
-            };
+            });
             chartNode.onkeydown = event => {
                 if (!canSelect() || event.target.closest('[data-technique-ref]')) return;
                 const bar = event.target.closest('[data-chart-bar]');
