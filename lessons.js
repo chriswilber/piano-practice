@@ -3705,25 +3705,88 @@ const Studio = (() => {
 
     function passageTimeline(id, playback = false) {
         return `<div id="${id}" role="group" aria-label="${playback ? 'Playback passage' : 'Preview passage'}">
-            <div class="demo-range-labels">
-                ${playback ? '<span>Start <span data-demo-start-label></span></span><span>End <span data-demo-end-label></span></span>' : `
-                    <strong data-demo-range-summary></strong>`}
-            </div>
+            <div class="demo-range-labels"><strong data-demo-range-summary></strong></div>
             <div class="demo-range">
                 <input type="range" data-demo-start aria-label="${playback ? 'Start bar' : 'Preview start'}" min="0" step="1" value="0">
                 <input type="range" data-demo-seek aria-label="Playback position" min="0" step="1" value="0">
                 <input type="range" data-demo-end aria-label="${playback ? 'End bar' : 'Preview end'}" min="0" step="1">
             </div>
-            ${playback ? '' : `<div id="builderFineRange" role="group" aria-label="Fine adjustment within bars">
+            <div class="passage-fine-range" role="group" aria-label="Fine adjustment within bars">
                 ${['start','end'].map(edge => `<div class="builder-fine-endpoint">
                     <div class="builder-fine-label">
-                        <label for="builder-fine-${edge}">${edge === 'start' ? 'Start' : 'End'}</label>
+                        <label for="${id}-fine-${edge}">${edge === 'start' ? 'Start' : 'End'}</label>
                         <span data-demo-fine-position>—</span>
                     </div>
-                    <input type="range" id="builder-fine-${edge}" data-demo-fine="${edge}" min="0" step="1" value="0">
+                    <input type="range" id="${id}-fine-${edge}" data-demo-fine="${edge}" min="0" step="1" value="0">
                 </div>`).join('')}
-            </div>`}
+            </div>
         </div>`;
+    }
+
+    function bindPassageBoundaryKeys(control,stops,barSize) {
+        control.onkeydown = event => {
+            const key = event.key;
+            if (!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End','PageUp','PageDown'].includes(key)) return;
+            event.preventDefault();
+            const available = stops();
+            const current = control.valueAsNumber;
+            let next;
+            if (key === 'Home') next = available[0];
+            else if (key === 'End') next = available.at(-1);
+            else if (key === 'PageUp' || key === 'PageDown')
+                next = nearestStop(current+(key === 'PageUp' ? 1 : -1)*barSize(),available);
+            else if (key === 'ArrowRight' || key === 'ArrowUp') next = available.find(tick => tick > current);
+            else next = available.findLast(tick => tick < current);
+            if (next === undefined || next === current) return;
+            control.value = next;
+            control.oninput();
+            control.onchange();
+        };
+    }
+
+    function passageFineEndpoints(timeline) {
+        return [...timeline.querySelectorAll('[data-demo-fine]')].map(control => {
+            const parent = control.closest('.builder-fine-endpoint');
+            return {control,start:control.dataset.demoFine === 'start',label:parent.querySelector('label'),
+                position:parent.querySelector('[data-demo-fine-position]')};
+        });
+    }
+
+    function passageSubdivisionStops(score, offsets = [...M.onsetFractions.values()]
+        .map(fraction => fraction*score.metre.beat).sort((a,b) => a-b)) {
+        const stops = [];
+        for (let beat = 0; beat < score.ticks; beat += score.metre.beat)
+            for (const offset of offsets) if (beat+offset < score.ticks) stops.push(beat+offset);
+        stops.push(score.ticks);
+        return stops;
+    }
+
+    function paintFineEndpoint(endpoint,chart,from,to,stops,keepStops) {
+        const {control,start,label,position} = endpoint;
+        const {metre} = chart.score;
+        const current = start ? from : to;
+        const barIndex = Math.floor((start ? from : to-1)/metre.bar);
+        const bar = chart.measures[barIndex];
+        if (!keepStops) {
+            const min = start ? bar.start : Math.max(bar.start,from+1);
+            const max = start ? Math.min(bar.end,to)-1 : bar.end;
+            endpoint.stops = [...new Set([...stops.filter(tick => tick >= min && tick <= max),current])].sort((a,b) => a-b);
+            control.max = endpoint.stops.length-1;
+            control.value = endpoint.stops.indexOf(current);
+            control.disabled = endpoint.stops.length < 2;
+        }
+        label.textContent = (start ? 'Start' : 'End')+' · Bar '+(barIndex+1);
+        const beat = current === bar.end ? 'End of bar' : 'Beat '+M.onsetLabel(current-bar.start,metre);
+        position.textContent = beat;
+        control.setAttribute('aria-valuetext',beat);
+    }
+
+    function passageTick(tick,from,to) {
+        return Math.max(from,Math.min(to-1,tick));
+    }
+
+    function passageRangeLabel(first,last) {
+        return first === last ? 'Bar '+(first+1) : 'Bars '+(first+1)+'–'+(last+1);
     }
 
     function paintPassage(chartNode,measures,from,to,barTicks) {
@@ -3794,11 +3857,7 @@ const Studio = (() => {
         const rangeStart = timeline.querySelector('[data-demo-start]');
         const rangeEnd = timeline.querySelector('[data-demo-end]');
         const range = rangeStart.parentElement;
-        const fineEndpoints = [...timeline.querySelectorAll('[data-demo-fine]')].map(control => {
-            const parent = control.closest('.builder-fine-endpoint');
-            return {control,start:control.dataset.demoFine === 'start',label:parent.querySelector('label'),
-                position:parent.querySelector('[data-demo-fine-position]')};
-        });
+        const fineEndpoints = passageFineEndpoints(timeline);
         const rangeSummary = timeline.querySelector('[data-demo-range-summary]');
         const loop = panel.querySelector('[data-demo-loop]');
         const status = panel.querySelector('[data-audition-status]');
@@ -3813,10 +3872,7 @@ const Studio = (() => {
         demo.disabled = restart.disabled = seek.disabled = loop.disabled = false;
         const metre = chart.score.metre;
         const offsets = [...M.onsetFractions.values()].map(fraction => fraction*metre.beat).sort((a,b) => a-b);
-        const stops = [];
-        for (let beat = 0; beat < length; beat += metre.beat)
-            for (const offset of offsets) if (beat+offset < length) stops.push(beat+offset);
-        stops.push(length);
+        const stops = passageSubdivisionStops(chart.score,offsets);
         const barStops = [visibleStart,...chart.measures.slice(first,end).map(measure => measure.end)];
         const location = (tick, subdivision = true) => {
             const withinBar = Math.floor(tick)%metre.bar;
@@ -3827,9 +3883,9 @@ const Studio = (() => {
             return 'Bar '+(Math.floor(tick/metre.bar)+1)+' · '+lead+label;
         };
         const description = () => {
-            const first = Math.floor(from/chart.score.metre.bar)+1;
-            const last = Math.floor((to-1)/chart.score.metre.bar)+1;
-            return first === last ? 'Bar '+first : 'Bars '+first+'–'+last;
+            const first = Math.floor(from/metre.bar);
+            const last = Math.floor((to-1)/metre.bar);
+            return passageRangeLabel(first,last);
         };
         rangeStart.disabled = rangeEnd.disabled = false;
         rangeStart.min = rangeEnd.min = seek.min = visibleStart;
@@ -3851,27 +3907,8 @@ const Studio = (() => {
                 const label = value % metre.bar && !(kind === 'end' && value === length) ? location(value) : 'Bar '+bar;
                 control.setAttribute('aria-valuetext',label);
             }
-            for (const endpoint of fineEndpoints) syncFineEndpoint(endpoint,endpoint === activeFine);
+            for (const endpoint of fineEndpoints) paintFineEndpoint(endpoint,chart,from,to,stops,endpoint === activeFine);
             if ($('builderBarSelection')) updateBuilderBarActions(editorTimeline());
-        }
-
-        function syncFineEndpoint(endpoint,keepStops) {
-            const {control,start,label,position} = endpoint;
-            const current = start ? from : to;
-            const barIndex = Math.floor((start ? from : to-1)/metre.bar);
-            const bar = chart.measures[barIndex];
-            if (!keepStops) {
-                const min = start ? bar.start : Math.max(bar.start,from+1);
-                const max = start ? Math.min(bar.end,to)-1 : bar.end;
-                endpoint.stops = [...new Set([...stops.filter(tick => tick >= min && tick <= max),current])].sort((a,b) => a-b);
-                control.max = endpoint.stops.length-1;
-                control.value = endpoint.stops.indexOf(current);
-                control.disabled = endpoint.stops.length < 2;
-            }
-            label.textContent = (start ? 'Start' : 'End')+' · Bar '+(barIndex+1);
-            const beat = current === bar.end && current % metre.bar === 0 ? 'End of bar' : 'Beat '+M.onsetLabel(current-bar.start,metre);
-            position.textContent = beat;
-            control.setAttribute('aria-valuetext',beat);
         }
 
         function paintGuide(tick,index,inspecting = false) {
@@ -4003,8 +4040,8 @@ const Studio = (() => {
         stop.onclick = () => reset(undefined,true);
         restart.onclick = () => { reset(undefined,true); play(); };
         function sliderStops(control) {
-            const min = control === rangeEnd ? from+1 : visibleStart;
-            const max = control === rangeEnd ? visibleEnd : control === seek ? visibleEnd-1 : to-1;
+            const min = control === seek ? from : control === rangeEnd ? from+1 : visibleStart;
+            const max = control === rangeEnd ? visibleEnd : to-1;
             const available = (control === seek ? stops : barStops).filter(tick => tick >= min && tick <= max);
             if (control === seek && !available.includes(from)) {
                 available.push(from);
@@ -4035,7 +4072,7 @@ const Studio = (() => {
                 syncRange(fineEndpoint);
             }
             const next = control === seek ? value : control === rangeStart && atStart ? from : absolute;
-            seek.value = control === seek ? next : Math.max(from,Math.min(to-1,next));
+            seek.value = passageTick(next,from,to);
             const playheadTick = Number(seek.value);
             position = playheadTick >= from && playheadTick < to ? playheadTick-from : -count;
             const offset = Number(seek.value);
@@ -4065,12 +4102,16 @@ const Studio = (() => {
             stops:() => sliderStops(seek),beat:() => metre.beat,
             move(tick,gesture,isCurrent) {
                 updateScrub(seek);
-                if (gesture) void soundScrubAudio(gesture,tick,chart.score,true,isCurrent);
+                if (gesture) {
+                    gesture.tick = Number(seek.value);
+                    void soundScrubAudio(gesture,gesture.tick,chart.score,true,isCurrent);
+                }
                 else finishScrub(seek);
             },
             finish:() => finishScrub(seek)
         });
         if (guide) bindBarGuidance(guide,tick => {
+            if (tick < from || tick >= to) return;
             seek.value = tick;
             updateScrub(seek);
             finishScrub(seek);
@@ -4084,24 +4125,7 @@ const Studio = (() => {
             control.onpointercancel = () => {
                 if (scrub) control.onchange();
             };
-            control.onkeydown = event => {
-                const key = event.key;
-                if (!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End','PageUp','PageDown'].includes(key)) return;
-                event.preventDefault();
-                const available = sliderStops(control);
-                const current = control.valueAsNumber;
-                let next;
-                if (key === 'Home') next = available[0];
-                else if (key === 'End') next = available.at(-1);
-                else if (key === 'PageUp' || key === 'PageDown')
-                    next = nearestStop(current+(key === 'PageUp' ? 1 : -1)*metre.bar,available);
-                else if (key === 'ArrowRight' || key === 'ArrowUp') next = available.find(tick => tick > current);
-                else next = available.findLast(tick => tick < current);
-                if (next === undefined || next === current) return;
-                control.value = next;
-                control.oninput();
-                control.onchange();
-            };
+            bindPassageBoundaryKeys(control,() => sliderStops(control),() => metre.bar);
         }
         loop.onchange = () => {
             editor.demoLoop = loop.checked;
@@ -5300,6 +5324,8 @@ const Studio = (() => {
         const rangeStart = timeline?.querySelector('[data-demo-start]');
         const rangeEnd = timeline?.querySelector('[data-demo-end]');
         const playhead = timeline?.querySelector('[data-demo-seek]');
+        const fineEndpoints = timeline ? passageFineEndpoints(timeline) : [];
+        const rangeSummary = timeline?.querySelector('[data-demo-range-summary]');
         const guidanceNode = $('studioGuidance'), status = $('studioPosition');
         const guidanceDetails = $('studioGuideDetails');
         const keyboardPanel = $('studioKeyboardPanel');
@@ -5316,19 +5342,34 @@ const Studio = (() => {
         const action = name => host.querySelector('[data-action="'+name+'"]');
         const showGuidance = () => prefs.guidance ?? (prefs.mode === 'guided');
 
-        function paintRange(first,last) {
-            paintPassage(chartNode,chart.measures,chart.measures[first].start,chart.measures[last].end,score.metre.bar);
-            for (const [kind,handle,value,label] of [
-                ['start',rangeStart,first,'Bar '+(first+1)],['end',rangeEnd,last+1,'Bar '+(last+1)]
-            ]) {
-                handle.max = measures.length;
+        let from, to, fineStops, barStops;
+        const fullPassage = () => from === 0 && to === score.ticks;
+
+        function paintRange(activeFine) {
+            const {first,last} = state;
+            const start = chart.measures[first], end = chart.measures[last];
+            from = state.fineFrom >= start.start && state.fineFrom < start.end ? state.fineFrom : start.start;
+            to = state.fineTo > end.start && state.fineTo <= end.end ? state.fineTo : end.end;
+            if (from >= to) {
+                // A restored range may belong to a passage with different bar lengths.
+                state.fineFrom = state.fineTo = undefined;
+                from = start.start;
+                to = end.end;
+            }
+            paintPassage(chartNode,chart.measures,from,to,score.metre.bar);
+            rangeSummary.textContent = passageRangeLabel(first,last);
+            for (const [handle,value,bar] of [[rangeStart,from,first],[rangeEnd,to,last]]) {
+                handle.max = score.ticks;
                 handle.value = value;
-                handle.setAttribute('aria-valuetext',label);
-                timeline.querySelector('[data-demo-'+kind+'-label]').textContent = label;
+                const partial = handle === rangeStart ? value !== start.start : value !== end.end;
+                const beat = partial ? ' · Beat '+M.onsetLabel(value,score.metre) : '';
+                handle.setAttribute('aria-valuetext','Bar '+(bar+1)+beat);
             }
             const rail = rangeStart.parentElement;
-            rail.style.setProperty('--range-start',100*first/measures.length+'%');
-            rail.style.setProperty('--range-end',100*(last+1)/measures.length+'%');
+            rail.style.setProperty('--range-start',100*from/score.ticks+'%');
+            rail.style.setProperty('--range-end',100*to/score.ticks+'%');
+            for (const endpoint of fineEndpoints)
+                paintFineEndpoint(endpoint,chart,from,to,fineStops,endpoint === activeFine);
         }
 
         function showChartContext(measure) {
@@ -5399,14 +5440,17 @@ const Studio = (() => {
             measure.toggleAttribute('data-beat',!countIn);
             if (inspecting) {
                 const next = inspectionSlots(tick-within+beatStart).find(slot => slot > tick) ?? tick-within+beatStart+beat;
-                const width = Math.min(next,chart.measures[barIndex].end)-tick;
+                const width = Math.min(next,chart.measures[barIndex].end,to)-tick;
                 measure.style.setProperty('--beat-start',100*within/bar+'%');
                 measure.style.setProperty('--beat-width',100*width/bar+'%');
                 measure.dataset.inspectedOnset = M.onsetLabel(tick,score.metre);
             } else {
                 measure.removeAttribute('data-inspected-onset');
-                measure.style.setProperty('--beat-start',100*beatStart/bar+'%');
-                measure.style.setProperty('--beat-width',100*beat/bar+'%');
+                const start = chart.measures[barIndex].start;
+                const highlightStart = Math.max(beatStart,from-start);
+                const highlightEnd = Math.min(beatStart+beat,to-start);
+                measure.style.setProperty('--beat-start',100*highlightStart/bar+'%');
+                measure.style.setProperty('--beat-width',100*(highlightEnd-highlightStart)/bar+'%');
             }
             const local = tick-offset;
             const sounding = !done && !countIn && state.phase !== 'stopped' && slice;
@@ -5454,11 +5498,12 @@ const Studio = (() => {
             host.querySelectorAll('[data-field]').forEach(el => {
                 const name = el.dataset.field;
                 el.disabled = name === 'handMode' ? running || paused :
-                    ['completed','confirmed'].includes(name) ? state.activity === 'demo' || running || paused || (chart && (state.first !== 0 || state.last !== measures.length-1)) :
+                    ['completed','confirmed'].includes(name) ? state.activity === 'demo' || running || paused || (chart && !fullPassage()) :
                     ['showKeyboard','showGuidance','hintLevel','pedalGuidance','fullChart'].includes(name) ? false : running || (paused && !['tempo','clickTempo','repetitions','loop'].includes(name));
             });
             timeline?.querySelectorAll('input').forEach(handle => {
-                handle.disabled = running || Boolean(!previewState && capture);
+                const fine = fineEndpoints.find(endpoint => endpoint.control === handle);
+                handle.disabled = running || Boolean(!previewState && capture) || Boolean(fine?.stops.length < 2);
             });
             if (!previewState && capture) host.querySelectorAll('[data-field]').forEach(el => {
                 if (!['showKeyboard','showGuidance','hintLevel','pedalGuidance','fullChart'].includes(el.dataset.field)) el.disabled = true;
@@ -5480,6 +5525,8 @@ const Studio = (() => {
                     ...(score.pedal || []).map(cue => cue.tick)
                 ]);
                 playhead.max = Math.max(0,score.ticks-1);
+                fineStops = passageSubdivisionStops(score);
+                barStops = [0,...chart.measures.map(measure => measure.end)];
                 for (let tick = 0; tick < score.ticks; tick += beat) onsets.add(tick);
                 playheadStops = [...onsets].filter(tick => tick >= 0 && tick < score.ticks).sort((a,b) => a-b);
                 inspectionOnsets = new Map();
@@ -5498,17 +5545,17 @@ const Studio = (() => {
                 activeBar = activeChord = guidanceBar = undefined;
                 state.first = Math.min(state.first,measures.length-1);
                 state.last = Math.max(state.first,Math.min(state.last ?? measures.length-1,measures.length-1));
-                paintRange(state.first,state.last);
-                offset = chart.measures[state.first].start;
+                paintRange();
+                offset = from;
                 if (!reset && state.phase === 'paused') {
-                    slice = M.passage(score,offset,chart.measures[state.last].end);
+                    slice = M.passage(score,offset,to);
                 }
                 applyDisplay();
                 paint(score,offset+(slice?.ticks ? Math.max(0,position)%slice.ticks : 0),false,offset);
             }
             controls();
         }
-        function stop(keepSelectionView = false) {
+        function stop(keepSelectionView = false,activeFine) {
             if (!keepSelectionView) selectionLine = undefined;
             stopPractice();
             state.phase = 'stopped';
@@ -5516,32 +5563,33 @@ const Studio = (() => {
             state.result.position = null;
             slice = inspectedTick = undefined;
             if (chart) {
-                paintRange(state.first,state.last);
-                offset = chart.measures[state.first].start;
+                paintRange(activeFine);
+                offset = from;
                 paint(score,offset,false,offset);
                 showChartContext(activeBar);
                 controls();
             } else display();
         }
         const canSelect = () => state.phase !== 'running' && (previewState || !capture);
-        function selectRange(first,last) {
+        function selectRange(first,last,activeFine) {
             const top = chartNode.getBoundingClientRect().top;
             const keepSelectionView = !prefs.fullChart &&
                 !measures[first].parentElement.hidden && !measures[last].parentElement.hidden;
             if (keepSelectionView) selectionLine ??= chartLines.indexOf(activeBar.parentElement);
             state.first = first;
             state.last = last;
-            stop(keepSelectionView);
+            stop(keepSelectionView,activeFine);
             const shift = chartNode.getBoundingClientRect().top - top;
             if (Math.abs(shift) > 1) window.scrollBy(0,shift);
         }
         function inspectTick(tick, scrubbing = false) {
-            if (!canSelect()) return;
+            if (!canSelect() || tick < from || tick >= to) return;
             if (!scrubbing) selectionLine = undefined;
             inspectedTick = tick;
             paint(score,tick,false,0,true);
             showChartContext(activeBar);
         }
+        const availablePlayheadStops = () => [from,...playheadStops.filter(tick => tick > from && tick < to)];
         function chartTickAt(index,clientX) {
             const {left,width} = measures[index].getBoundingClientRect();
             const {bar,beat} = score.metre;
@@ -5549,7 +5597,8 @@ const Studio = (() => {
             const within = Math.min(measure.end-measure.start-.001,Math.max(0,(clientX-left)/width*bar));
             const position = measure.start+within;
             const slots = inspectionSlots(measure.start+Math.floor(within/beat)*beat);
-            return slots.findLast(tick => tick <= position);
+            const tick = slots.findLast(tick => tick <= position);
+            return tick >= to ? availablePlayheadStops().at(-1) : Math.max(from,tick);
         }
         function chartBarAt(event) {
             const bar = document.elementFromPoint(event.clientX,event.clientY)?.closest('[data-chart-bar]');
@@ -5587,21 +5636,43 @@ const Studio = (() => {
         }
         if (chartNode) {
             bindPassagePlayhead(playhead,{
-                stops:() => playheadStops,beat:() => score.metre.beat,
+                stops:availablePlayheadStops,beat:() => score.metre.beat,
                 move(tick,gesture,isCurrent) {
                     if (!canSelect()) return;
-                    const next = nearestStop(tick,playheadStops);
+                    const next = nearestStop(tick,availablePlayheadStops());
                     inspectTick(next);
-                    if (gesture) void soundScrubAudio(gesture,next,score,prefs.pedal !== false,isCurrent);
+                    if (gesture) {
+                        gesture.tick = next;
+                        void soundScrubAudio(gesture,next,score,prefs.pedal !== false,isCurrent);
+                    }
                 }
             });
-            timeline.oninput = event => {
-                if (!canSelect()) return;
-                if (event.target === rangeStart)
-                    selectRange(Math.min(rangeStart.valueAsNumber,state.last),state.last);
-                else if (event.target === rangeEnd)
-                    selectRange(state.first,Math.max(state.first,rangeEnd.valueAsNumber-1));
-            };
+            for (const handle of [rangeStart,rangeEnd]) {
+                const start = handle === rangeStart;
+                const stops = () => barStops.filter(tick => start ? tick < to : tick > from);
+                handle.oninput = () => {
+                    if (!canSelect()) return;
+                    const tick = nearestStop(handle.valueAsNumber,stops());
+                    if (start) {
+                        state.fineFrom = undefined;
+                        selectRange(Math.floor(tick/score.metre.bar),state.last);
+                    } else {
+                        state.fineTo = undefined;
+                        selectRange(state.first,Math.floor((tick-1)/score.metre.bar));
+                    }
+                };
+                handle.onchange = () => paintRange();
+                bindPassageBoundaryKeys(handle,stops,() => score.metre.bar);
+            }
+            for (const endpoint of fineEndpoints) {
+                const field = endpoint.start ? 'fineFrom' : 'fineTo';
+                endpoint.control.oninput = () => {
+                    if (!canSelect()) return;
+                    state[field] = endpoint.stops[endpoint.control.valueAsNumber];
+                    selectRange(state.first,state.last,endpoint);
+                };
+                endpoint.control.onchange = endpoint.control.onpointercancel = () => paintRange();
+            }
             chartNode.onclick = event => {
                 const ref = event.target.closest('[data-technique-ref]');
                 if (ref) openTechnique(ref.dataset.techniqueRef);
@@ -5610,9 +5681,12 @@ const Studio = (() => {
                 const bar = event.target.closest('[data-chart-bar]');
                 if (!bar || !event.isPrimary || event.button !== 0 || !canSelect() ||
                     event.target.closest('[data-technique-ref]')) return;
-                event.preventDefault();
                 const anchor = Number(bar.dataset.chartBar);
-                drag = {pointer:event.pointerId,anchor,x:event.clientX,y:event.clientY,start:chartTickAt(anchor,event.clientX),audio:prepareScrubAudio()};
+                const measure = chart.measures[anchor];
+                if (measure.end <= from || measure.start >= to) return;
+                event.preventDefault();
+                const start = chartTickAt(anchor,event.clientX);
+                drag = {pointer:event.pointerId,x:event.clientX,y:event.clientY,start,audio:prepareScrubAudio()};
                 chartNode.setPointerCapture(event.pointerId);
             };
             chartNode.onpointermove = event => {
@@ -5622,10 +5696,10 @@ const Studio = (() => {
             };
             chartNode.onpointerup = event => {
                 if (drag?.pointer !== event.pointerId) return;
-                const {anchor,x,tick} = drag;
+                const {start,tick} = drag;
                 releaseScrubAudio(drag);
                 drag = undefined;
-                if (tick === undefined) inspectTick(chartTickAt(anchor,x));
+                if (tick === undefined) inspectTick(start);
                 else {
                     const index = chartBarAt(event);
                     inspectTick(index === undefined ? tick : chartTickAt(index,event.clientX),true);
@@ -5643,7 +5717,8 @@ const Studio = (() => {
                 const index = Number(bar.dataset.chartBar);
                 if (['Enter',' '].includes(event.key)) {
                     event.preventDefault();
-                    inspectTick(chart.measures[index].start);
+                    const measure = chart.measures[index];
+                    if (measure.end > from && measure.start < to) inspectTick(Math.max(measure.start,from));
                     measures[index].focus({preventScroll:true});
                 }
             };
@@ -5705,7 +5780,7 @@ const Studio = (() => {
                         if (!M.get(chosen.sections,stage.section)) stage.section = '';
                         stage.firstChord = stage.lastChord = 0;
                         for (const hand of hands) if (stage[hand] && chosen[hand+'Allowed'].length && !chosen[hand+'Allowed'].includes(stage[hand])) { stage[hand] = ''; (state.overrides ||= {})[hand] = ''; }
-                        state.first = 0; state.last = undefined;
+                        state.first = 0; state.last = state.fineFrom = state.fineTo = undefined;
                     } else stage[name] = name === 'count' ? Number(value) : value;
                     scoreFor();
                 }
@@ -5741,12 +5816,12 @@ const Studio = (() => {
                 if (command === 'resume' && transport) { state.phase = 'running'; controls(); await transport.start(); return; }
                 const resume = command === 'resume';
                 score = scoreFor();
-                slice = chart ? M.passage(score,chart.measures[state.first].start,chart.measures[state.last].end) : score;
+                slice = chart ? M.passage(score,from,to) : score;
                 slice.countTicks = score.countTicks;
                 const fullBars = chart ? chart.measures.slice(state.first,state.last+1)
-                    .filter(bar => bar.end-bar.start === score.metre.bar)
-                    .map(bar => bar.end-chart.measures[state.first].start) : [];
-                const full = !chart || (state.first === 0 && state.last === measures.length-1);
+                    .filter(bar => bar.start >= from && bar.end <= to && bar.end-bar.start === score.metre.bar)
+                    .map(bar => bar.end-from) : [];
+                const full = !chart || fullPassage();
                 const demo = state.activity === 'demo';
                 const accompaniment = {'lh-user':'rh','rh-user':'lh'}[state.handMode];
                 const sound = demo ? state.rhythmHand || 'both' :
