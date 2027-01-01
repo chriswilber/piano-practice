@@ -22,6 +22,10 @@
         "$ref": "#/$defs/rhythm"
       }
     },
+    "songs": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/song"}
+    },
     "lessons": {
       "type": "array",
       "items": {
@@ -827,6 +831,33 @@
         }
       ]
     },
+    "song": {
+      "allOf": [
+        {"$ref": "#/$defs/name"},
+        {"$ref": "#/$defs/songMusic"},
+        {"required": ["type"], "properties": {"type": {"const": "song"}}}
+      ]
+    },
+    "songMusic": {
+      "allOf": [
+        {"$ref": "#/$defs/choices"},
+        {
+          "required": ["key", "keys", "metre", "beatUnit", "tempo", "count", "octave", "bassOctave", "variations"],
+          "properties": {
+            "key": {"$ref": "#/$defs/key"},
+            "keys": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/key"}},
+            "metre": {"$ref": "#/$defs/metre"},
+            "beatUnit": {"$ref": "#/$defs/unit"},
+            "tempo": {"$ref": "#/$defs/tempo"},
+            "targetTempo": {"anyOf": [{"$ref": "#/$defs/tempo"}, {"const": 0}]},
+            "count": {"$ref": "#/$defs/count"},
+            "octave": {"type": "integer", "minimum": 0, "maximum": 8},
+            "bassOctave": {"type": "integer", "minimum": 0, "maximum": 6},
+            "variations": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/variation"}}
+          }
+        }
+      ]
+    },
     "lesson": {
       "allOf": [
         {
@@ -845,6 +876,7 @@
                 "unstructured"
               ]
             },
+            "songId": {"$ref": "#/$defs/id"},
             "stages": {
               "type": "array",
               "minItems": 1,
@@ -953,31 +985,11 @@
           },
           "else": {
             "allOf": [
+              {"properties": {"stages": {"items": {"$ref": "#/$defs/musicalStage"}}}},
               {
-                "$ref": "#/$defs/choices"
-              },
-              {
-                "required": [
-                  "key",
-                  "keys",
-                  "metre",
-                  "beatUnit",
-                  "tempo",
-                  "count",
-                  "octave",
-                  "bassOctave",
-                  "variations"
-                ],
-                "properties": {
-                  "variations": {
-                    "minItems": 1
-                  },
-                  "stages": {
-                    "items": {
-                      "$ref": "#/$defs/musicalStage"
-                    }
-                  }
-                }
+                "if": {"required": ["songId"]},
+                "then": {"properties": {"type": {"const": "song"}}},
+                "else": {"$ref": "#/$defs/songMusic"}
               }
             ]
           }
