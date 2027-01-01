@@ -351,7 +351,10 @@ async function run() {
         await page.mouse.move(editBox.x+editBox.width*.2,editBox.y+12);
         await page.mouse.down();
         await page.mouse.move(editBox.x+editBox.width*.4,editBox.y+12);
-        await page.mouse.move(editBox.x+editBox.width*.6,editBox.y+editBox.height+8);
+        await page.mouse.move(editBox.x+editBox.width*.6,editBox.y+editBox.height+1);
+        assert.equal(await editableBar.getAttribute('data-inspected-onset'),'3');
+        const chartBox = await editorChart.boundingBox();
+        await page.mouse.move(chartBox.x+chartBox.width+2,editBox.y+editBox.height+1);
         await page.mouse.up();
         assert.equal(await editableBar.getAttribute('data-inspected-onset'),'3');
         assert.equal(await editRange.locator('[data-demo-range-summary]').textContent(),'Bars 1–2');

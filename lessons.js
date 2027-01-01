@@ -3645,25 +3645,34 @@ const Studio = (() => {
     function bindChartScrub(host,{canStart,tickAt,move,finish,tap,click}) {
         let drag, suppressClick = false;
 
+        function chartLane(bar) {
+            const row = bar.closest('.chart-line');
+            const {top,bottom} = bar.getBoundingClientRect();
+            const middle = (top+bottom)/2;
+            const targets = [...row.querySelectorAll('[data-chart-bar]')].flatMap(node => {
+                const rect = node.getBoundingClientRect();
+                return rect.width && middle >= rect.top && middle < rect.bottom ?
+                    [{index:Number(node.dataset.chartBar),left:rect.left,right:rect.right}] : [];
+            });
+            return {top,bottom,targets};
+        }
+
         function barUnderPointer(event,gesture) {
-            const hit = document.elementFromPoint(event.clientX,event.clientY)?.closest('[data-chart-bar]');
-            const previous = host.querySelector(`[data-chart-bar="${gesture.bar}"]`);
-            const row = previous?.closest('.chart-line');
-            if (row) {
-                const {top,bottom} = row.getBoundingClientRect();
-                // Keep projecting horizontal movement onto this row just beyond its edges.
-                if (!hit || !host.contains(hit) || (event.clientY >= top-12 && event.clientY <= bottom+24)) {
-                    const bars = [...row.querySelectorAll('[data-chart-bar]')];
-                    return bars.find(node => event.clientX < node.getBoundingClientRect().right) ?? bars.at(-1);
-                }
+            const {clientX:x,clientY:y} = event;
+            const {lane} = gesture;
+            if (y < lane.top-12 || y > lane.bottom+24) {
+                const hit = document.elementFromPoint(x,y)?.closest('[data-chart-bar]');
+                if (hit && host.contains(hit)) gesture.lane = chartLane(hit);
             }
-            return hit && host.contains(hit) ? hit : previous;
+            // Outside a bar, project onto the matching column of the current visual row.
+            // If neither edge contains the pointer, keep the last inspected position.
+            const target = gesture.lane.targets.find(({left,right}) => x >= left && x < right);
+            return target && host.querySelector(`[data-chart-bar="${target.index}"]`);
         }
 
         function update(event,gesture) {
             const bar = barUnderPointer(event,gesture);
             if (!bar) return;
-            gesture.bar = Number(bar.dataset.chartBar);
             const tick = tickAt(bar,event.clientX);
             if (gesture.tick === tick) return;
             gesture.tick = tick;
@@ -3685,7 +3694,7 @@ const Studio = (() => {
             if (!bar || !event.isPrimary || event.button !== 0 || !canStart(bar) ||
                 event.target.closest('[data-technique-ref]')) return;
             const {pointerId: pointer,clientX:x,clientY:y} = event;
-            drag = {pointer,x,y,bar:Number(bar.dataset.chartBar),start:tickAt(bar,x),audio:prepareScrubAudio()};
+            drag = {pointer,x,y,lane:chartLane(bar),start:tickAt(bar,x),audio:prepareScrubAudio()};
         };
         host.onpointermove = event => {
             if (drag?.pointer !== event.pointerId) return;
@@ -3699,8 +3708,7 @@ const Studio = (() => {
         };
         host.onpointerup = event => {
             if (drag?.pointer !== event.pointerId) return;
-            if (drag.scrubbing) update(event,drag);
-            else tap?.(drag.start);
+            if (!drag.scrubbing) tap?.(drag.start);
             end();
         };
         host.onpointercancel = event => { if (drag?.pointer === event.pointerId) end(); };
