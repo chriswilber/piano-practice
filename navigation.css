@@ -188,16 +188,56 @@ label > input:is([type=checkbox],[type=radio]) { width:auto; flex:none; margin:0
 .builder-bar-tooltip > p + p { margin-top:.5rem; }
 :is(#builderTimeline, #practiceTimeline) .demo-range-labels { justify-content:center; }
 .passage-fine-range {
-    display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; margin:0 0 .75rem;
+    display: grid;
+    grid-template-columns: minmax(0,1fr) minmax(0,2fr) minmax(0,1fr);
+    align-items: end;
+    gap: clamp(.35rem, 2vw, 1rem);
+    margin: 0 0 .75rem;
 }
-.builder-fine-endpoint { width:100%; max-width:16rem; }
-.builder-fine-endpoint:last-child { justify-self:end; }
 .builder-fine-label {
-    display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between;
-    gap:0 .5rem; font-size:.875rem; font-variant-numeric:tabular-nums;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0 .5rem;
+    font-size: .875rem;
+    font-variant-numeric: tabular-nums;
 }
-.builder-fine-label label { margin:0; }
-.builder-fine-endpoint input { display:block; margin:0; min-height:34px; }
+.builder-fine-label label, .passage-scrub label { margin: 0; }
+.passage-scrub label { display: block; text-align: center; font-size: .875rem; }
+.passage-fine-range input {
+    appearance: none;
+    display: block;
+    width: 100%;
+    height: 44px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: linear-gradient(#d9dfd8,#d9dfd8) center / calc(100% - 24px) 4px no-repeat;
+    --passage-thumb: linear-gradient(#245c4c,#245c4c) center / 2px 12px no-repeat white;
+}
+.passage-scrub input {
+    background: linear-gradient(#245c4c,#245c4c) center / calc(100% - 24px) 4px no-repeat;
+    --passage-thumb: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23245c4c' d='M7 3v7.3a3 2.2 0 1 0 2 2.1V5c1.3.1 2.5.8 3.4 1.8V4.9C11.5 3.8 9.9 3 7 3z'/%3E%3C/svg%3E") center / 19px no-repeat white;
+}
+.passage-fine-range input::-webkit-slider-thumb {
+    appearance: none;
+    width: 26px;
+    height: 28px;
+    border: 2px solid #245c4c;
+    border-radius: 6px;
+    background: var(--passage-thumb);
+    cursor: ew-resize;
+}
+.passage-fine-range input::-moz-range-thumb {
+    box-sizing: border-box;
+    width: 26px;
+    height: 28px;
+    border: 2px solid #245c4c;
+    border-radius: 6px;
+    background: var(--passage-thumb);
+    cursor: ew-resize;
+}
 #editorChartBody .chart-measure:focus-visible { outline-offset: -2px; }
 #builderChartError:not(:empty) { color: #8b3226; }
 #builderGuidance > div,

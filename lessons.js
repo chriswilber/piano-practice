@@ -2725,7 +2725,7 @@ const Studio = (() => {
                 <summary aria-label="Help with bar selection">?</summary>
                 <div class="builder-bar-tooltip">
                     <p id="builderBarSelection" role="status">Select whole bars to duplicate, delete or move them.</p>
-                    <p>The top slider selects whole bars. The two sliders underneath fine-tune Start and End within their bars for Demo.</p>
+                    <p>The top row selects whole bars. Use the outer sliders below it to fine-tune Start and End. Drag the music note in the middle to scrub through the selected passage.</p>
                 </div>
             </details>
         </div>
@@ -3708,11 +3708,13 @@ const Studio = (() => {
             <div class="demo-range-labels"><strong data-demo-range-summary></strong></div>
             <div class="demo-range">
                 <input type="range" data-demo-start aria-label="${playback ? 'Start bar' : 'Preview start'}" min="0" step="1" value="0">
-                <input type="range" data-demo-seek aria-label="Playback position" min="0" step="1" value="0">
                 <input type="range" data-demo-end aria-label="${playback ? 'End bar' : 'Preview end'}" min="0" step="1">
             </div>
-            <div class="passage-fine-range" role="group" aria-label="Fine adjustment within bars">
-                ${['start','end'].map(edge => `<div class="builder-fine-endpoint">
+            <div class="passage-fine-range" role="group" aria-label="Fine adjustment and scrubbing">
+                ${['start','scrub','end'].map(edge => edge === 'scrub' ? `<div class="passage-scrub">
+                    <label for="${id}-scrub">Scrub</label>
+                    <input type="range" id="${id}-scrub" data-demo-seek aria-label="Playback position" min="0" step="1" value="0">
+                </div>` : `<div class="builder-fine-endpoint">
                     <div class="builder-fine-label">
                         <label for="${id}-fine-${edge}">${edge === 'start' ? 'Start' : 'End'}</label>
                         <span data-demo-fine-position>—</span>
@@ -3752,13 +3754,26 @@ const Studio = (() => {
         });
     }
 
-    function passageSubdivisionStops(score, offsets = [...M.onsetFractions.values()]
-        .map(fraction => fraction*score.metre.beat).sort((a,b) => a-b)) {
-        const stops = [];
-        for (let beat = 0; beat < score.ticks; beat += score.metre.beat)
-            for (const offset of offsets) if (beat+offset < score.ticks) stops.push(beat+offset);
-        stops.push(score.ticks);
-        return stops;
+    function passageTimingStops(chart) {
+        const {score,rhythm} = chart;
+        const stops = new Set([
+            ...rhythm.hits.map(hit => hit.tick),
+            ...score.harmonies.map(harmony => harmony.start),
+            ...(score.pedal || []).map(cue => cue.tick)
+        ]);
+        for (let tick = 0; tick < score.ticks; tick += score.metre.beat) stops.add(tick);
+        return [...stops].filter(tick => tick >= 0 && tick < score.ticks).sort((a,b) => a-b);
+    }
+
+    function passageScrubStops(stops,from,to) {
+        return [from,...stops.filter(tick => tick > from && tick < to)];
+    }
+
+    function setPassageScrubBounds(control,from,to) {
+        const tick = control.valueAsNumber;
+        control.min = from;
+        control.max = to-1;
+        control.value = passageTick(tick,from,to);
     }
 
     function paintFineEndpoint(endpoint,chart,from,to,stops,keepStops) {
@@ -3770,7 +3785,9 @@ const Studio = (() => {
         if (!keepStops) {
             const min = start ? bar.start : Math.max(bar.start,from+1);
             const max = start ? Math.min(bar.end,to)-1 : bar.end;
-            endpoint.stops = [...new Set([...stops.filter(tick => tick >= min && tick <= max),current])].sort((a,b) => a-b);
+            const boundary = start ? bar.start : bar.end;
+            const available = stops.filter(tick => tick >= min && tick <= max);
+            endpoint.stops = [...new Set([...available,boundary,current])].sort((a,b) => a-b);
             control.max = endpoint.stops.length-1;
             control.value = endpoint.stops.indexOf(current);
             control.disabled = endpoint.stops.length < 2;
@@ -3872,7 +3889,7 @@ const Studio = (() => {
         demo.disabled = restart.disabled = seek.disabled = loop.disabled = false;
         const metre = chart.score.metre;
         const offsets = [...M.onsetFractions.values()].map(fraction => fraction*metre.beat).sort((a,b) => a-b);
-        const stops = passageSubdivisionStops(chart.score,offsets);
+        const stops = passageTimingStops(chart);
         const barStops = [visibleStart,...chart.measures.slice(first,end).map(measure => measure.end)];
         const location = (tick, subdivision = true) => {
             const withinBar = Math.floor(tick)%metre.bar;
@@ -3888,13 +3905,13 @@ const Studio = (() => {
             return passageRangeLabel(first,last);
         };
         rangeStart.disabled = rangeEnd.disabled = false;
-        rangeStart.min = rangeEnd.min = seek.min = visibleStart;
+        rangeStart.min = rangeEnd.min = visibleStart;
         rangeStart.max = rangeEnd.max = visibleEnd;
-        seek.max = visibleEnd-1;
         syncRange();
         PianoInstrument.connectVolumes(panel);
 
         function syncRange(activeFine) {
+            setPassageScrubBounds(seek,from,to);
             paintPassage(chartNode,chart.measures,from,to,chart.score.metre.bar);
             rangeStart.value = from;
             rangeEnd.value = to;
@@ -3981,9 +3998,9 @@ const Studio = (() => {
                     $('editorChartBody').querySelector(`[data-chart-bar="${index}"] [data-chart-chord="${segment.index}"]`)?.classList.add('is-active');
             }
             if (live) seek.value = Math.floor(offset);
-            const playhead = location(Number(seek.value));
+            const playhead = live ? location(tick) : 'Bar '+(index+1)+' · Beat '+M.onsetLabel(tick,metre);
             if (seek.getAttribute('aria-valuetext') !== playhead) seek.setAttribute('aria-valuetext',playhead);
-            const playing = location(tick,!live);
+            const playing = live ? location(tick,false) : playhead;
             if (status.textContent !== playing) status.textContent = playing;
         }
 
@@ -4040,14 +4057,8 @@ const Studio = (() => {
         stop.onclick = () => reset(undefined,true);
         restart.onclick = () => { reset(undefined,true); play(); };
         function sliderStops(control) {
-            const min = control === seek ? from : control === rangeEnd ? from+1 : visibleStart;
-            const max = control === rangeEnd ? visibleEnd : to-1;
-            const available = (control === seek ? stops : barStops).filter(tick => tick >= min && tick <= max);
-            if (control === seek && !available.includes(from)) {
-                available.push(from);
-                available.sort((a,b) => a-b);
-            }
-            return available;
+            if (control === seek) return passageScrubStops(stops,from,to);
+            return barStops.filter(tick => control === rangeEnd ? tick > from : tick < to);
         }
 
         function updateScrub(control, fineEndpoint) {
@@ -5342,7 +5353,7 @@ const Studio = (() => {
         const action = name => host.querySelector('[data-action="'+name+'"]');
         const showGuidance = () => prefs.guidance ?? (prefs.mode === 'guided');
 
-        let from, to, fineStops, barStops;
+        let from, to, barStops;
         const fullPassage = () => from === 0 && to === score.ticks;
 
         function paintRange(activeFine) {
@@ -5356,6 +5367,7 @@ const Studio = (() => {
                 from = start.start;
                 to = end.end;
             }
+            setPassageScrubBounds(playhead,from,to);
             paintPassage(chartNode,chart.measures,from,to,score.metre.bar);
             rangeSummary.textContent = passageRangeLabel(first,last);
             for (const [handle,value,bar] of [[rangeStart,from,first],[rangeEnd,to,last]]) {
@@ -5369,7 +5381,7 @@ const Studio = (() => {
             rail.style.setProperty('--range-start',100*from/score.ticks+'%');
             rail.style.setProperty('--range-end',100*to/score.ticks+'%');
             for (const endpoint of fineEndpoints)
-                paintFineEndpoint(endpoint,chart,from,to,fineStops,endpoint === activeFine);
+                paintFineEndpoint(endpoint,chart,from,to,playheadStops,endpoint === activeFine);
         }
 
         function showChartContext(measure) {
@@ -5519,18 +5531,10 @@ const Studio = (() => {
             if (chartNode) {
                 chart = ChordChart.make(score,M.effectiveVariation(item,stage),stage.key);
                 const {beat} = score.metre;
-                const onsets = new Set([
-                    ...chart.rhythm.hits.map(hit => hit.tick),
-                    ...score.harmonies.map(harmony => harmony.start),
-                    ...(score.pedal || []).map(cue => cue.tick)
-                ]);
-                playhead.max = Math.max(0,score.ticks-1);
-                fineStops = passageSubdivisionStops(score);
                 barStops = [0,...chart.measures.map(measure => measure.end)];
-                for (let tick = 0; tick < score.ticks; tick += beat) onsets.add(tick);
-                playheadStops = [...onsets].filter(tick => tick >= 0 && tick < score.ticks).sort((a,b) => a-b);
+                playheadStops = passageTimingStops(chart);
                 inspectionOnsets = new Map();
-                for (const tick of [...onsets].sort((left,right) => left-right)) {
+                for (const tick of playheadStops) {
                     const beatStart = Math.floor(tick/beat)*beat;
                     if (tick === beatStart) continue;
                     if (!inspectionOnsets.has(beatStart)) inspectionOnsets.set(beatStart,[]);
@@ -5589,7 +5593,7 @@ const Studio = (() => {
             paint(score,tick,false,0,true);
             showChartContext(activeBar);
         }
-        const availablePlayheadStops = () => [from,...playheadStops.filter(tick => tick > from && tick < to)];
+        const availablePlayheadStops = () => passageScrubStops(playheadStops,from,to);
         function chartTickAt(index,clientX) {
             const {left,width} = measures[index].getBoundingClientRect();
             const {bar,beat} = score.metre;
