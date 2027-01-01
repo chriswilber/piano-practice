@@ -39,7 +39,8 @@ const Studio = (() => {
     function back() {
         if (editing()) {
             if (!confirm('Discard unsaved editor changes?')) return;
-            return context()?.applyOnSave ? returnResource(false) : show(editor.kind === 'allowances' ? 'plans' : editor.kind);
+            return context()?.applyOnSave || editor.resourceKind === 'songs' && context()?.kind === 'songs' ?
+                returnResource(false) : show(editor.kind === 'allowances' ? 'plans' : editor.resourceKind || editor.kind);
         }
         if ($('viewItemBack')) return $('viewItemBack').click();
         if (context()) return returnResource(false);
@@ -50,7 +51,7 @@ const Studio = (() => {
 
     const current = () => data.music;
     const rhythm = id => M.get(current().rhythms,id);
-    const withTechniques = item => ({...item,techniqueDefinitions:current().techniques || []});
+    const withTechniques = item => ({...M.lessonWithSong(item,current()),techniqueDefinitions:current().techniques || []});
     const lesson = id => { const item = M.get(current().lessons,id); return item && withTechniques(item); };
     const nameList = (items, selected) => items.map(item =>
         `<option value="${esc(item.id)}" ${item.id === selected ? 'selected' : ''}>${esc(item.name)}${item.archived ? ' (archived)' : ''}</option>`
@@ -85,7 +86,7 @@ const Studio = (() => {
     const readInts = value => String(value).split(/[ ,]+/).filter(Boolean).map(Number);
 
     function write(next, activityId) {
-        next = {...next,version:M.version};
+        next = ContentLibrary.currentResources({...next,version:M.version});
         M.validateState(next);
         const currentPlanId = M.get(next.plans,data.currentPlanId) ? data.currentPlanId : '';
         commitData({...data,music:next,currentPlanId},activityId);
@@ -137,13 +138,15 @@ const Studio = (() => {
     }
 
     function viewItem(kind,item) {
+        const saved = item;
+        if (kind === 'lessons') item = M.lessonWithSong(item,current());
         const content = kind === 'techniques' ? `<p>${esc(item.hand)} · ${esc(item.category)}</p><p>${esc(item.purpose)}</p><p>${esc(item.applicability || '')}</p><p>${esc(item.reference || '')}</p><div class="row"><button id="techPractice">Practise example</button><button id="techDemo">Demonstrate</button></div><div id="studioPreview"></div>` : kind === 'plans' ? `<p>${esc(planSummary(item))}</p>
             ${item.activities.map(activity => `<h4>${esc(activity.name)}</h4><ul>${activity.stages.map(stage =>
                 `<li>${esc(stage.name)} · ${stage.completion === 'time' ? ChordChart.formatEstimate(stage.minutes*60) :
                     esc(stage.reps) + ' cycles'}</li>`).join('')}</ul>`).join('')}` :
             kind === 'rhythms' ? `<p>${esc(item.hand)} · ${esc(item.metre)} · ${esc(item.unit)}</p><pre>${esc(item.notation)}</pre>` :
             `<p>${esc(typeNames[item.type])}${item.category ? ' · ' + esc(item.category) : ''}</p>
-            <ul>${item.stages.map(stage => `<li>${esc(stage.name)}</li>`).join('')}</ul>
+            <ul>${(item.stages || []).map(stage => `<li>${esc(stage.name)}</li>`).join('')}</ul>
             ${item.type !== 'unstructured' ? item.variations.map(variation => {
                 const stage = {...M.stageDefaults(item),variation:variation.id,rh:'',lh:''};
                 const chart = ChordChart.make(M.resolve(stage,withTechniques(item),current().rhythms),variation,item.key);
@@ -156,7 +159,7 @@ const Studio = (() => {
             <button id="viewItemEdit">Edit</button></div></article>`;
         syncBack();
         $('viewItemBack').onclick = () => listView(kind);
-        $('viewItemEdit').onclick = () => openEditor(kind,M.copy(item));
+        $('viewItemEdit').onclick = () => openEditor(kind,M.copy(saved));
         if (kind === 'techniques') {
             $('techPractice').onclick = () => startLesson(lesson(item.lesson));
             $('techDemo').onclick = () => { const example = lesson(item.lesson); previewStage(example,example.stages[0]); };
@@ -165,7 +168,8 @@ const Studio = (() => {
 
     function deleteItem(kind,item) {
         const lessons = kind === 'rhythms' ?
-            current().lessons.filter(lesson => rhythmIds(lesson).has(item.id)) : [];
+            [...current().lessons,...current().songs].filter(resource => rhythmIds(resource).has(item.id)) :
+            kind === 'songs' ? current().lessons.filter(lesson => lesson.songId === item.id) : [];
         const plans = current().plans.filter(plan => plan.activities.some(activity =>
             kind === 'lessons' ? activity.lesson === item.id :
                 kind === 'rhythms' && lesson(activity.lesson)?.type !== 'unstructured' && activity.stages.some(stage => stage.rh === item.id || stage.lh === item.id)));
@@ -227,12 +231,12 @@ const Studio = (() => {
     }
     function listView(kind) {
         editor = undefined;
-        const titles = {lessons:'Lesson library',rhythms:'Rhythm library',plans:'Practice planner',techniques:'Technique library'};
+        const titles = {lessons:'Lesson library',songs:'Song library',rhythms:'Rhythm library',plans:'Practice planner',techniques:'Technique library'};
         const ctx = context();
         const selecting = ctx?.kind === kind;
         const items = (current()[kind] || []).filter(item => (kind !== 'rhythms' || item.id !== 'lh-silence') && (!selecting || ctx.compatible(item)));
         const copyRhythms = selecting && kind === 'rhythms';
-        const tool = kind === 'plans' ? 'plan' : kind === 'rhythms' ? 'rhythm' : kind === 'techniques' ? 'technique' : 'lesson';
+        const tool = kind === 'plans' ? 'plan' : kind === 'rhythms' ? 'rhythm' : kind === 'techniques' ? 'technique' : kind === 'songs' ? 'song' : 'lesson';
         $('view').innerHTML = `<section id="studioEditor" class="library-screen"><header class="library-heading"><h2>${titles[kind]}</h2>${button('+ New ' + tool,'new')}</header>
             ${selecting ? `<p>Choose for ${esc(ctx.parent.item.name || 'unsaved draft')}</p>${button('Return without selection','return',true)} ${button('Use selected ' + tool,'use')}${kind === 'rhythms' && ctx.inheritLabel ? button(ctx.inheritLabel,'inherit',true) : ''}` : ''}
             ${kind === 'plans' ? button('Learning allowances','allowances',true) : ''}
@@ -242,9 +246,9 @@ const Studio = (() => {
                 <div class="library-copy"><h3>${esc(item.name)}${item.archived ? ' · archived' : ''}</h3>
                 <p>${esc(kind === 'lessons' ? [typeNames[item.type],item.category].filter(Boolean).join(' · ') :
                     kind === 'rhythms' ? [item.hand,item.metre,item.notation].join(' · ') : item.description)}</p>${kind === 'lessons' && item.preamble ? `<p>${esc(item.preamble)}</p>` : ''}</div><div class="library-actions">
-                ${selecting ? `<label><input style="width:auto" type="radio" name="resource" data-resource="${index}" ${ctx.selected === item.id ? 'checked' : ''}> Select</label>` : kind === 'plans' ? button('Start practice','start:' + index) : kind === 'lessons' && !item.archived ? button('Practise','practise:' + index) : kind === 'rhythms' ? button('Edit','edit:' + index) : ''}
+                ${selecting ? `<label><input style="width:auto" type="radio" name="resource" data-resource="${index}" ${ctx.selected === item.id ? 'checked' : ''}> Select</label>` : kind === 'plans' ? button('Start practice','start:' + index) : kind === 'lessons' && !item.archived ? button('Practise','practise:' + index) : kind === 'rhythms' || kind === 'songs' ? button(kind === 'songs' ? 'Edit arrangements' : 'Edit','edit:' + index) : ''}
                 ${copyRhythms ? button('Copy','duplicate:' + index,true) : ''}
-                <button class="alt overflow-trigger" type="button" aria-label="More actions for ${esc(item.name)}" aria-expanded="false" aria-haspopup="menu">⋮</button><div class="overflow-menu" role="menu" hidden>${button('View','view:' + index,true)} ${selecting || kind !== 'rhythms' ? button('Edit','edit:' + index,true) : ''} ${copyRhythms ? '' : button('Duplicate','duplicate:' + index,true)}
+                <button class="alt overflow-trigger" type="button" aria-label="More actions for ${esc(item.name)}" aria-expanded="false" aria-haspopup="menu">⋮</button><div class="overflow-menu" role="menu" hidden>${button('View','view:' + index,true)} ${selecting || !['rhythms','songs'].includes(kind) ? button('Edit','edit:' + index,true) : ''} ${copyRhythms ? '' : button('Duplicate','duplicate:' + index,true)}
                 ${kind !== 'plans' ? button(item.archived ? 'Restore' : 'Archive', 'archive:' + index,true) : ''}
                 ${button('Export JSON','export:' + index,true)} ${button('Delete','delete:' + index,true)}</div></div>
             </article>`).join('')}</div><p class="muted" id="libraryEmpty" hidden>No matching resources.</p>
@@ -303,6 +307,11 @@ const Studio = (() => {
             count:1,octave:4,bassOctave:3,rh:'',lh:'',rhAllowed:[],lhAllowed:[],minutes:5,archived:false,variations:[]};
         item.variations = [newVariation(item)];
         item.stages = [{...M.stageDefaults(item),id:uid(),name:'Practise'}];
+        if (kind === 'songs') {
+            item.type = 'song';
+            item.variations[0].name = 'Arrangement 1';
+            delete item.stages;
+        }
         return item;
     }
 
@@ -533,7 +542,45 @@ const Studio = (() => {
         }
     }
 
+    function songChoice(item) {
+        const songs = current().songs.filter(song => !song.archived || song.id === item.songId);
+        if (!songs.length) return '';
+        const entries = item.songId ? pairs(songs) : [['','Standalone lesson'],...pairs(songs)];
+        return `<label>Song <select id="lessonSong">${options(entries,item.songId || '')}</select></label>`;
+    }
+
+    function assistanceControl(item) {
+        return sel('assistanceDefault','Initial practice display',[
+            ['', 'Use device preferences'],['playalong','Hide detailed guidance'],
+            ['no-hints','Hide chart hints'],['chart','Chord chart only, with hints hidden']
+        ],item.assistanceDefault || '');
+    }
+
+    function practiceRhythmChoices(item) {
+        return `<details id="practiceRhythmChoices" ${editor.practiceRhythmsOpen ? 'open' : ''}>
+            <summary>Practice rhythm choices</summary>
+            <p class="muted">Choose the rhythms offered during practice. Rhythms assigned in the music are included automatically.</p>
+            <div class="studio-grid">${hands.map(hand => `<div>
+                ${multi(hand+'Allowed',hand === 'lh' ? 'Left-hand rhythms' : 'Right-hand rhythms',optionsFor(item,hand),item[hand+'Allowed'])}
+                ${button(hand === 'lh' ? 'Add left-hand rhythm…' : 'Add right-hand rhythm…','permit-rhythm:'+hand,true)}
+            </div>`).join('')}</div>
+        </details>`;
+    }
+
+    function linkedLessonForm(item) {
+        return `<div class="studio-grid">${input('name','Lesson name',item.name)}${songChoice(item)}</div>
+            ${descriptionFields.map(([key,title]) => ['category','reference'].includes(key) ? input(key,title,item[key]) : area(key,title,item[key])).join('')}
+            <button type="button" class="alt" data-action="open-lesson-song">Edit song arrangements…</button>
+            ${assistanceControl(item)}
+            <h3>Practice stages</h3><p id="studioEstimate">${esc(estimated(() =>
+                M.estimate(item.stages.map(stage => ({stage,lesson:item,rhythms:current().rhythms})),current().allowances)))}</p>
+            <div id="builderPractice">${stageList(item,item.stages)}${button('Add practice stage','add-stage')}
+                <div id="studioPreview"></div></div>`;
+    }
+
     function lessonForm(item) {
+        if (item.songId) return linkedLessonForm(item);
+        const song = editor.resourceKind === 'songs';
         const variation = item.variations[editor.variation];
         const part = variation?.sections[editor.part];
         const estimate = estimated(() => {
@@ -542,11 +589,12 @@ const Studio = (() => {
         });
         const tab = editor.area || 'music';
         return `<div class="studio-grid">
-            ${input('name','Lesson name',item.name)}
+            ${input('name',song ? 'Song title' : 'Lesson name',item.name)}
+            ${!song && !M.get(current().lessons,item.id) ? songChoice(item) : ''}
             ${variation && item.type !== 'unstructured' ? `<label>Arrangement <select id="builderArrangement">${options(
                 item.variations.map((choice,i) => [i,choice.name]),editor.variation)}</select></label>` : ''}
             </div>
-            <div class="row builder-tabs" aria-label="Lesson builder areas">${['Music','Presentation','Practice'].map(name =>
+            <div class="row builder-tabs" aria-label="Lesson builder areas">${(song ? ['Music','Presentation'] : ['Music','Presentation','Practice']).map(name =>
             `<button data-action="builder-area:${name.toLowerCase()}" aria-pressed="${tab === name.toLowerCase()}" class="${tab === name.toLowerCase() ? '' : 'alt'}">${name}</button>`).join('')}</div>
             ${tab === 'music' && item.type !== 'unstructured' ? `
                 <button type="button" class="alt" data-action="builder-help" aria-haspopup="dialog">Which tool should I use?</button>
@@ -561,10 +609,9 @@ const Studio = (() => {
                     <p>A one-off held bass can be a timed note. If you use the same held-bass-and-offbeat gesture across lessons, it can become a technique.</p>
                     <form method="dialog"><button type="submit">Close</button></form>
                 </dialog>` : ''}
-            <details id="lessonSettings" ${item.type === 'unstructured' ? 'open' : ''} ${tab !== 'music' ? 'hidden' : ''}><summary>Lesson settings</summary>
-            <div class="studio-grid">
-            ${sel('type','Lesson type',Object.entries(typeNames),item.type,true)}</div>
-            ${descriptionFields.map(([key,title]) => ['category','reference'].includes(key) ? input(key,title,item[key]) : area(key,title,item[key])).join('')}
+            <details id="lessonSettings" ${item.type === 'unstructured' ? 'open' : ''} ${tab !== 'music' ? 'hidden' : ''}><summary>${song ? 'Song settings' : 'Lesson settings'}</summary>
+            ${song ? '' : `<div class="studio-grid">${sel('type','Lesson type',Object.entries(typeNames),item.type,true)}</div>`}
+            ${(song ? [['description','Description'],['category','Category'],['reference','Reference']] : descriptionFields).map(([key,title]) => ['category','reference'].includes(key) ? input(key,title,item[key]) : area(key,title,item[key])).join('')}
             ${item.type === 'unstructured' ? input('minutes','Default time (minutes)',item.minutes,'number','min="0" step="any"') :
             `<h3>Musical settings</h3><div class="studio-grid">
             ${input('key','Default key',item.key)}${input('keys','Permitted keys (e.g. C G Bb)',item.keys.join(' '))}
@@ -575,25 +622,21 @@ const Studio = (() => {
             ${input('octave','Default right-hand octave',item.octave,'number','min="0" max="8"')}
             ${input('bassOctave','Left-hand root octave',item.bassOctave,'number','min="0" max="6"')}
             </div>
+            ${song ? practiceRhythmChoices(item) : ''}
             </details><div ${tab === 'music' ? '' : 'hidden'}><details><summary>Manage arrangements</summary>
             <div class="row">${button('Add arrangement','add-variation',true)}
-            ${variation ? button('Duplicate arrangement','copy-variation',true) : ''}</div>
+            ${variation ? button('Duplicate arrangement','copy-variation',true) : ''}
+            ${!song && item.type === 'structured' && M.get(current().lessons,item.id) ?
+                button('Move music to Song library','split-lesson-song',true) : ''}</div>
             </details></div>`}
             ${item.type === 'unstructured' ? '</details>' : ''}
             ${item.type !== 'unstructured' && variation && tab !== 'practice' ? variationForm(item,variation,part) : ''}
-            <div id="builderPractice" ${tab === 'practice' ? '' : 'hidden'}>
-            ${item.type !== 'unstructured' ? `<details id="practiceRhythmChoices" ${editor.practiceRhythmsOpen ? 'open' : ''}>
-                <summary>Practice rhythm choices</summary>
-                <p class="muted">Choose the rhythms offered during practice. Rhythms assigned in the music are included automatically.</p>
-                <div class="studio-grid">${hands.map(hand => `<div>
-                    ${multi(hand+'Allowed',hand === 'lh' ? 'Left-hand rhythms' : 'Right-hand rhythms',optionsFor(item,hand),item[hand+'Allowed'])}
-                    ${button(hand === 'lh' ? 'Add left-hand rhythm…' : 'Add right-hand rhythm…','permit-rhythm:'+hand,true)}
-                </div>`).join('')}</div>
-            </details>` : ''}
+            ${song ? '' : `<div id="builderPractice" ${tab === 'practice' ? '' : 'hidden'}>
+            ${item.type !== 'unstructured' ? practiceRhythmChoices(item) : ''}
             <h3>Default practice stages</h3><p id="studioEstimate">${esc(estimate)}</p>
             ${stageList(item,item.stages)}
             ${button('Add practice stage','add-stage')}
-            <div id="studioPreview"></div></div>`;
+            <div id="studioPreview"></div></div>`}`;
     }
 
     function variationForm(item, variation, part) {
@@ -608,10 +651,7 @@ const Studio = (() => {
                 <p id="builderChartError" role="alert"></p>
             </div>
             <div ${presentation ? '' : 'hidden'}>
-                ${sel('assistanceDefault','Initial practice display',[
-                    ['', 'Use device preferences'],['playalong','Hide detailed guidance'],
-                    ['no-hints','Hide chart hints'],['chart','Chord chart only, with hints hidden']
-                ],item.assistanceDefault || '')}
+                ${editor.resourceKind === 'songs' ? '' : assistanceControl(item)}
                 <details><summary>Advanced chart markings</summary>
                 <div class="studio-grid" id="chartLayout">
                     ${input('breaks','Start a new line before bars',editor.layoutDraft?.breaks ?? variation.chart?.breaks?.join(' '))}
@@ -1203,8 +1243,9 @@ const Studio = (() => {
     }
 
     function usesFixedChordRange(item,variation,part) {
-        const stages = [...item.stages,...current().plans.flatMap(plan => plan.activities
-            .filter(activity => activity.lesson === item.id).flatMap(activity => activity.stages))];
+        const lessons = editor.resourceKind === 'songs' ? current().lessons.filter(lesson => lesson.songId === item.id) : [item];
+        const stages = [...lessons.flatMap(lesson => lesson.stages),...current().plans.flatMap(plan => plan.activities
+            .filter(activity => lessons.some(lesson => activity.lesson === lesson.id)).flatMap(activity => activity.stages))];
         return stages.some(stage => M.effectiveVariation(item,stage)?.id === variation.id &&
             (!stage.section || stage.section === part.id) && (stage.firstChord || stage.lastChord));
     }
@@ -1906,8 +1947,8 @@ const Studio = (() => {
             return `<fieldset data-stage="${i}"><legend>Stage ${i+1}</legend><div class="studio-grid">
                 ${input('name','Stage name',stage.name)}
                 ${item.type === 'unstructured' ? '' : `
-                ${sel('variation','Voicing variation',empty(pairs(item.variations),'Lesson default · '+(M.effectiveVariation(item,{})?.name || '')),stage.variation || '',true)}
-                ${sel('section','Song section or progression',empty(pairs(variation?.sections || []),'Entire progression'),stage.section,true)}
+                ${sel('variation','Arrangement',empty(pairs(item.variations),'Lesson default · '+(M.effectiveVariation(item,{})?.name || '')),stage.variation || '',true)}
+                ${sel('section','Section',empty(pairs(variation?.sections || []),'Whole arrangement'),stage.section,true)}
                 ${input('firstChord','First performance span (optional)',stage.firstChord || '','number','min="1" step="1"')}
                 ${input('lastChord','Last performance span (optional)',stage.lastChord || '','number','min="1" step="1"')}
                 ${sel('key','Practice key',item.keys.map(key => [key,key]),stage.key)}
@@ -1965,13 +2006,20 @@ const Studio = (() => {
     }
 
     function openEditor(kind,item) {
+        const resourceKind = kind;
+        const existing = kind === 'allowances' ? current().allowances : M.get(current()[kind],item.id);
+        if (kind === 'songs') {
+            kind = 'lessons';
+            item.stages ??= [];
+        } else if (kind === 'lessons' && item.songId) {
+            item = M.copy(M.lessonWithSong(item,current()));
+        }
         if (kind === 'lessons' && item.key === undefined) {
             const defaults = newItem('lessons');
             item = {...defaults,...item,variations:item.variations?.length ? item.variations : defaults.variations};
         }
         const variation = kind === 'lessons' ? item.variations?.findIndex(choice => choice.id === item.defaultVariation) : 0;
-        const existing = kind === 'allowances' ? current().allowances : M.get(current()[kind],item.id);
-        editor = {kind,item,variation:Math.max(0,variation || 0),part:0,
+        editor = {kind,resourceKind,item,variation:Math.max(0,variation || 0),part:0,
             recoveryId:uid(),base:JSON.stringify(existing ?? null)};
         if (kind === 'lessons') migrateLessonPedal(item);
         draw();
@@ -1985,7 +2033,7 @@ const Studio = (() => {
             kind === 'plans' ? planForm(item) : `<div class="studio-grid">
                 ${[['prepare','Initial preparation'],['transition','Between stages'],['reset','Before retry'],['reflect','Reflection']]
                     .map(([key,title]) => input(key,title + ' (seconds)',item[key],'number','min="0" max="600"')).join('')}</div>`;
-        const title = {rhythms:'Rhythm editor',lessons:'Lesson builder',plans:'Practice plan',allowances:'Learning allowances',techniques:'Technique editor'}[kind];
+        const title = editor.resourceKind === 'songs' ? 'Arrangement editor' : {rhythms:'Rhythm editor',lessons:'Lesson builder',plans:'Practice plan',allowances:'Learning allowances',techniques:'Technique editor'}[kind];
         $('view').innerHTML = `<section id="studioEditor"><h2>${title}</h2><div id="studioFields">${body}</div>
             <p id="studioMessage" role="status"></p>
             <div class="row">${button('Save','save')}${button('Save & exit','save-exit',true)}${button('Cancel','cancel',true)}</div></section>`;
@@ -2093,6 +2141,26 @@ const Studio = (() => {
             if (event.target.matches('[data-chord-editor]')) return setChordEditor(event.target.closest('[data-event]'),event.target.value);
             if (event.target.matches('[data-chord-onset]')) return moveChordStart(event.target);
             if (event.target.matches('[data-hint-field]')) return editHintField(event.target);
+            if (event.target.id === 'lessonSong') {
+                const songId = event.target.value;
+                if (!songId || songId === item.songId) return;
+                try {
+                    M.need(!current().plans.some(plan => plan.activities.some(activity => activity.lesson === item.id)),
+                        'This lesson is used in a practice plan. Create a new lesson to use another song.');
+                    const saved = M.lessonWithoutSongMusic({...item,type:'song',songId});
+                    editor.item = M.copy(M.lessonWithSong(saved,current()));
+                    const defaults = M.stageDefaults(editor.item);
+                    editor.item.stages = item.stages.map(stage => ({...stage,variation:'',section:'',firstChord:0,lastChord:0,
+                        key:defaults.key,tempo:defaults.tempo,count:defaults.count,rh:'',lh:'',mode:'authored'}));
+                    editor.variation = editor.part = editor.chartBar = 0;
+                    editor.demoRange = undefined;
+                    draw();
+                } catch (error) {
+                    event.target.value = item.songId || '';
+                    msg(error);
+                }
+                return;
+            }
             if (['builderSection','builderArrangement'].includes(event.target.id)) {
                 const section = event.target.id === 'builderSection';
                 const value = event.target.value;
@@ -3734,11 +3802,11 @@ const Studio = (() => {
 
     function editAction(action) {
         const [command,first,second,third] = action.split(':');
-        const {kind,item} = editor;
+        const {kind,item,resourceKind = kind} = editor;
         const i = Number(first);
-        const returnView = kind === 'allowances' ? 'plans' : kind;
+        const returnView = kind === 'allowances' ? 'plans' : resourceKind;
         if (command === 'cancel') {
-            if (confirm('Discard unsaved changes?')) return context()?.applyOnSave ? returnResource(false) : show(returnView);
+            if (confirm('Discard unsaved changes?')) return context()?.applyOnSave || resourceKind === 'songs' && context()?.kind === 'songs' ? returnResource(false) : show(returnView);
             return;
         }
         readEditor();
@@ -3750,6 +3818,27 @@ const Studio = (() => {
                 M.need(!/\s|^[-–—.]$/.test(token),
                     'Slot '+(index+1)+': enter one note selector, or leave it blank to play all notes.');
             }
+        }
+        if (command === 'split-lesson-song') {
+            const existing = M.get(current().lessons,item.id);
+            M.need(existing && !existing.songId && item.type === 'structured','Open a saved standalone lesson to move its music.');
+            M.need(editor.base === JSON.stringify(existing),'This lesson changed since the editor opened.');
+            requireCompleteTimedNotes();
+            const cleaned = cleanLesson(item);
+            registerLessonRhythms(cleaned);
+            const {song,lesson} = ContentLibrary.splitSong(cleaned,uid());
+            const next = {...current(),songs:[...current().songs,song],
+                lessons:current().lessons.map(entry => entry.id === item.id ? lesson : entry)};
+            write(next,editor.recoveryId);
+            openEditor('lessons',lesson);
+            msg('Music moved to Song library.');
+            return;
+        }
+        if (command === 'open-lesson-song') {
+            const song = M.get(current().songs,item.songId);
+            M.need(song,'Choose a saved song first.');
+            selectResource('songs',song.id,entry=>entry.id === song.id,()=>{});
+            return openEditor('songs',M.copy(song));
         }
         if (command === 'builder-help') return $('builderHelp').showModal();
         if (command === 'builder-area') { editor.area = first; return draw(); }
@@ -3967,19 +4056,29 @@ const Studio = (() => {
             if (kind === 'lessons') M.need(![...$('studioFields').querySelectorAll('input[data-field]')].some(control=>control.validity.badInput),
                 'Correct the invalid lesson field before saving.');
             if (kind === 'rhythms') M.rhythmEvents(item);
-            const existing = kind === 'allowances' ? current().allowances : M.get(current()[kind],item.id);
+            const existing = kind === 'allowances' ? current().allowances : M.get(current()[resourceKind],item.id);
             M.need(editor.base === JSON.stringify(existing ?? null),
                 'The saved resource changed since this draft was opened. Copy your edits before discarding the draft.');
             const next = M.copy(current());
             next.techniques ??= [];
             if (kind === 'allowances') next.allowances = M.copy(item);
             else {
-                const saved = kind === 'lessons' ? cleanLesson(item) : M.copy(item);
-                if (kind === 'lessons') registerLessonRhythms(saved);
-                next[kind] ??= [];
-                const index = next[kind].findIndex(existing => existing.id === item.id);
-                if (index < 0) next[kind].push(saved);
-                else { if (kind === 'rhythms' && !confirm('Save changes to this shared rhythm? All lessons and plans using it will use the updated pattern.')) return; next[kind][index] = saved; }
+                let saved = kind === 'lessons' ? cleanLesson(item) : M.copy(item);
+                if (kind === 'lessons' && !item.songId) registerLessonRhythms(saved);
+                if (resourceKind === 'songs') delete saved.stages;
+                if (editor.recoveredSongId) {
+                    const song = M.get(next.songs,editor.recoveredSongId);
+                    M.need(editor.recoveredSongBase === JSON.stringify(song),
+                        'The saved song changed since this draft was opened.');
+                    const restored = ContentLibrary.splitSong(saved,song.id);
+                    next.songs = next.songs.map(entry => entry.id === song.id ? restored.song : entry);
+                    saved = restored.lesson;
+                }
+                saved = M.lessonWithoutSongMusic(saved);
+                next[resourceKind] ??= [];
+                const index = next[resourceKind].findIndex(existing => existing.id === item.id);
+                if (index < 0) next[resourceKind].push(saved);
+                else { if (kind === 'rhythms' && !confirm('Save changes to this shared rhythm? All lessons and plans using it will use the updated pattern.')) return; next[resourceKind][index] = saved; }
             }
             const ctx = kind === 'rhythms' && context();
             if (ctx?.returnTo) {
@@ -3994,15 +4093,25 @@ const Studio = (() => {
             write(next,editor.recoveryId);
             if (command === 'save') {
                 // Keep the current view and treat further edits as a new draft.
-                const committed = kind === 'allowances' ? current().allowances : M.get(current()[kind],item.id);
+                const committed = kind === 'allowances' ? current().allowances : M.get(current()[resourceKind],item.id);
+                if (resourceKind === 'lessons' && committed.songId && !item.songId) {
+                    editor.item = M.copy(M.lessonWithSong(committed,current()));
+                    delete editor.recoveredSongId;
+                    delete editor.recoveredSongBase;
+                }
                 editor.base = JSON.stringify(committed);
                 editor.recoveryId = uid();
                 Persistence.reconcile();
+                if (editor.item !== item) draw();
                 msg('Saved on this device.');
                 return;
             }
             if (ctx?.applyOnSave) {
                 ctx.apply(item.id);
+                return returnResource(false);
+            }
+            if (resourceKind === 'songs' && ctx?.kind === 'songs') {
+                ctx.parent.item = M.copy(M.lessonWithSong(M.lessonWithoutSongMusic(ctx.parent.item),current()));
                 return returnResource(false);
             }
             if (ctx?.kind === kind && ctx.compatible(item)) ctx.selected = item.id;
@@ -4069,6 +4178,7 @@ const Studio = (() => {
             if (command === 'add-variation' || command === 'copy-variation') {
                 const addition = command === 'add-variation' ? newVariation(item) :
                     {...M.copy(variation),id:uid(),name:variation.name + ' (copy)'};
+                if (command === 'add-variation' && resourceKind === 'songs') addition.name = 'Arrangement '+(item.variations.length+1);
                 item.variations.push(addition);
                 editor.variation = item.variations.length - 1;
                 editor.part = 0;
@@ -4077,6 +4187,14 @@ const Studio = (() => {
                 editor.layoutDraft = undefined;
             }
             if (command === 'remove-variation') {
+                if (resourceKind === 'songs') {
+                    const lessons = current().lessons.filter(lesson => lesson.songId === item.id);
+                    const used = (stage,lesson) => M.effectiveVariation(M.lessonWithSong(lesson,current()),stage)?.id === variation.id;
+                    M.need(!lessons.some(lesson => lesson.stages.some(stage => used(stage,lesson)) ||
+                        current().plans.some(plan => plan.activities.some(activity =>
+                            activity.lesson === lesson.id && activity.stages.some(stage => used(stage,lesson))))),
+                        'This arrangement is used in a lesson or practice plan. Choose another arrangement there first.');
+                }
                 if (!confirm('Remove this arrangement?')) return;
                 M.need(item.variations.length > 1,'Keep at least one variation.');
                 item.variations.splice(editor.variation,1);
@@ -4241,7 +4359,8 @@ const Studio = (() => {
                     .map((control,index) => [index,control.value]) : draft.recoveryControls || [];
             const controlLayout = activeEditor ?
                 ({lessons:'custom-phrases',rhythms:'rhythm-slots'}[kind] ?? draft.controlLayout) : draft.controlLayout;
-            return [recoveryId,{kind,item,base,recoveryId,variation,part,area,chartBar,layoutDraft,pending,controls,controlLayout}];
+            return [recoveryId,{kind,resourceKind:draft.resourceKind,item,base,recoveryId,variation,part,area,chartBar,layoutDraft,pending,controls,controlLayout,
+                recoveredSongId:draft.recoveredSongId,recoveredSongBase:draft.recoveredSongBase}];
         }));
     }
 
@@ -4256,10 +4375,23 @@ const Studio = (() => {
         const draft = recoveryDraftQueue.pop();
         if (!draft) return;
         const {pending,controls,...fields} = draft;
-        tab = {lessons:'Lesson library',rhythms:'Rhythm library',techniques:'Technique library',plans:'Practice planner',allowances:'Practice planner'}[draft.kind];
+        tab = {songs:'Song library',lessons:'Lesson library',rhythms:'Rhythm library',techniques:'Technique library',plans:'Practice planner',allowances:'Practice planner'}[draft.resourceKind || draft.kind];
         editor = {...fields,recoveryControls:controls,pendingTimedNotes:new WeakMap()};
         if (draft.kind === 'lessons') {
             editor.item = ContentLibrary.currentLesson(editor.item);
+            const saved = M.get(current().lessons,editor.item.id);
+            if (editor.resourceKind !== 'songs' && !editor.item.songId && saved?.songId && !editor.recoveredSongId) {
+                const old = JSON.parse(editor.base || 'null');
+                const song = M.get(current().songs,saved.songId);
+                if (old?.type === 'song' && !old.songId && song) {
+                    const baseline = ContentLibrary.splitSong(old,saved.songId);
+                    if (ContentLibrary.same(saved,baseline.lesson) && ContentLibrary.same(song,baseline.song)) {
+                        editor.base = JSON.stringify(saved);
+                        editor.recoveredSongId = song.id;
+                        editor.recoveredSongBase = JSON.stringify(song);
+                    }
+                }
+            }
             if (['fill','notes'].includes(editor.barAddKind)) {
                 editor.phraseEntryMethod = editor.barAddKind === 'notes' ? 'precise' : 'grid';
                 editor.barAddKind = 'phrase';
@@ -4521,21 +4653,23 @@ const Studio = (() => {
         const lessons = kind === 'plans' ?
             current().lessons.filter(item => items.some(plan => plan.activities.some(activity => activity.lesson === item.id))) :
             kind === 'lessons' ? [...items] : [];
+        const songs = kind === 'songs' ? [...items] : [];
         const techniques = kind === 'techniques' ? [...items] : [];
         const add = (list,item) => { if (item && !M.get(list,item.id)) list.push(item); };
         let previous;
         do {
-            previous = lessons.length + techniques.length;
+            previous = songs.length + lessons.length + techniques.length;
             for (const technique of techniques) add(lessons,M.get(current().lessons,technique.lesson));
-            for (const lesson of lessons) for (const variation of lesson.variations || [])
+            for (const lesson of lessons) if (lesson.songId) add(songs,M.get(current().songs,lesson.songId));
+            for (const resource of [...songs,...lessons]) for (const variation of resource.variations || [])
                 for (const part of variation.sections) for (const event of part.events)
                     for (const application of event.techniques || [])
                         add(techniques,M.get(current().techniques || [],application.technique));
-        } while (previous !== lessons.length + techniques.length);
+        } while (previous !== songs.length + lessons.length + techniques.length);
         const rhythms = kind === 'rhythms' ? [...items] : current().rhythms.filter(pattern =>
-            lessons.some(lesson => references(lesson).some(candidate => candidate.id === pattern.id)) ||
+            [...songs,...lessons].some(resource => rhythmIds(resource).has(pattern.id)) ||
             (kind === 'plans' && items.some(plan=>plan.activities.some(a=>a.stages.some(stage=>stage.rh===pattern.id || stage.lh===pattern.id)))));
-        const bundle = {format:'piano-studio-content',version:M.version,rhythms,lessons,techniques,plans:kind === 'plans' ? items : []};
+        const bundle = {format:'piano-studio-content',version:M.version,rhythms,songs,lessons,techniques,plans:kind === 'plans' ? items : []};
         download('piano-' + kind + '.json',JSON.stringify(bundle,null,2),'application/json');
     }
 
@@ -4568,7 +4702,7 @@ const Studio = (() => {
             const all = Object.values(groups).flat();
             const additions = all.filter(entry => entry.status === 'add').length;
             const differences = all.filter(entry => entry.status === 'different').length;
-            const titles = {rhythms:'Rhythms',lessons:'Lessons',plans:'Practice plans',techniques:'Techniques'};
+            const titles = {rhythms:'Rhythms',songs:'Songs',lessons:'Lessons',plans:'Practice plans',techniques:'Techniques'};
             const importStatus = {add:'New',same:'Already in your library',different:'Different version on this device'};
             host.innerHTML = `<h4>Import preview</h4>${Object.entries(groups).map(([kind,entries]) =>
                 entries.length ? `<h5>${titles[kind]}</h5><ul>${entries.map(({item,status}) =>

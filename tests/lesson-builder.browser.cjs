@@ -20,6 +20,7 @@ async function run() {
             const variation = template.variations[0];
             const part = variation.sections[0];
             template.id = 'test-fill';
+            template.type = 'structured';
             template.name = 'Test fill and held bass';
             template.count = 0;
             template.tempo = 60;
@@ -75,7 +76,7 @@ async function run() {
         const action = name => page.locator('button[data-action="'+name+'"]:visible');
         await page.evaluate(() => go('Lesson library'));
         for (const item of stateBefore.music.lessons) {
-            if (item.archived || item.type === 'unstructured') continue;
+            if (item.archived || item.type === 'unstructured' || item.songId) continue;
             await open(item.name);
             const tempo = page.getByRole('combobox',{name:'Preview tempo'});
             assert.equal(await tempo.inputValue(),item.targetTempo ? 'target' : 'default');
@@ -83,6 +84,28 @@ async function run() {
             await page.locator('.library-list').waitFor();
         }
         assert.deepEqual(await stored(),stateBefore,'opening and saving stored lessons must preserve the full snapshot');
+
+        const linkedLesson = stateBefore.music.lessons.find(item=>item.songId);
+        const linkedSong = stateBefore.music.songs.find(item=>item.id===linkedLesson.songId);
+        const linkedMenu = page.getByRole('button',{name:'More actions for '+linkedLesson.name,exact:true});
+        await linkedMenu.click();
+        await linkedMenu.locator('..').getByRole('menuitem',{name:'Edit',exact:true,includeHidden:true}).evaluate(button=>button.click());
+        await page.getByRole('heading',{name:'Practice stages',exact:true}).waitFor();
+        assert.equal(await page.locator('#lessonSong').inputValue(),linkedSong.id);
+        assert.equal(await page.locator('#editorChartBody').count(),0);
+        const passage = page.locator('[data-stage="0"]');
+        assert(await passage.getByRole('combobox',{name:'Arrangement',exact:true}).isVisible());
+        assert(await passage.getByRole('combobox',{name:'Section',exact:true}).isVisible());
+        await action('open-lesson-song').click();
+        await page.getByRole('heading',{name:'Arrangement editor',exact:true}).waitFor();
+        await action('builder-area:presentation').click();
+        assert(await page.locator('#builderArrangement').isVisible());
+        assert.equal(await action('builder-area:practice').count(),0);
+        await action('cancel').click();
+        await page.getByRole('heading',{name:'Practice stages',exact:true}).waitFor();
+        assert.equal(await page.locator('#lessonSong').inputValue(),linkedSong.id);
+        await action('cancel').click();
+        assert.deepEqual(await stored(),stateBefore);
 
         await open('Chart hint fixture');
         const arrangement = page.getByRole('combobox',{name:'Arrangement',exact:true});

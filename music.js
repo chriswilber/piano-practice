@@ -497,6 +497,24 @@ const Music = (() => {
         }
     }
 
+    const songMusicFields = ['key','keys','metre','beatUnit','tempo','targetTempo','count','octave','bassOctave',
+        'rh','lh','rhAllowed','lhAllowed','defaultVariation','variations'];
+
+    function lessonWithSong(lesson,state) {
+        if (!lesson?.songId) return lesson;
+        const song = get(state.songs || [],lesson.songId);
+        need(song,lesson.name + ': missing song reference.');
+        const music = Object.fromEntries(songMusicFields.filter(field => owns(song,field)).map(field => [field,song[field]]));
+        return {...lesson,...music};
+    }
+
+    function lessonWithoutSongMusic(lesson) {
+        if (!lesson.songId) return lesson;
+        const saved = {...lesson};
+        for (const field of songMusicFields) delete saved[field];
+        return saved;
+    }
+
     function stageDefaults(lesson) {
         return {
             id:'', name:lesson.name, variation:'', section:'', firstChord:0, lastChord:0, key:lesson.key || '',
@@ -850,7 +868,7 @@ const Music = (() => {
         checkList(plan.activities,'activities');
         need(plan.activities.length, 'Add at least one activity.');
         return plan.activities.flatMap(activity => {
-            const lesson = get(state.lessons,activity.lesson);
+            const lesson = lessonWithSong(get(state.lessons,activity.lesson),state);
             need(lesson, activity.name + ': missing lesson reference.');
             checkList(activity.stages,'practice stages');
             need(activity.stages.length, activity.name + ': add at least one stage.');
@@ -864,8 +882,10 @@ const Music = (() => {
         const check = (resource,path,code,fn) => { try { fn(); } catch(e) { record(resource,e.contentPath ? path + '.' + e.contentPath : path,code,e.message); } };
         if (!object(state) || state.version !== version) { record(null,'$','INVALID_VERSION','Unsupported lesson data version.'); return errors; }
         const definitions = state.techniques || [];
+        const songs = state.songs ?? [];
+        check(null,'$.songs','INVALID_LIST',()=>checkList(songs,'songs'));
         for (const kind of ['rhythms','lessons','plans','techniques']) check(null,'$.'+kind,'INVALID_LIST',()=>checkList(kind==='techniques'?definitions:state[kind],kind));
-        if (![state.rhythms,state.lessons,state.plans,definitions].every(list)) return errors;
+        if (![state.rhythms,state.lessons,state.plans,definitions,songs].every(list)) return errors;
         const stages = (resource,lesson,items,path) => {
             if (!list(items)) return;
             items.forEach((stage,i)=>{
@@ -889,16 +909,32 @@ const Music = (() => {
         check(null,'$.allowances','INVALID_ALLOWANCES',()=>need(['prepare','transition','reset','reflect'].every(n=>number(state.allowances?.[n],0,600)),'Invalid practice allowances.'));
         state.rhythms.forEach((r,i)=>check(r,'$.rhythms['+i+']','RHYTHM_VALIDATION',()=>rhythmEvents(r)));
         check(null,'$.rhythms','MISSING_SILENCE',()=>need(get(state.rhythms,'lh-silence')?.hand==='LH','The No accompaniment rhythm is required.'));
-        state.lessons.forEach((l,i)=>{
+        songs.forEach((song,i)=>check(song,'$.songs['+i+']','SONG_VALIDATION',()=>{
+            need(song.type === 'song' && !song.songId,'Enter the arrangement music for this song.');
+            validateLesson(song,state.rhythms,false,definitions);
+        }));
+        state.lessons.forEach((saved,i)=>{
             const p='$.lessons['+i+']';
-            check(l,p,'LESSON_VALIDATION',()=>validateLesson(l,state.rhythms,false,definitions));
+            let l;
+            check(saved,p,'LESSON_VALIDATION',()=>{
+                need(saved.songId === undefined || saved.type === 'song' && label(saved.songId),'Choose a song for this lesson.');
+                l = lessonWithSong(saved,state);
+                validateLesson(l,state.rhythms,false,definitions);
+            });
+            if (!l) return;
             check(l,p+'.stages','INVALID_LIST',()=>{checkList(l.stages,'default stages');need(l.stages.length,l.name+': add a default practice stage.');});
             stages(l,l,l.stages,p+'.stages');
         });
         state.plans.forEach((plan,i)=>{
             const p='$.plans['+i+']';
             check(plan,p,'PLAN_VALIDATION',()=>estimate(planStages(plan,state),state.allowances));
-            if(list(plan.activities)) plan.activities.forEach((activity,j)=>{const l=get(state.lessons,activity.lesson);if(l) stages(plan,l,activity.stages,p+'.activities['+j+'].stages');});
+            if(list(plan.activities)) plan.activities.forEach((activity,j)=>{
+                const path = p+'.activities['+j+'].stages';
+                check(plan,path,'PLAN_VALIDATION',()=>{
+                    const l=lessonWithSong(get(state.lessons,activity.lesson),state);
+                    if(l) stages(plan,l,activity.stages,path);
+                });
+            });
         });
         return errors;
     }
@@ -1122,5 +1158,5 @@ const Music = (() => {
     }
 
     return {version,metres,units,qualities,hintLevels,allowances,copy,need,number,integer,get,parseNote,parseChord,parseChordSymbol,durationTicks,leftPitch,transpose,
-        pitchName,eventNotes,harmonyChanges,chordRepeats,figureNoteLabels,resolveFigures,resolveBassChanges,validateTechnique,techniqueFigures,parsePattern,rhythmEvents,compatible,stageDefaults,effectiveVariation,defaultRhythm,resolve,estimate,planStages,validateState,validationReport,hits,soundingHits,slashBassWarnings,passage,pedalActions,sectionPedalActions,sectionSpans,sectionTicks,spanTicks,fillHits,pedalDownBefore,onsetLabel,onsetFractions,validateChartLayout,validateChartHints};
+        pitchName,eventNotes,harmonyChanges,chordRepeats,figureNoteLabels,resolveFigures,resolveBassChanges,validateTechnique,techniqueFigures,parsePattern,rhythmEvents,compatible,songMusicFields,lessonWithSong,lessonWithoutSongMusic,stageDefaults,effectiveVariation,defaultRhythm,resolve,estimate,planStages,validateState,validationReport,hits,soundingHits,slashBassWarnings,passage,pedalActions,sectionPedalActions,sectionSpans,sectionTicks,spanTicks,fillHits,pedalDownBefore,onsetLabel,onsetFractions,validateChartLayout,validateChartHints};
 })();

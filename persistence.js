@@ -94,7 +94,7 @@ const Persistence = (() => {
             }
             return beats.size;
         }
-        if (activity.kind !== 'lessons') return 1;
+        if (activity.kind !== 'lessons' && activity.resourceKind !== 'songs') return 1;
         const events = item => (item.variations || []).flatMap(variation =>
             (variation.sections || []).flatMap(section => section.events || []));
         const chords = item => events(item).map(({customPhrases,figures,...chord}) => chord);
@@ -379,7 +379,7 @@ const Persistence = (() => {
             pending = Math.max(0,pending-atStart);
         } else {
             const clean = meta.commitId === id || !local.persistenceCommitId && !local.history.length &&
-                ['lessons','plans','rhythms','techniques'].every(kind => !(local.music[kind] || []).some(item => item.id !== 'lh-silence')) &&
+                ['songs','lessons','plans','rhythms','techniques'].every(kind => !(local.music[kind] || []).some(item => item.id !== 'lh-silence')) &&
                 Object.entries(Music.allowances).every(([name,value]) => (local.music.allowances?.[name] ?? value) === value);
             if (!clean && !interactive) throw Error(meta.rev
                 ? 'Dropbox and this device contain different saved work. Check Dropbox to review.'

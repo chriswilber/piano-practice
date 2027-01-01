@@ -2,11 +2,11 @@
 
 const ContentLibrary = (() => {
     const M = Music;
-    const kinds = ['rhythms','lessons','plans','techniques'];
-    const schemaVersion = 5;
+    const kinds = ['rhythms','songs','lessons','plans','techniques'];
+    const schemaVersion = 6;
     const silence = {id:'lh-silence',name:'No accompaniment',hand:'LH',metre:'',unit:'',
         notation:'.',bars:1,accents:[],sizes:[],description:'',archived:false};
-    const emptyState = () => ({version:M.version,rhythms:[M.copy(silence)],lessons:[],plans:[],techniques:[],allowances:{...M.allowances}});
+    const emptyState = () => ({version:M.version,rhythms:[M.copy(silence)],songs:[],lessons:[],plans:[],techniques:[],allowances:{...M.allowances}});
 
     function same(a,b) {
         if (a === b) return true;
@@ -48,9 +48,45 @@ const ContentLibrary = (() => {
         return copy;
     }
 
+    function splitSong(lesson,id) {
+        const source = currentLesson(lesson);
+        const song = {id,name:source.name,type:'song',archived:Boolean(source.archived)};
+        for (const field of ['description','reference','category',...M.songMusicFields])
+            if (Object.hasOwn(source,field)) song[field] = source[field];
+        return {song,lesson:M.lessonWithoutSongMusic({...source,type:'song',songId:id})};
+    }
+
+    function currentResources(source) {
+        const existing = source.songs ?? [];
+        M.need(Array.isArray(existing),'Invalid songs list.');
+        const songs = existing.map(currentLesson);
+        const taken = new Set(songs.map(song => song.id));
+        let changed = source.songs == null || songs.some((song,i) => song !== existing[i]);
+        const lessons = source.lessons.map(original => {
+            const lesson = currentLesson(original);
+            changed ||= lesson !== original;
+            if (lesson?.type !== 'song' || lesson.songId || !lesson.variations?.length) return lesson;
+            const id = availableSongId('song-from-lesson:'+lesson.id,taken);
+            const split = splitSong(lesson,id);
+            taken.add(id);
+            songs.push(split.song);
+            changed = true;
+            return split.lesson;
+        });
+        return changed ? {...source,songs,lessons} : source;
+    }
+
+    function availableSongId(base,taken) {
+        let id = base;
+        for (let suffix = 2; taken.has(id); suffix++) id = base+'-'+suffix;
+        return id;
+    }
+
     function inspect(bundle,state) {
         M.need(bundle?.format === 'piano-studio-content' && bundle.version === M.version,
             'Choose a Piano Practice Studio v4 content file. Convert older lesson packages before importing.');
+        M.need(Array.isArray(bundle.lessons),'Missing lessons list.');
+        bundle = currentResources(bundle);
         return Object.fromEntries(kinds.map(kind => {
             const items = kind === 'techniques' ? bundle[kind] ?? [] : bundle[kind];
             M.need(Array.isArray(items), 'Missing ' + kind + ' list.');
@@ -71,6 +107,7 @@ const ContentLibrary = (() => {
     function merge(state,groups,replace = false) {
         const next = M.copy(state);
         next.techniques ??= [];
+        next.songs ??= [];
         next.version = M.version;
         for (const kind of kinds) for (const {item,status} of groups[kind]) {
             if (status === 'add') next[kind].push(M.copy(item));
@@ -83,8 +120,7 @@ const ContentLibrary = (() => {
     function upgradeState(state) {
         M.need([1,2,3,M.version].includes(state?.version),'Unsupported lesson data version.');
         const copy = M.copy(state);
-        copy.lessons = copy.lessons.map(currentLesson);
-        return {...copy,techniques:copy.techniques ?? [],version:M.version};
+        return currentResources({...copy,techniques:copy.techniques ?? [],version:M.version});
     }
 
     function validBackup(backup) {
@@ -97,7 +133,7 @@ const ContentLibrary = (() => {
         if (!backup || !Array.isArray(backup.history) || !backup.history.every(session =>
             plan(session) && Array.isArray(session.notes) && Array.isArray(session.ratings) &&
             recordings(session.audio,recording) && recordings(session.sectionAudio,value => value === null || recording(value)))) return false;
-        if (backup.schemaVersion === schemaVersion) return Boolean(backup.music);
+        if ([5,schemaVersion].includes(backup.schemaVersion)) return Boolean(backup.music);
         return [undefined,2,3,4].includes(backup.schemaVersion) &&
             sections(backup.library) && Array.isArray(backup.plans) && backup.plans.every(plan);
     }
@@ -125,20 +161,19 @@ const ContentLibrary = (() => {
 
     function migrate(snapshot) {
         M.need(validBackup(snapshot),'Choose a full Piano Practice Studio JSON backup.');
-        if (snapshot.schemaVersion === schemaVersion) {
+        if ([5,schemaVersion].includes(snapshot.schemaVersion)) {
             const music = snapshot.music;
             M.need([1,2,3,M.version].includes(music?.version) &&
-                kinds.every(kind => kind === 'techniques' && music[kind] === undefined || Array.isArray(music[kind])),
+                kinds.every(kind => ['techniques','songs'].includes(kind) && music[kind] === undefined || Array.isArray(music[kind])),
                 'Unsupported musical library in backup.');
             // Historical sessions carry their own snapshots, independently of the current content contract.
             if (music.version === M.version) M.validateState(music);
-            const lessons = music.lessons.map(currentLesson);
-            if (music.version === M.version && lessons.some((lesson,i) => lesson !== music.lessons[i]))
-                M.validateState({...music,lessons});
-            if (!Object.hasOwn(snapshot,'suppliedSeen') && music.techniques !== undefined &&
-                lessons.every((lesson,i) => lesson === music.lessons[i])) return snapshot;
+            const updated = currentResources(music);
+            if (music.version === M.version && updated !== music) M.validateState(updated);
+            if (snapshot.schemaVersion === schemaVersion && !Object.hasOwn(snapshot,'suppliedSeen') &&
+                music.techniques !== undefined && updated === music) return snapshot;
             const {suppliedSeen,...saved} = snapshot;
-            return {...saved,music:{...music,lessons,techniques:music.techniques ?? []}};
+            return {...saved,schemaVersion,music:{...updated,techniques:updated.techniques ?? []}};
         }
         const music = snapshot.music === undefined ? emptyState() : upgradeState(snapshot.music);
         if (!M.get(music.rhythms,silence.id)) music.rhythms.push(M.copy(silence));
@@ -265,5 +300,5 @@ const ContentLibrary = (() => {
         return {summary,conflicts,resolve};
     }
 
-    return {currentLesson,inspect,merge,prepare,reconcileFirstConnection,removeSectionRhythms};
+    return {same,currentLesson,splitSong,currentResources,inspect,merge,prepare,reconcileFirstConnection,removeSectionRhythms};
 })();
