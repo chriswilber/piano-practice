@@ -162,10 +162,13 @@ async function run() {
         assert.deepEqual(await stored(),stateBefore);
         await action('cancel').click();
         await open('Test fill and held bass');
-        const helpButton = page.getByRole('button',{name:'Which tool should I use?'});
-        const help = page.getByRole('dialog',{name:'Which tool should I use?'});
+        const helpPanel = page.locator('#barAddChord');
+        await helpPanel.locator('summary').click();
+        const dropdown = helpPanel.getByRole('combobox',{name:'What to add'});
+        const helpButton = helpPanel.getByRole('button',{name:'Help with what to add'});
+        const help = page.getByRole('dialog',{name:'What to add'});
         await helpButton.click();
-        assert.deepEqual(await help.locator('li strong').allTextContents(),['Chord.','Rhythm.','Technique.','Custom phrase.']);
+        assert.deepEqual(await help.locator('li strong').allTextContents(),await dropdown.locator('option').allTextContents());
         await help.getByRole('button',{name:'Close',exact:true}).click();
         assert(await help.isHidden());
         assert(await helpButton.evaluate(button=>button===document.activeElement));

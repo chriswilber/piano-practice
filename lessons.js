@@ -596,19 +596,6 @@ const Studio = (() => {
             </div>
             <div class="row builder-tabs" aria-label="Lesson builder areas">${(song ? ['Music','Presentation'] : ['Music','Presentation','Practice']).map(name =>
             `<button data-action="builder-area:${name.toLowerCase()}" aria-pressed="${tab === name.toLowerCase()}" class="${tab === name.toLowerCase() ? '' : 'alt'}">${name}</button>`).join('')}</div>
-            ${tab === 'music' && item.type !== 'unstructured' ? `
-                <button type="button" class="alt" data-action="builder-help" aria-haspopup="dialog">Which tool should I use?</button>
-                <dialog id="builderHelp" class="chart-reference-dialog" aria-labelledby="builderHelpTitle">
-                    <h2 id="builderHelpTitle">Which tool should I use?</h2>
-                    <ol>
-                        <li><strong>Chord.</strong> Enter the harmony for the passage.</li>
-                        <li><strong>Rhythm.</strong> Choose a repeating accompaniment for either hand.</li>
-                        <li><strong>Technique.</strong> Apply a reusable gesture, such as holding one note while the others move.</li>
-                        <li><strong>Custom phrase.</strong> Enter notes on a subdivision grid or give each note its own onset and length.</li>
-                    </ol>
-                    <p>A one-off held bass can be a timed note. If you use the same held-bass-and-offbeat gesture across lessons, it can become a technique.</p>
-                    <form method="dialog"><button type="submit">Close</button></form>
-                </dialog>` : ''}
             <details id="lessonSettings" ${item.type === 'unstructured' ? 'open' : ''} ${tab !== 'music' ? 'hidden' : ''}><summary>${song ? 'Song settings' : 'Lesson settings'}</summary>
             ${song ? '' : `<div class="studio-grid">${sel('type','Lesson type',Object.entries(typeNames),item.type,true)}</div>`}
             ${(song ? [['description','Description'],['category','Category'],['reference','Reference']] : descriptionFields).map(([key,title]) => ['category','reference'].includes(key) ? input(key,title,item[key]) : area(key,title,item[key])).join('')}
@@ -1802,15 +1789,33 @@ const Studio = (() => {
             (bass && bass !== event.chord.root ? '/'+bass : '');
     }
 
+    const barAddOptions = [
+        ['chord','Chord','Enter the chord symbol, when it starts and how long it lasts.'],
+        ['repeat','Chord repeat','Strike the current chord again at a chosen beat. The chart shows a slash.'],
+        ['bass','Bass','Set up the left-hand bass for a chord. With Held bass, you can change the bass note partway through.'],
+        ['phrase','Custom phrase','Write exact notes for either hand. Use a subdivision grid or set each note’s onset and length with Precise timing.'],
+        ['technique','Technique','Apply a reusable playing gesture, such as holding one note while others move.'],
+        ['pedal','Pedal action','Set when to press or lift the sustain pedal.']
+    ];
+
     function partForm(item,part) {
         const durations = [['bars','Bars'],['beats','Tempo beats (' + item.beatUnit + ')'],...unitPairs,['ticks','Ticks']];
         const changeUnits = durations.slice(1);
         return `<div id="partForm">
             <h3>Build this bar</h3>
             <details id="barAddChord" ${editor.barAddKind && editor.barAddKind !== 'chord' ? 'open' : ''}><summary>Add to bar</summary>
-                <label>What to add <select id="barAddKind">
-                    ${options([['chord','Chord'],['repeat','Chord repeat'],['bass','Bass'],['phrase','Custom phrase'],['technique','Technique'],['pedal','Pedal action']],editor.barAddKind || 'chord')}
-                </select></label>
+                <div class="bar-add-label">
+                    <label for="barAddKind">What to add</label>
+                    <button type="button" class="alt bar-add-help" data-action="builder-help"
+                        aria-label="Help with what to add" aria-controls="builderHelp" aria-haspopup="dialog">?</button>
+                </div>
+                <select id="barAddKind">${options(barAddOptions,editor.barAddKind || 'chord')}</select>
+                <dialog id="builderHelp" class="chart-reference-dialog" aria-labelledby="builderHelpTitle">
+                    <h2 id="builderHelpTitle">What to add</h2>
+                    <ul>${barAddOptions.map(([,label,description]) =>
+                        `<li><strong>${esc(label)}</strong>. ${esc(description)}</li>`).join('')}</ul>
+                    <form method="dialog"><button type="submit">Close</button></form>
+                </dialog>
                 <div data-bar-add-chord><div class="studio-grid chord-timing-grid">
                     ${chordPicker('insertSymbol','New chord symbol','','insert-chord-options')}
                     <label>Starts at<input data-insert-onset placeholder="e.g. 4 or 4&"></label>
