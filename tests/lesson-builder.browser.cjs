@@ -10,7 +10,11 @@ async function run() {
         page.setDefaultTimeout(4000);
         const errors = [];
         page.on('pageerror',error => errors.push(error.message));
-        page.on('dialog',dialog => dialog.accept());
+        const confirmations = [];
+        page.on('dialog',dialog => {
+            if (dialog.type() === 'confirm') confirmations.push(dialog.message());
+            return dialog.accept();
+        });
         const url = process.env.BUILDER_TEST_URL || 'http://localhost:8766';
         await page.goto(url);
         await page.evaluate(async () => {
@@ -98,9 +102,30 @@ async function run() {
         assert(await passage.getByRole('combobox',{name:'Section',exact:true}).isVisible());
         await action('open-lesson-song').click();
         await page.getByRole('heading',{name:'Arrangement editor',exact:true}).waitFor();
+        const arrangementControls = page.locator('.builder-arrangement');
+        const songArrangement = arrangementControls.getByRole('combobox',{name:'Arrangement',exact:true});
+        const arrangementActions = arrangementControls.getByRole('group',{name:'Arrangement actions'});
+        const labels = ['Add arrangement','Duplicate arrangement','Delete arrangement'];
+        const selectedName = () => songArrangement.locator('option:checked').textContent();
+        assert(await songArrangement.isVisible());
+        for (const label of labels) assert(await arrangementActions.getByRole('button',{name:label,exact:true}).isVisible());
         await action('builder-area:presentation').click();
-        assert(await page.locator('#builderArrangement').isVisible());
+        assert(await songArrangement.isVisible());
+        for (const label of labels) assert(await arrangementActions.getByRole('button',{name:label,exact:true}).isVisible());
+        assert.equal(await page.getByText('Manage arrangements',{exact:true}).count(),0);
         assert.equal(await action('builder-area:practice').count(),0);
+        const originalName = await selectedName();
+        const count = await songArrangement.locator('option').count();
+        await arrangementActions.getByRole('button',{name:'Duplicate arrangement'}).click();
+        const copyName = await selectedName();
+        assert.equal(copyName,originalName+' (copy)');
+        assert.equal(await songArrangement.locator('option').count(),count+1);
+        await arrangementActions.getByRole('button',{name:'Delete arrangement'}).click();
+        assert.equal(confirmations.at(-1),'Delete arrangement “'+copyName+'”?');
+        assert.equal(await songArrangement.locator('option').count(),count);
+        await arrangementActions.getByRole('button',{name:'Add arrangement'}).click();
+        assert.equal(await songArrangement.locator('option').count(),count+1);
+        assert.equal(await action('builder-area:presentation').getAttribute('aria-pressed'),'true');
         await action('cancel').click();
         await page.getByRole('heading',{name:'Practice stages',exact:true}).waitFor();
         assert.equal(await page.locator('#lessonSong').inputValue(),linkedSong.id);

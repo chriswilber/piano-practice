@@ -140,6 +140,10 @@ label > input:is([type=checkbox],[type=radio]) { width:auto; flex:none; margin:0
 }
 
 /* Lesson builder */
+.builder-arrangement { min-width:0; }
+.builder-arrangement > label { margin:12px 0 4px; line-height:1.25; }
+.builder-arrangement > label > select { display:block; margin-top:4px; min-height:44px; }
+.builder-arrangement > .row { margin:8px 0 4px; }
 #studioEditor .builder-tabs { margin-block: 0 12px; }
 #studioEditor .builder-tabs button,
 #studioEditor #variationForm button,

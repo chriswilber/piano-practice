@@ -704,8 +704,16 @@ const Studio = (() => {
         return `<div class="studio-grid">
             ${input('name',song ? 'Song title' : 'Lesson name',item.name)}
             ${!song && !M.get(current().lessons,item.id) ? songChoice(item) : ''}
-            ${variation && item.type !== 'unstructured' ? `<label>Arrangement <select id="builderArrangement">${options(
-                item.variations.map((choice,i) => [i,choice.name]),editor.variation)}</select></label>` : ''}
+            ${item.type !== 'unstructured' ? `<div class="builder-arrangement">
+                ${variation ? `<label>Arrangement <select id="builderArrangement">${options(
+                    item.variations.map((choice,i) => [i,choice.name]),editor.variation)}</select></label>` : ''}
+                <div class="row" role="group" aria-label="Arrangement actions">
+                    ${button('Add arrangement','add-variation',true)}
+                    ${variation ? `${button('Duplicate arrangement','copy-variation',true)}
+                        <button type="button" class="alt" data-action="remove-variation"
+                            ${item.variations.length < 2 ? 'disabled' : ''}>Delete arrangement</button>` : ''}
+                </div>
+            </div>` : ''}
             </div>
             <div class="row builder-tabs" aria-label="Lesson builder areas">${(song ? ['Music','Presentation'] : ['Music','Presentation','Practice']).map(name =>
             `<button data-action="builder-area:${name.toLowerCase()}" aria-pressed="${tab === name.toLowerCase()}" class="${tab === name.toLowerCase() ? '' : 'alt'}">${name}</button>`).join('')}</div>
@@ -723,12 +731,8 @@ const Studio = (() => {
             ${input('bassOctave','Left-hand root octave',item.bassOctave,'number','min="0" max="6"')}
             </div>
             ${song ? practiceRhythmChoices(item) : ''}
-            </details><div ${tab === 'music' ? '' : 'hidden'}><details><summary>Manage arrangements</summary>
-            <div class="row">${button('Add arrangement','add-variation',true)}
-            ${variation ? button('Duplicate arrangement','copy-variation',true) : ''}
-            ${!song && item.type === 'structured' && M.get(current().lessons,item.id) ?
-                button('Move music to Song library','split-lesson-song',true) : ''}</div>
-            </details></div>`}
+            </details>${!song && item.type === 'structured' && tab === 'music' && M.get(current().lessons,item.id) ?
+                button('Move music to Song library','split-lesson-song',true) : ''}`}
             ${item.type === 'unstructured' ? '</details>' : ''}
             ${item.type !== 'unstructured' && variation && tab !== 'practice' ? variationForm(item,variation,part) : ''}
             ${song ? '' : `<div id="builderPractice" ${tab === 'practice' ? '' : 'hidden'}>
@@ -793,7 +797,6 @@ const Studio = (() => {
             ${area('objective','Learning objective',variation.objective)}
             ${area('considerations','Technical considerations',variation.considerations)}
             ${input('tempo','Recommended BPM (optional)',variation.tempo || '','number','min="30" max="240"')}
-            ${button('Remove arrangement','remove-variation',true)}
         </details>`;
     }
 
@@ -4326,6 +4329,7 @@ const Studio = (() => {
                     {...M.copy(variation),id:uid(),name:variation.name + ' (copy)'};
                 if (command === 'add-variation' && resourceKind === 'songs') addition.name = 'Arrangement '+(item.variations.length+1);
                 item.variations.push(addition);
+                editor.barSelection = undefined;
                 editor.variation = item.variations.length - 1;
                 editor.part = 0;
                 editor.chartBar = 0;
@@ -4333,6 +4337,7 @@ const Studio = (() => {
                 editor.layoutDraft = undefined;
             }
             if (command === 'remove-variation') {
+                M.need(item.variations.length > 1,'Keep at least one arrangement.');
                 if (resourceKind === 'songs') {
                     const lessons = current().lessons.filter(lesson => lesson.songId === item.id);
                     const used = (stage,lesson) => M.effectiveVariation(M.lessonWithSong(lesson,current()),stage)?.id === variation.id;
@@ -4341,9 +4346,10 @@ const Studio = (() => {
                             activity.lesson === lesson.id && activity.stages.some(stage => used(stage,lesson))))),
                         'This arrangement is used in a lesson or practice plan. Choose another arrangement there first.');
                 }
-                if (!confirm('Remove this arrangement?')) return;
-                M.need(item.variations.length > 1,'Keep at least one variation.');
+                if (!confirm('Delete arrangement “'+variation.name+'”?')) return;
                 item.variations.splice(editor.variation,1);
+                if (item.defaultVariation === variation.id) item.defaultVariation = item.variations[0].id;
+                editor.barSelection = undefined;
                 editor.variation = 0;
                 editor.part = 0;
                 editor.chartBar = 0;
