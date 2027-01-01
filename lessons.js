@@ -2386,6 +2386,8 @@ const Studio = (() => {
         host.addEventListener('focusin',pauseForBarEdit);
         host.onpointerdown = event => {
             pauseForBarEdit(event);
+            const barHelp = $('builderBarHelp');
+            if (barHelp?.open && !barHelp.contains(event.target)) barHelp.open = false;
             const picker = event.target.closest('[data-chord-picker]');
             for (const control of host.querySelectorAll('[data-chord-picker] [aria-expanded="true"]')) {
                 const open = control.closest('[data-chord-picker]');
@@ -2425,6 +2427,12 @@ const Studio = (() => {
                 !event.relatedTarget.matches('[data-action="event-insert"]')) closeChordChoices(picker);
         };
         host.onkeydown = event => {
+            const barHelp = $('builderBarHelp');
+            if (event.key === 'Escape' && barHelp?.open) {
+                barHelp.open = false;
+                if (barHelp.contains(event.target)) barHelp.querySelector('summary').focus();
+                return;
+            }
             if (event.target.matches('.builder-tabs [role="tab"]') &&
                 ['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) {
                 event.preventDefault();
@@ -2685,7 +2693,8 @@ const Studio = (() => {
             const control = $('editorChartBody').querySelector('[data-action="builder-bar:'+action+'"]');
             control.disabled = Boolean(issue);
         }
-        status.textContent = issue || '';
+        const message = issue || 'Select whole bars to duplicate, delete or move them.';
+        if (status.textContent !== message) status.textContent = message;
         const destinations = $('builderMoveSection');
         if (!issue && destinations.dataset.source !== String(section)) {
             destinations.dataset.source = section;
@@ -2706,12 +2715,17 @@ const Studio = (() => {
     function barOperations() {
         const variation = editor.item.variations[editor.variation];
         const destinations = variation.sections.flatMap((part,index) => index === editor.part ? [] : [[index,part.name]]);
-        return `<div class="row">
-            ${button('Add bar','builder-bar:add',true)} ${button('Duplicate selected','builder-bar:copy',true)}
-            ${button('Delete selection','builder-bar:delete',true)} ${button('Move selection earlier','builder-bar:earlier',true)}
-            ${button('Move selection later','builder-bar:later',true)}
+        return `<div class="builder-bar-actions">
+            <div class="row">
+                ${button('Add bar','builder-bar:add',true)} ${button('Duplicate selected','builder-bar:copy',true)}
+                ${button('Delete selection','builder-bar:delete',true)} ${button('Move selection earlier','builder-bar:earlier',true)}
+                ${button('Move selection later','builder-bar:later',true)}
+            </div>
+            <details id="builderBarHelp" class="builder-bar-help">
+                <summary aria-label="Help with bar selection">?</summary>
+                <p id="builderBarSelection" role="status">Select whole bars to duplicate, delete or move them.</p>
+            </details>
         </div>
-        <p id="builderBarSelection" class="muted" role="status"></p>
         <details>
             <summary>Move selection to section</summary>
             <div class="row">

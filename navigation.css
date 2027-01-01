@@ -172,7 +172,18 @@ label > input:is([type=checkbox],[type=radio]) { width:auto; flex:none; margin:0
 #practiceRhythmChoices > summary { display: list-item; align-content: center; min-height: 44px; cursor: pointer; }
 #editorChartBody .chart-lines { margin-block: 12px; }
 #editorChartBody .chart-measure[aria-current="true"] .chart-symbols { background: transparent; }
-#builderBarSelection:empty { display: none; }
+.builder-bar-actions { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start; gap:8px; }
+#variationForm .builder-bar-help { position:relative; margin:0; }
+#variationForm .builder-bar-help > summary {
+    display:grid; place-items:center; width:44px; height:44px; box-sizing:border-box;
+    border:1px solid #acbab2; border-radius:50%; background:#e3e9e3; list-style:none;
+}
+.builder-bar-help > summary::-webkit-details-marker { display:none; }
+.builder-bar-help > p {
+    position:absolute; inset:100% 0 auto auto; z-index:5;
+    box-sizing:border-box; width:min(18rem,calc(100vw - 4rem)); margin:6px 0 0; padding:10px 12px;
+    border:1px solid #acbab2; border-radius:8px; background:#fdfdfc; box-shadow:0 4px 12px #20332e26;
+}
 #editorChartBody .chart-measure:focus-visible { outline-offset: -2px; }
 #builderChartError:not(:empty) { color: #8b3226; }
 #builderGuidance > div,
