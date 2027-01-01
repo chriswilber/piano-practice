@@ -186,14 +186,18 @@ label > input:is([type=checkbox],[type=radio]) { width:auto; flex:none; margin:0
 }
 .builder-bar-tooltip > p { margin:0; }
 .builder-bar-tooltip > p + p { margin-top:.5rem; }
-#builderTimeline .demo-range-labels {
-    display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:6px;
+#builderTimeline .demo-range-labels { justify-content:center; }
+#builderFineRange {
+    display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; margin:0 0 .75rem;
 }
-#builderTimeline [data-demo-fine-edge] { justify-self:start; margin:0; padding:.35rem .55rem; text-align:left; }
-#builderTimeline [data-demo-fine-edge="end"] { justify-self:end; text-align:right; }
-#builderFineRange { margin-bottom:.75rem; }
-#builderFineRange label { margin:0; }
-#builderFineRange input { display:block; min-height:34px; }
+.builder-fine-endpoint { width:100%; max-width:16rem; }
+.builder-fine-endpoint:last-child { justify-self:end; }
+.builder-fine-label {
+    display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between;
+    gap:0 .5rem; font-size:.875rem; font-variant-numeric:tabular-nums;
+}
+.builder-fine-label label { margin:0; }
+.builder-fine-endpoint input { display:block; margin:0; min-height:34px; }
 #editorChartBody .chart-measure:focus-visible { outline-offset: -2px; }
 #builderChartError:not(:empty) { color: #8b3226; }
 #builderGuidance > div,
