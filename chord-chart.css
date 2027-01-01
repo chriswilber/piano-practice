@@ -171,7 +171,6 @@
     pointer-events: none;
 }
 .demo-range input:focus-visible { z-index: 1; }
-.demo-range [data-demo-start], .demo-range [data-demo-end] { z-index: 2; }
 .demo-range input::-webkit-slider-thumb {
     appearance: none;
     width: 24px;
@@ -192,10 +191,6 @@
     cursor: ew-resize;
     pointer-events: auto;
 }
-.demo-range [data-demo-start]::-webkit-slider-thumb { transform: translateY(-13px); }
-.demo-range [data-demo-end]::-webkit-slider-thumb { transform: translateY(13px); }
-.demo-range [data-demo-start]::-moz-range-thumb { transform: translateY(-13px); }
-.demo-range [data-demo-end]::-moz-range-thumb { transform: translateY(13px); }
 #studioGuideDetails > summary { cursor: pointer; min-height: 44px; align-content: center; }
 #builderBarPanes {
     display: grid;
