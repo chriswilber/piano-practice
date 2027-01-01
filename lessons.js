@@ -3765,6 +3765,69 @@ const Studio = (() => {
         return [...stops].filter(tick => tick >= 0 && tick < score.ticks).sort((a,b) => a-b);
     }
 
+    function passageChartTiming(chart,stops) {
+        const {metre} = chart.score;
+        const {bar,beat} = metre;
+        const subdivisions = new Map();
+        for (const tick of stops) {
+            const start = Math.floor(tick/beat)*beat;
+            if (start === tick) continue;
+            if (!subdivisions.has(start)) subdivisions.set(start,[]);
+            subdivisions.get(start).push(tick);
+        }
+        const slots = start => [start,...(subdivisions.get(start) || []),start+beat];
+        const counts = document.createElement('div');
+        counts.className = 'practice-chart-counts';
+        counts.setAttribute('aria-hidden','true');
+        let activeBar, activeChord;
+
+        function clear() {
+            activeBar?.removeAttribute('data-beat');
+            activeBar?.removeAttribute('data-inspected-onset');
+            activeChord?.classList.remove('is-active');
+            counts.remove();
+            activeBar = activeChord = undefined;
+        }
+
+        function paint(node,index,tick,from,to,inspecting,showBeat = true) {
+            if (!node) return clear();
+            const {start,end,segments} = chart.measures[index];
+            if (activeBar !== node) {
+                clear();
+                activeBar = node;
+                const labels = [];
+                for (let tick = start; tick < end; tick += beat) {
+                    const timing = slots(tick);
+                    for (let i = 0; i < timing.length-1 && timing[i] < end; i++) {
+                        const onset = M.onsetLabel(timing[i],metre);
+                        const label = i === 0 ? onset : onset.replace(/^\d+/,'');
+                        labels.push(`<span style="left:${100*(timing[i]-start)/bar}%;width:${100*(Math.min(end,timing[i+1])-timing[i])/bar}%">${esc(label)}</span>`);
+                    }
+                }
+                counts.innerHTML = labels.join('');
+                node.append(counts);
+            }
+            const segment = segments.findLast(segment => tick >= segment.from && tick < segment.to);
+            const chord = segment && node.querySelector(`[data-chart-chord="${segment.index}"]`);
+            if (activeChord !== chord) {
+                activeChord?.classList.remove('is-active');
+                chord?.classList.add('is-active');
+                activeChord = chord;
+            }
+            const beatStart = Math.floor(tick/beat)*beat;
+            const next = inspecting ? slots(beatStart).find(slot => slot > tick) : beatStart+beat;
+            const highlightStart = Math.max(inspecting ? tick : beatStart,from);
+            const highlightEnd = Math.min(next ?? end,end,to);
+            node.toggleAttribute('data-beat',showBeat);
+            if (inspecting) node.dataset.inspectedOnset = M.onsetLabel(Math.floor(tick),metre);
+            else node.removeAttribute('data-inspected-onset');
+            node.style.setProperty('--beat-start',100*(highlightStart-start)/bar+'%');
+            node.style.setProperty('--beat-width',100*(highlightEnd-highlightStart)/bar+'%');
+        }
+
+        return {slots,paint,clear};
+    }
+
     function passageScrubStops(stops,from,to) {
         return [from,...stops.filter(tick => tick > from && tick < to)];
     }
@@ -3890,6 +3953,7 @@ const Studio = (() => {
         const metre = chart.score.metre;
         const offsets = [...M.onsetFractions.values()].map(fraction => fraction*metre.beat).sort((a,b) => a-b);
         const stops = passageTimingStops(chart);
+        const chartTiming = passageChartTiming(chart,stops);
         const barStops = [visibleStart,...chart.measures.slice(first,end).map(measure => measure.end)];
         const location = (tick, subdivision = true) => {
             const withinBar = Math.floor(tick)%metre.bar;
@@ -3938,10 +4002,6 @@ const Studio = (() => {
             paintBarGuidance(guide,tick,inspecting);
         }
 
-        function clearHighlight() {
-            $('editorChartBody')?.querySelectorAll('.chart-symbol.is-active').forEach(symbol => symbol.classList.remove('is-active'));
-        }
-
         function stopAudition() {
             const player = audition;
             audition = undefined;
@@ -3956,7 +4016,7 @@ const Studio = (() => {
         function reset(label = description(),followStart = false) {
             stopAudition();
             stopScrub();
-            clearHighlight();
+            chartTiming.clear();
             paintKeyboard(chart.score,-1);
             let chartTop;
             if (followStart) {
@@ -3985,7 +4045,6 @@ const Studio = (() => {
         }
 
         function paint(offset,live = false) {
-            clearHighlight();
             const tick = Math.floor(offset);
             paintKeyboard(chart.score,tick);
             if (!chord && editor.demoRange) editor.demoRange.tick = tick;
@@ -3993,10 +4052,8 @@ const Studio = (() => {
             const chartTop = followBuilderBar(chart,index);
             paintGuide(tick,index,!live);
             if (chartTop !== undefined) keepBuilderChartPosition(chartTop);
-            for (const segment of chart.measures[index].segments) {
-                if (tick >= segment.from && tick < segment.to)
-                    $('editorChartBody').querySelector(`[data-chart-bar="${index}"] [data-chart-chord="${segment.index}"]`)?.classList.add('is-active');
-            }
+            const bar = chartNode.querySelector(`[data-chart-bar="${index}"]`);
+            chartTiming.paint(bar,index,tick,from,to,!live);
             if (live) seek.value = Math.floor(offset);
             const playhead = live ? location(tick) : 'Bar '+(index+1)+' · Beat '+M.onsetLabel(tick,metre);
             if (seek.getAttribute('aria-valuetext') !== playhead) seek.setAttribute('aria-valuetext',playhead);
@@ -5341,7 +5398,7 @@ const Studio = (() => {
         const guidanceDetails = $('studioGuideDetails');
         const keyboardPanel = $('studioKeyboardPanel');
         const paintKeyboard = keyboardPainter($('studioKeyboard'));
-        let chart, measures, chartLines, guidanceBar, activeGuidanceRow, activeBar, activeChord;
+        let chart, measures, chartLines, guidanceBar, activeGuidanceRow, activeBar;
         let score, slice, offset = 0, position = 0;
         let drag, inspectedTick, selectionLine;
         state.activity ||= previewState ? 'demo' : 'play';
@@ -5392,31 +5449,7 @@ const Studio = (() => {
             });
         }
 
-        let inspectionOnsets, playheadStops;
-        function inspectionSlots(beatStart) {
-            const end = beatStart+score.metre.beat;
-            return [beatStart,...(inspectionOnsets.get(beatStart) || []),end];
-        }
-
-        const chartCounts = document.createElement('div');
-        chartCounts.className = 'practice-chart-counts';
-        chartCounts.setAttribute('aria-hidden','true');
-
-        function showChartCounts(node,index) {
-            const {start,end} = chart.measures[index];
-            const {bar,beat} = score.metre;
-            const labels = [];
-            for (let tick = start; tick < end; tick += beat) {
-                const slots = inspectionSlots(tick);
-                for (let i = 0; i < slots.length-1 && slots[i] < end; i++) {
-                    const onset = M.onsetLabel(slots[i],score.metre);
-                    const label = i === 0 ? onset : onset.replace(/^\d+/,'');
-                    labels.push(`<span style="left:${100*(slots[i]-start)/bar}%;width:${100*(Math.min(end,slots[i+1])-slots[i])/bar}%">${esc(label)}</span>`);
-                }
-            }
-            chartCounts.innerHTML = labels.join('');
-            node.append(chartCounts);
-        }
+        let playheadStops, chartTiming;
 
         function paint(score, position, done, musicFrom = 0, inspecting = false) {
             const target = stage.completion === 'reps' ? stage.reps + ' cycles' : timeText(stage.minutes*60);
@@ -5426,49 +5459,23 @@ const Studio = (() => {
                     'Practice time: ' + timeText(Math.max(0,position)) + ' / ' + target;
                 return;
             }
-            const {bar,beat} = score.metre;
+            const {bar} = score.metre;
             const countIn = position < musicFrom;
             const tick = Math.min(score.ticks-.001,Math.max(musicFrom,position-(done ? .001 : 0)));
             const barIndex = Math.floor(tick/bar);
-            const chordIndex = chart.measures[barIndex].segments.findLast(segment => tick >= segment.from && tick < segment.to)?.index;
             const measure = measures[barIndex];
-            const chord = measure.querySelector('[data-chart-chord="' + chordIndex + '"]');
             if (activeBar !== measure) {
                 activeBar?.removeAttribute('aria-current');
-                activeBar?.removeAttribute('data-beat');
-                activeBar?.removeAttribute('data-inspected-onset');
                 measure.setAttribute('aria-current','true');
                 activeBar = measure;
                 showChartContext(measure);
-                showChartCounts(measure,barIndex);
             }
-            if (chord !== activeChord) {
-                activeChord?.classList.remove('is-active');
-                chord?.classList.add('is-active');
-                activeChord = chord;
-            }
-            const within = tick - chart.measures[barIndex].start;
-            const beatStart = Math.floor(within/beat)*beat;
-            measure.toggleAttribute('data-beat',!countIn);
-            if (inspecting) {
-                const next = inspectionSlots(tick-within+beatStart).find(slot => slot > tick) ?? tick-within+beatStart+beat;
-                const width = Math.min(next,chart.measures[barIndex].end,to)-tick;
-                measure.style.setProperty('--beat-start',100*within/bar+'%');
-                measure.style.setProperty('--beat-width',100*width/bar+'%');
-                measure.dataset.inspectedOnset = M.onsetLabel(tick,score.metre);
-            } else {
-                measure.removeAttribute('data-inspected-onset');
-                const start = chart.measures[barIndex].start;
-                const highlightStart = Math.max(beatStart,from-start);
-                const highlightEnd = Math.min(beatStart+beat,to-start);
-                measure.style.setProperty('--beat-start',100*highlightStart/bar+'%');
-                measure.style.setProperty('--beat-width',100*(highlightEnd-highlightStart)/bar+'%');
-            }
+            chartTiming.paint(measure,barIndex,tick,from,to,inspecting,!countIn);
             const local = tick-offset;
             const sounding = !done && !countIn && state.phase !== 'stopped' && slice;
             paintKeyboard(inspecting ? score : sounding || score,inspecting ? tick : sounding ? local : -1,prefs.pedal !== false,!inspecting || prefs.pedal !== false);
             playhead.value = Math.floor(tick);
-            const label = 'Bar '+(barIndex+1)+' · Beat '+M.onsetLabel(Math.floor(within),score.metre);
+            const label = 'Bar '+(barIndex+1)+' · Beat '+M.onsetLabel(Math.floor(tick),score.metre);
             if (playhead.getAttribute('aria-valuetext') !== label) playhead.setAttribute('aria-valuetext',label);
             if (!showGuidance()) return;
             if (guidanceBar !== barIndex) {
@@ -5530,23 +5537,16 @@ const Studio = (() => {
             score = scoreFor();
             if (chartNode) {
                 chart = ChordChart.make(score,M.effectiveVariation(item,stage),stage.key);
-                const {beat} = score.metre;
                 barStops = [0,...chart.measures.map(measure => measure.end)];
                 playheadStops = passageTimingStops(chart);
-                inspectionOnsets = new Map();
-                for (const tick of playheadStops) {
-                    const beatStart = Math.floor(tick/beat)*beat;
-                    if (tick === beatStart) continue;
-                    if (!inspectionOnsets.has(beatStart)) inspectionOnsets.set(beatStart,[]);
-                    inspectionOnsets.get(beatStart).push(tick);
-                }
+                chartTiming = passageChartTiming(chart,playheadStops);
                 chart.recall = Boolean(item.randomRecall);
                 chartNode.innerHTML = ChordChart.markup(chart,'group',0,chart.measures.length,prefs.hintLevel);
                 selectionLine = undefined;
                 guidanceNode.style.setProperty('--guide-beats',score.metre.bar/score.metre.beat);
                 chartLines = [...chartNode.children];
                 measures = [...chartNode.querySelectorAll('[data-chart-bar]')];
-                activeBar = activeChord = guidanceBar = undefined;
+                activeBar = guidanceBar = undefined;
                 state.first = Math.min(state.first,measures.length-1);
                 state.last = Math.max(state.first,Math.min(state.last ?? measures.length-1,measures.length-1));
                 paintRange();
@@ -5600,7 +5600,7 @@ const Studio = (() => {
             const measure = chart.measures[index];
             const within = Math.min(measure.end-measure.start-.001,Math.max(0,(clientX-left)/width*bar));
             const position = measure.start+within;
-            const slots = inspectionSlots(measure.start+Math.floor(within/beat)*beat);
+            const slots = chartTiming.slots(measure.start+Math.floor(within/beat)*beat);
             const tick = slots.findLast(tick => tick <= position);
             return tick >= to ? availablePlayheadStops().at(-1) : Math.max(from,tick);
         }

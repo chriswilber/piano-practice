@@ -209,7 +209,7 @@
 }
 #builderBarPanes h3 { margin-top: 0; }
 #builderBarPanes h4 { margin: .85rem 0 .3rem; }
-#builderBarPanes summary, #builderBarPanes button { min-height: 44px; }
+#builderBarPanes summary, #builderBarPanes button:not(.chart-inspect) { min-height: 44px; }
 #builderBarPanes summary { align-content: center; overflow-wrap: anywhere; }
 #barAddChord > summary {
     border-bottom: 1px solid color-mix(in srgb, currentColor 22%, transparent);
@@ -246,7 +246,7 @@
     touch-action:none;
     user-select:none;
 }
-#studioChart .chart-measure[data-beat]::after {
+:is(#studioChart, #editorChartBody) .chart-measure[data-beat]::after {
     content:"";
     position:absolute;
     inset-block:0;
@@ -262,6 +262,7 @@
     margin:0;
     padding:0 .2em;
     min-width:1.25em;
+    min-height:0;
     border-radius:.2em;
     background:transparent;
     color:inherit;
@@ -274,6 +275,7 @@
     background:#d5e9ff;
     color:#174779;
     outline:1px solid #3785db;
+    outline-offset:-1px;
 }
 
 /* Practice reserves space for two lines of chords and two lines of hints. */
@@ -293,7 +295,7 @@
 #studioGuidance thead tr { height:var(--guide-heading-height); }
 #studioGuidance tbody tr { height:var(--beat-row-height); }
 
-#studioChart [data-inspected-onset]::before {
+:is(#studioChart, #editorChartBody) [data-inspected-onset]::before {
     content:attr(data-inspected-onset);
     position:absolute;
     z-index:1;
@@ -307,20 +309,24 @@
     pointer-events:none;
 }
 
-#studioChart .practice-chart-counts {
+.practice-chart-counts {
     position:absolute;
     inset-inline:0;
-    top:calc(var(--chart-ending-height,0px) + 4rem);
     height:1.2em;
     font-size:clamp(.55rem,1.1vw,.72rem);
     color:#465e54;
     pointer-events:none;
 }
+#studioChart .practice-chart-counts { top:calc(var(--chart-ending-height,0px) + 4rem); }
 #studioChart.hide-hints .practice-chart-counts,
 #studioChart .chart-measure:has(.chart-hint) .practice-chart-counts {
     top:calc(var(--chart-ending-height,0px) + 4rem - 1.2em);
 }
-#studioChart .practice-chart-counts span {
+.practice-chart-counts span {
     position:absolute;
     text-align:center;
 }
+
+#editorChartBody .chart-measure { position:relative; }
+#editorChartBody .chart-symbols { padding-bottom:.8rem; }
+#editorChartBody .practice-chart-counts { grid-row:2 / 3; bottom:0; }

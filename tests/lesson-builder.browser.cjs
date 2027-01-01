@@ -337,6 +337,14 @@ async function run() {
         assert.equal(await editPlayhead.inputValue(),'96');
         assert.equal(await editBeat.getAttribute('aria-pressed'),'true');
         assert(await page.locator('#builderGuidance tr.is-active').isVisible());
+        const editorChart = page.locator('#editorChartBody');
+        assert.equal(await editorChart.locator('[data-chart-bar="0"]').getAttribute('data-inspected-onset'),'2');
+        assert((await editorChart.locator('.practice-chart-counts span').allTextContents()).includes('2'));
+        assert((await editBeat.boundingBox()).height < 30,'timing labels fit the guidance lane');
+        await editPlayhead.press('End');
+        assert.equal(await editorChart.locator('[data-chart-bar="0"] .practice-chart-counts').count(),0);
+        assert.equal(await editorChart.locator('[data-chart-bar="1"] [data-chart-chord].is-active').count(),1);
+        assert.equal(await editorChart.locator('[data-chart-bar="1"] .practice-chart-counts').count(),1);
         assert.equal(await editRange.locator('[data-demo-range-summary]').textContent(),'Bars 1–2');
         await editPlayhead.press('Home');
         await fineStart.press('ArrowRight');
