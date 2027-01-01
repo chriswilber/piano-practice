@@ -242,16 +242,6 @@ label > input:is([type=checkbox],[type=radio]) { width:auto; flex:none; margin:0
 #builderChartError:not(:empty) { color: #8b3226; }
 #builderGuidance > div,
 [data-fill-review] { overflow-x: auto; }
-#editorChartBody [data-builder-number] { position: relative; }
-#editorChartBody [data-builder-number]::before {
-    content: attr(data-builder-number);
-    position: absolute;
-    inset: 1px auto auto 4px;
-    font-size: .7rem;
-    color: #52665d;
-}
-#editorChartBody [data-builder-number] .chart-ending { padding-inline-start: 1.6rem; min-height: 1.15rem; }
-
 .builder-chord-picker { position: relative; min-width: 0; }
 .builder-chord-picker input { display: block; margin-top: 4px; min-height: 44px; }
 .builder-chord-popup {

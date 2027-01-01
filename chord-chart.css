@@ -1,8 +1,15 @@
-.chart-lines { container-type:inline-size; display:grid; gap:1rem; margin-block:.8rem 1.1rem; }
+.chart-lines { --chart-number-height:1.15rem; container-type:inline-size; display:grid; gap:1rem; margin-block:.8rem 1.1rem; }
 .chart-line { display:grid; grid-template-columns:repeat(var(--chart-columns,4),minmax(0,1fr)); align-items:stretch; }
 .chart-measure { display:grid; grid-template-rows:auto minmax(2.95rem,auto) 1fr; min-width:0; cursor:pointer; }
 .chart-measure:focus-visible { outline:2px solid #245c4c; outline-offset:2px; }
 .chart-ending { min-height:0; box-sizing:border-box; padding-inline:.3rem; font-size:.78rem; }
+.chart-ending:has(.chart-bar-number) {
+    display:flex;
+    align-items:baseline;
+    gap:.55rem;
+    min-height:var(--chart-number-height);
+}
+.chart-bar-number { font-size:.7rem; color:#52665d; }
 .chart-ending-mark { border-top:1px solid #52665d; min-height:1.1em; }
 .chart-ending-start { border-left:1px solid #52665d; }
 .chart-symbols { --chart-symbol-inset:.25em; font-size:clamp(.95rem,2.45vw,1.45rem); display:grid; border-left:1.5px solid #52665d; align-items:stretch; position:relative; }
@@ -279,10 +286,8 @@
 }
 
 /* Practice reserves space for two lines of chords and two lines of hints. */
-#studioChart .chart-measure { grid-template-rows:var(--chart-ending-height,0px) 4rem 2.3em; }
-#studioChart.hide-hints .chart-measure { grid-template-rows:var(--chart-ending-height,0px) 4rem 0; }
-#studioChart:has(.chart-ending-mark) { --chart-ending-height:1.05rem; }
-#studioChart .chart-ending { min-height:0; line-height:1.1; }
+#studioChart .chart-measure { grid-template-rows:var(--chart-number-height) 4rem 2.3em; }
+#studioChart.hide-hints .chart-measure { grid-template-rows:var(--chart-number-height) 4rem 0; }
 #studioChart .chart-symbols, #studioChart .chart-hints { overflow:auto; touch-action:pan-y; }
 #studioChart .chart-hints { line-height:1.25; }
 
@@ -295,20 +300,6 @@
 #studioGuidance thead tr { height:var(--guide-heading-height); }
 #studioGuidance tbody tr { height:var(--beat-row-height); }
 
-:is(#studioChart, #editorChartBody) [data-inspected-onset]::before {
-    content:attr(data-inspected-onset);
-    position:absolute;
-    z-index:1;
-    inset-block-start:0;
-    inset-inline-end:.15rem;
-    padding:0 .22em;
-    border-radius:.2em;
-    background:#d5e9ff;
-    color:#174779;
-    font-size:.75em;
-    pointer-events:none;
-}
-
 .practice-chart-counts {
     position:absolute;
     inset-inline:0;
@@ -317,10 +308,10 @@
     color:#465e54;
     pointer-events:none;
 }
-#studioChart .practice-chart-counts { top:calc(var(--chart-ending-height,0px) + 4rem); }
+#studioChart .practice-chart-counts { top:calc(var(--chart-number-height) + 4rem); }
 #studioChart.hide-hints .practice-chart-counts,
 #studioChart .chart-measure:has(.chart-hint) .practice-chart-counts {
-    top:calc(var(--chart-ending-height,0px) + 4rem - 1.2em);
+    top:calc(var(--chart-number-height) + 4rem - 1.2em);
 }
 .practice-chart-counts span {
     position:absolute;

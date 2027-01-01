@@ -2706,7 +2706,6 @@ const Studio = (() => {
     function markEditorBars(host) {
         for (const bar of host.querySelectorAll('[data-chart-bar]')) {
             const index = Number(bar.dataset.chartBar);
-            bar.dataset.builderNumber = index+1;
             if (index === editor.chartBar) bar.setAttribute('aria-current','true');
             else bar.removeAttribute('aria-current');
         }

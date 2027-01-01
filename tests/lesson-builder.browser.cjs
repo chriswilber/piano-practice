@@ -340,6 +340,8 @@ async function run() {
         const editorChart = page.locator('#editorChartBody');
         assert.equal(await editorChart.locator('[data-chart-bar="0"]').getAttribute('data-inspected-onset'),'2');
         assert((await editorChart.locator('.practice-chart-counts span').allTextContents()).includes('2'));
+        assert.equal(await editorChart.locator('[data-chart-bar="0"]').locator('.chart-bar-number').textContent(),'1');
+        assert.equal(await editorChart.locator('[data-chart-bar="0"]').evaluate(bar => getComputedStyle(bar,'::before').content),'none');
         assert((await editBeat.boundingBox()).height < 30,'timing labels fit the guidance lane');
         await editPlayhead.press('End');
         assert.equal(await editorChart.locator('[data-chart-bar="0"] .practice-chart-counts').count(),0);
@@ -1018,6 +1020,8 @@ async function run() {
         assert.equal(await practiceGuidance.locator('tr.is-active th').textContent(),'2');
         const activeHarmony = bars.first().locator('.chart-symbol.is-active');
         assert.equal(await activeHarmony.count(),1);
+        assert.equal(await bars.first().locator('.chart-bar-number').textContent(),'1');
+        assert.equal(await bars.first().evaluate(bar => getComputedStyle(bar,'::before').content),'none');
         assert.equal(await activeHarmony.evaluate(chord => getComputedStyle(chord).backgroundColor),'rgb(169, 212, 184)');
         assert(await practiceGuidance.getByRole('button',{name:'Inspect beat 2',exact:true}).first().getAttribute('aria-pressed') === 'true');
         const countLabels = bar => bar.locator('.practice-chart-counts span').allTextContents();

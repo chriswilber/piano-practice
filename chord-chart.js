@@ -297,7 +297,9 @@ const ChordChart = (() => {
             const label = 'Bar ' + (index+1) + ', ' + measure.segments.map(({harmony}) => harmony.repeat ? 'repeat '+harmony.name : harmony.name).join(', ');
             line.push(`<div class="chart-measure" ${interactive ?
                 `role="${interactive === 'group' ? 'group' : 'button'}" tabindex="0" data-chart-bar="${index}" aria-label="${esc(label)}"` : ''}>
-                <div class="chart-ending ${measure.ending ? 'chart-ending-mark' : ''} ${startsEnding ? 'chart-ending-start' : ''}">${startsEnding ? measure.ending + '.' : ''}</div>
+                <div class="chart-ending ${measure.ending ? 'chart-ending-mark' : ''} ${startsEnding ? 'chart-ending-start' : ''}">
+                    ${interactive ? `<span class="chart-bar-number" aria-hidden="true">${index+1}</span>` : ''}${startsEnding ? measure.ending + '.' : ''}
+                </div>
                 <div class="chart-symbols" style="grid-template-columns:${chordGrid}">
                     ${columns.map(({segments}) => !segments ? '<span aria-hidden="true"></span>' :
                         segments.length === 1 ? symbol(segments[0]) : `<span class="chart-simultaneous">${segments.map(symbol).join('')}</span>`).join('')}
