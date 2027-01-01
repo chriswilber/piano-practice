@@ -693,6 +693,14 @@ const Studio = (() => {
                 <div id="studioPreview"></div></div>`;
     }
 
+    const arrangementNameOrder = new Intl.Collator(undefined,{numeric:true,sensitivity:'base'});
+
+    function arrangementOptions(item) {
+        const choices = item.variations.map((choice,i) => [i,choice.name]);
+        choices.sort((a,b) => arrangementNameOrder.compare(a[1],b[1]));
+        return options(choices,editor.variation);
+    }
+
     function lessonForm(item) {
         if (item.songId) return linkedLessonForm(item);
         const song = editor.resourceKind === 'songs';
@@ -707,8 +715,7 @@ const Studio = (() => {
             ${input('name',song ? 'Song title' : 'Lesson name',item.name)}
             ${!song && !M.get(current().lessons,item.id) ? songChoice(item) : ''}
             ${item.type !== 'unstructured' ? `<div class="builder-arrangement">
-                ${variation ? `<label>Arrangement <select id="builderArrangement">${options(
-                    item.variations.map((choice,i) => [i,choice.name]),editor.variation)}</select></label>` : ''}
+                ${variation ? `<label>Arrangement <select id="builderArrangement">${arrangementOptions(item)}</select></label>` : ''}
                 <div class="row" role="group" aria-label="Arrangement actions">
                     <button type="button" class="alt" data-action="add-variation" aria-label="Add arrangement">Add</button>
                     ${variation ? `<button type="button" class="alt" data-action="copy-variation" aria-label="Duplicate arrangement">Duplicate</button>
@@ -2609,6 +2616,7 @@ const Studio = (() => {
         }
         const parent = control.closest('#sectionSettings, #partForm') ? part : control.closest('#variationForm') ? variation : item;
         parent[field] = field === 'keys' ? value.split(/[ ,]+/).filter(Boolean) : field === 'count' ? Number(value) : value;
+        if (parent === variation && field === 'name') $('builderArrangement').innerHTML = arrangementOptions(item);
         if (parent === part && field === 'name') {
             const select = $('builderSection');
             select.options[editor.part].textContent = value;

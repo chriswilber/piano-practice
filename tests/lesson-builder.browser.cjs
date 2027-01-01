@@ -143,6 +143,22 @@ async function run() {
         await arrangementActions.getByRole('button',{name:'Add arrangement'}).click();
         assert.equal(await songArrangement.locator('option').count(),count+1);
         assert.equal(await action('builder-area:presentation').getAttribute('aria-selected'),'true');
+        await page.getByRole('tab',{name:'Music',exact:true}).click();
+        const renameArrangement = async name => {
+            await page.getByText('Arrangement settings',{exact:true}).click();
+            const field = page.getByRole('textbox',{name:'Variation name',exact:true});
+            await field.fill(name);
+            assert.equal(await selectedName(),name,'the dropdown updates while editing the name');
+            assert(await field.evaluate(input => input === document.activeElement));
+        };
+        await renameArrangement('Level 10');
+        const level10 = await songArrangement.inputValue();
+        await arrangementActions.getByRole('button',{name:'Duplicate arrangement'}).click();
+        await renameArrangement('Level 2');
+        const names = await songArrangement.locator('option').allTextContents();
+        assert(names.indexOf('Level 2') < names.indexOf('Level 10'));
+        await songArrangement.selectOption(level10);
+        assert.equal(await selectedName(),'Level 10','sorting preserves the arrangement each option opens');
         await action('cancel').click();
         await page.getByRole('heading',{name:'Practice stages',exact:true}).waitFor();
         assert.equal(await page.locator('#lessonSong').inputValue(),linkedSong.id);
