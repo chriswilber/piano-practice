@@ -300,6 +300,9 @@
         "text": {
           "type": "string"
         },
+        "level": {
+          "enum": ["beginner", "intermediate", "expert", "pro"]
+        },
         "basis": {
           "type": "string"
         },
@@ -310,6 +313,37 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 98303
+        }
+      }
+    },
+    "precisePhrases": {
+      "type": "array",
+      "maxItems": 64,
+      "items": {"$ref": "#/$defs/timedFigure"}
+    },
+    "gridPhrases": {
+      "type": "array",
+      "description": "Independent fills starting at a tick offset from section start. Each slot contains simultaneous pitches with octave spellings or MIDI numbers, an empty array for a rest, or hold to extend the previous notes.",
+      "items": {
+        "type": "object",
+        "required": ["offset", "hand", "unit", "slots"],
+        "properties": {
+          "offset": {"type": "integer", "minimum": 0},
+          "hand": {"enum": ["LH", "RH"]},
+          "mode": {"enum": ["add", "replace"]},
+          "unit": {"enum": ["semibreve", "minim", "dotted crotchet", "crotchet", "quaver", "semiquaver"]},
+          "slots": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 64,
+            "items": {"anyOf": [
+              {"type": "array", "maxItems": 16, "uniqueItems": true, "items": {"anyOf": [
+                {"type": "integer", "minimum": 21, "maximum": 108},
+                {"type": "string", "pattern": "^[A-Ga-g][#♯b♭]?-?[0-9]+$"}
+              ]}},
+              {"const": "hold"}
+            ]}
+          }
         }
       }
     },
@@ -536,11 +570,18 @@
           "minimum": 0,
           "maximum": 6
         },
-        "figures": {
+        "figures": {"$ref": "#/$defs/precisePhrases"},
+        "customPhrases": {"$ref": "#/$defs/precisePhrases"},
+        "bassChanges": {
           "type": "array",
           "maxItems": 64,
           "items": {
-            "$ref": "#/$defs/timedFigure"
+            "type": "object",
+            "required": ["offset", "note"],
+            "properties": {
+              "offset": {"type": "integer", "minimum": 1},
+              "note": {"type": "string", "pattern": "^[A-G][#b]?$"}
+            }
           }
         },
         "pedalActions": {
@@ -606,31 +647,8 @@
                 "$ref": "#/$defs/event"
               }
             },
-            "fills": {
-              "type": "array",
-              "description": "Independent fills starting at a tick offset from section start. Each slot contains simultaneous pitches with octave spellings or MIDI numbers, an empty array for a rest, or hold to extend the previous notes.",
-              "items": {
-                "type": "object",
-                "required": ["offset", "hand", "unit", "slots"],
-                "properties": {
-                  "offset": {"type": "integer", "minimum": 0},
-                  "hand": {"enum": ["LH", "RH"]},
-                  "unit": {"enum": ["semibreve", "minim", "dotted crotchet", "crotchet", "quaver", "semiquaver"]},
-                  "slots": {
-                    "type": "array",
-                    "minItems": 1,
-                    "maxItems": 64,
-                    "items": {"anyOf": [
-                      {"type": "array", "maxItems": 16, "uniqueItems": true, "items": {"anyOf": [
-                        {"type": "integer", "minimum": 21, "maximum": 108},
-                        {"type": "string", "pattern": "^[A-Ga-g][#♯b♭]?-?[0-9]+$"}
-                      ]}},
-                      {"const": "hold"}
-                    ]}
-                  }
-                }
-              }
-            },
+            "fills": {"$ref": "#/$defs/gridPhrases"},
+            "customPhrases": {"$ref": "#/$defs/gridPhrases"},
             "chartHints": {
               "type": "array",
               "maxItems": 256,

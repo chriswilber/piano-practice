@@ -51,7 +51,11 @@ async function run() {
             const inspection = {...Music.copy(template),id:'test-beat-inspection',name:'Beat inspection fixture'};
             const inspectionPart = inspection.variations[0].sections[0];
             inspectionPart.events.push(...Array.from({length:20},() => Music.copy(fill)));
-            bundle.lessons.push(template,placements,inspection);
+            const hintLesson = {...Music.copy(template),id:'test-chart-hints',name:'Chart hint fixture'};
+            const hintChord = hintLesson.variations[0].sections[0].events[1];
+            hintChord.voicing = {rh:[55,59,64]};
+            hintChord.chord = {root:'E',quality:'m'};
+            bundle.lessons.push(template,placements,inspection,hintLesson);
             const music = ContentLibrary.merge(data.music,ContentLibrary.inspect(bundle,data.music),false);
             const history = [{id:'past-practice',sections:[{duration:10}],sectionAudio:['data:audio/wav;base64,UklGRg=='],
                 stageResults:[{completed:2}],notes:['Preserve this note.']}];
@@ -78,6 +82,33 @@ async function run() {
         }
         assert.deepEqual(await stored(),stateBefore,'opening and saving stored lessons must preserve the full snapshot');
 
+        await open('Chart hint fixture');
+        await action('builder-area:presentation').click();
+        const hintBar = page.locator('#editorChartBody [data-chart-bar="1"]');
+        await hintBar.click();
+        const inversion = page.locator('.chart-hint-editor').filter({has:page.getByRole('button',{name:'Approve hint',exact:true})});
+        assert.match(await inversion.getByRole('textbox',{name:'Wording'}).inputValue(),/RH Em, 1st inversion.*G₃–B₃–E₄/);
+        assert.equal(await hintBar.getByText('1st inversion',{exact:false}).count(),0);
+        await inversion.getByRole('textbox',{name:'Wording'}).fill('Put your thumb on G');
+        await inversion.getByRole('combobox',{name:'Hint level'}).selectOption('intermediate');
+        await inversion.getByRole('button',{name:'Approve hint'}).click();
+        await hintBar.getByText('Put your thumb on G',{exact:true}).waitFor();
+        await page.locator('#builderHintLevel').selectOption('expert');
+        assert.equal(await hintBar.getByText('Put your thumb on G',{exact:true}).count(),0);
+        await action('save-exit').click();
+        await page.reload();
+        await page.evaluate(() => go('Lesson library'));
+        await open('Chart hint fixture');
+        assert.equal(await page.locator('#builderHintLevel').inputValue(),'expert');
+        await page.locator('#builderHintLevel').selectOption('beginner');
+        await hintBar.getByText('Put your thumb on G',{exact:true}).waitFor();
+        await action('cancel').click();
+        const storedHint = (await stored()).music.lessons.find(item=>item.id==='test-chart-hints')
+            .variations[0].sections[0].events[1].chartHints.find(hint=>hint.id==='suggestion:inversion:RH');
+        assert.equal(storedHint.level,'intermediate');
+        assert.equal(storedHint.text,'Put your thumb on G');
+        await page.evaluate(initial => commitData(initial),stateBefore);
+
         await open('Test fill and held bass');
         const addBarChord = page.locator('#barAddChord');
         await addBarChord.locator('summary').click();
@@ -97,7 +128,7 @@ async function run() {
         const helpButton = page.getByRole('button',{name:'Which tool should I use?'});
         const help = page.getByRole('dialog',{name:'Which tool should I use?'});
         await helpButton.click();
-        assert.deepEqual(await help.locator('li strong').allTextContents(),['Chord.','Rhythm.','Technique.','Timed notes and fills.']);
+        assert.deepEqual(await help.locator('li strong').allTextContents(),['Chord.','Rhythm.','Technique.','Custom phrase.']);
         await help.getByRole('button',{name:'Close',exact:true}).click();
         assert(await help.isHidden());
         assert(await helpButton.evaluate(button=>button===document.activeElement));
@@ -203,22 +234,22 @@ async function run() {
         await page.locator('[data-chart-bar="2"]').click();
         assert.equal(await page.locator('[data-chart-bar="1"]').getAttribute('aria-current'),null);
         assert.equal(await page.locator('[data-chart-bar="2"]').getAttribute('aria-current'),'true');
-        assert(await chord.locator('[data-fill-editor]').isHidden());
+        assert(await page.locator('[data-fill-editor]:visible').count() === 0);
         assert(await chord.locator('[data-chord-operations]').isHidden());
         assert.equal(await page.getByText('Add notes across selected bars…',{exact:true}).count(),0);
         const selectMusic = async kind => {
             const panel = page.locator('#barAddChord');
             if ((await panel.getAttribute('open')) === null) await panel.locator('summary').click();
-            await panel.locator('#barAddKind').selectOption(kind);
+            await panel.locator('#barAddKind').selectOption(kind === 'notes' ? 'phrase' : kind);
+            if (kind === 'notes') await panel.locator('#phraseEntryMethod').selectOption('precise');
         };
         await selectMusic('notes');
         assert.equal(await chord.locator('[data-music-editor=chord]').getAttribute('hidden'),null);
         await page.locator('[data-chart-bar="2"]').click();
         await expandChord(chord);
         await chord.locator('[data-chord-editor]').selectOption('notes');
-        await chord.locator('[data-fill-editor] summary').click();
         await action('fill-add:2').click();
-        const newFill = chord.getByRole('group',{name:'New timed note'});
+        const newFill = page.locator('[data-phrase-event="2"]').getByRole('group',{name:'New timed note'});
         await newFill.getByRole('textbox',{name:'Onset'}).fill('4');
         await newFill.getByRole('textbox',{name:'Length'}).fill('.25');
         await newFill.getByRole('textbox',{name:'Notes'}).fill('F4');
@@ -227,10 +258,9 @@ async function run() {
         await page.locator('[data-chart-bar="1"]').click();
         await expandChord(chord);
         await chord.locator('[data-chord-editor]').selectOption('notes');
-        await chord.locator('[data-fill-editor] summary').click();
         await action('paste-music:notes:1').click();
         assert.match(await page.locator('#studioMessage').textContent(),/Timed note pasted/);
-        assert.equal(await chord.getByRole('group',{name:'Timed note 3'}).getByRole('textbox',{name:'Notes'}).inputValue(),'F4');
+        assert.equal(await page.locator('[data-phrase-event="1"]').getByRole('group',{name:'Timed note 3'}).getByRole('textbox',{name:'Notes'}).inputValue(),'F4');
         await page.locator('[data-chart-bar="2"]').click();
         await page.locator('[data-demo-start]').evaluate(input => {
             input.value = 384;
@@ -336,8 +366,8 @@ async function run() {
         const restored = structuredClone(afterLesson);
         delete restored.assistanceDefault;
         const events = restored.variations[0].sections[0].events;
-        events[1].figures.pop();
-        events[2].figures.pop();
+        events[1].customPhrases.pop();
+        events[2].customPhrases.pop();
         assert.deepEqual(restored,beforeLesson,'all other published and hidden content must survive');
         const menu = page.getByRole('button',{name:'More actions for Test fill and held bass',exact:true});
         await menu.click();
@@ -350,7 +380,7 @@ async function run() {
         await page.getByText('Already in your library',{exact:false}).first().waitFor();
         assert.deepEqual(await stored(),after);
         const editedBundle = JSON.parse(fs.readFileSync(path,'utf8'));
-        const editedFigure = editedBundle.lessons[0].variations[0].sections[0].events[1].figures[0];
+        const editedFigure = editedBundle.lessons[0].variations[0].sections[0].events[1].customPhrases[0];
         editedFigure.ticks -= 1;
         await page.locator('#studioImport').setInputFiles({name:'edited-lesson.json',mimeType:'application/json',
             buffer:Buffer.from(JSON.stringify(editedBundle))});
@@ -397,13 +427,12 @@ async function run() {
             await selectMusic('notes');
             await expandChord(event);
             await event.locator('[data-chord-editor]').selectOption('notes');
-            if (!(await event.locator('[data-fill-editor]').evaluate(node=>node.open))) {
-                await event.getByText('Timed notes and fills',{exact:true}).click();
-            }
+            const index = await event.getAttribute('data-event');
+            await page.locator(`[data-phrase-event="${index}"]:visible`).waitFor();
         };
         await selectMusic('notes');
         await showNotes(firstPlacement);
-        assert(await firstPlacement.getByText('No timed notes yet',{exact:true}).isVisible());
+        assert(await page.locator('[data-phrase-event="0"]').getByText('No timed notes yet',{exact:true}).isVisible());
         await action('fill-add:0').click();
         const newRow = page.getByRole('group',{name:'New timed note'});
         assert.equal(await newRow.getByRole('textbox',{name:'Onset'}).inputValue(),'');
@@ -414,7 +443,7 @@ async function run() {
         await newRow.getByRole('textbox',{name:'Notes'}).fill('A3');
         await newRow.getByRole('textbox',{name:'Notes'}).press('Tab');
 
-        const firstNote = firstPlacement.getByRole('group',{name:'Timed note 1',exact:true});
+        const firstNote = page.locator('[data-phrase-event="0"]').getByRole('group',{name:'Timed note 1',exact:true});
         await firstNote.getByRole('textbox',{name:'Notes'}).fill('A3 F4');
         await firstNote.getByRole('textbox',{name:'Notes'}).press('Tab');
         await action('fill-add:0').click();
@@ -422,10 +451,10 @@ async function run() {
         await newRow.getByRole('textbox',{name:'Length'}).fill('0.5');
         await newRow.getByRole('textbox',{name:'Notes'}).fill('C4');
         await newRow.getByRole('textbox',{name:'Notes'}).press('Tab');
-        assert.equal(await firstPlacement.locator('[data-timed-note]').count(),2);
+        assert.equal(await page.locator('[data-phrase-event="0"]').locator('[data-timed-note]').count(),2);
 
         await showNotes(midPlacement);
-        const midNote = midPlacement.getByRole('group',{name:'Timed note 1',exact:true});
+        const midNote = page.locator('[data-phrase-event="1"]').getByRole('group',{name:'Timed note 1',exact:true});
         assert.equal(await midNote.getByRole('textbox',{name:'Onset'}).inputValue(),'3+5t');
         const midOnset = midNote.getByRole('textbox',{name:'Onset'});
         await midOnset.fill('3');
@@ -441,25 +470,25 @@ async function run() {
         assert.match(await guidance.textContent(),/B♭₃/);
         await page.locator('[data-chart-bar="2"]').click();
         await showNotes(longPlacement);
-        const longOnset = longPlacement.getByRole('textbox',{name:'Onset'});
+        const longOnset = page.locator('[data-phrase-event="2"]').getByRole('textbox',{name:'Onset'});
         assert.equal(await longOnset.inputValue(),'3:1+5t');
         await longOnset.fill('3:1&');
         await longOnset.press('Tab');
         await page.setViewportSize({width:390,height:844});
         assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-        assert(await longPlacement.getByRole('combobox',{name:'Action'}).isVisible());
+        assert(await page.locator('[data-phrase-event="2"]').getByRole('combobox',{name:'Action'}).isVisible());
         await action('save-exit').click();
         await page.locator('.library-list').waitFor();
         const placed = (await stored()).music.lessons.find(item=>item.id==='test-timed-placement');
         const placedEvents = placed.variations[0].sections[0].events;
-        assert.deepEqual(placedEvents[0].figures.map(figure=>[figure.offset,figure.ticks,figure.notes]),[
+        assert.deepEqual(placedEvents[0].customPhrases.map(figure=>[figure.offset,figure.ticks,figure.notes]),[
             [0,24,[-8,0]], [0,48,[-5]]
         ]);
-        assert.deepEqual(placedEvents[1].figures[0],{id:'off-grid',hand:'RH',mode:'add',offset:120,ticks:19,
+        assert.deepEqual(placedEvents[1].customPhrases[0],{id:'off-grid',hand:'RH',mode:'add',offset:120,ticks:19,
             notes:[7],metadata:{comment:'Keep this'}});
-        assert.deepEqual(placedEvents[1].figures.slice(1).map(figure=>[figure.offset,figure.ticks]),[[144,48]]);
-        assert.equal(placedEvents[2].figures[0].offset,432);
-        assert.equal(placedEvents[2].figures[0].ticks,17);
+        assert.deepEqual(placedEvents[1].customPhrases.slice(1).map(figure=>[figure.offset,figure.ticks]),[[144,48]]);
+        assert.equal(placedEvents[2].customPhrases[0].offset,432);
+        assert.equal(placedEvents[2].customPhrases[0].ticks,17);
         const placedHits = await page.evaluate(item => {
             const score = Music.resolve({...Music.stageDefaults(item),name:item.name},item,data.music.rhythms);
             return Music.hits(score).filter(hit=>[312,336,816].includes(hit.tick)).map(hit=>[hit.hand,hit.tick,hit.end]);
@@ -468,9 +497,9 @@ async function run() {
         await open('Test timed-note placement');
         await showNotes(midPlacement);
         assert.equal(await midOnset.inputValue(),'4e');
-        assert.equal(await midPlacement.getByRole('group',{name:'Timed note 2',exact:true})
+        assert.equal(await page.locator('[data-phrase-event="1"]').getByRole('group',{name:'Timed note 2',exact:true})
             .getByRole('textbox',{name:'Onset'}).inputValue(),'4&');
-        assert.equal(await midPlacement.getByRole('group',{name:'Timed note 2',exact:true})
+        assert.equal(await page.locator('[data-phrase-event="1"]').getByRole('group',{name:'Timed note 2',exact:true})
             .getByRole('textbox',{name:'Notes'}).inputValue(),'Bb3');
         assert.match(await guidance.textContent(),/B♭₃/);
         await action('cancel').click();
