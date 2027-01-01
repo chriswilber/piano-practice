@@ -324,17 +324,130 @@ const Studio = (() => {
     const newVariation = item => ({id:uid(),name:'Voicing variation',description:'',objective:'',considerations:'',
         tempo:0,rhAllowed:[],lhAllowed:[],sections:[newPart(item)]});
 
+    const techniqueMetre = {beat:M.units.crotchet,bar:98304};
+    const techniqueReferencePitch = M.parseNote('C4',true);
+    const techniqueQualities = {
+        '':'Major',m:'Minor',dim:'Diminished',aug:'Augmented','7':'Dominant 7th',
+        add9:'Add 9',maj7:'Major 7th','9':'Dominant 9th',maj9:'Major 9th',
+        m7:'Minor 7th',sus2:'Suspended 2nd',sus4:'Suspended 4th'
+    };
+    const techniqueInversions = ['Root position','1st inversion','2nd inversion','3rd inversion'];
+    const techniqueFingers = [['','None'],...[1,2,3,4,5].map(finger => [finger,String(finger)])];
+
+    function crotchetFraction(ticks) {
+        const beat = techniqueMetre.beat;
+        let divisor = beat;
+        for (let remainder = ticks % beat; remainder;) {
+            [divisor,remainder] = [remainder,divisor % remainder];
+        }
+        return divisor === beat ? String(ticks / beat) : (ticks / divisor) + '/' + (beat / divisor);
+    }
+
+    function techniqueLength(ticks) {
+        const exact = unitPairs.find(([unit]) => M.units[unit] === ticks);
+        const multiple = unitPairs.find(([unit]) => ticks % M.units[unit] === 0);
+        return exact ? exact[0] : multiple ? (ticks / M.units[multiple[0]]) + ' ' + multiple[0] + 's' :
+            crotchetFraction(ticks) + ' crotchet';
+    }
+
+    function readTechniqueLength(value) {
+        const match = /^(?:(\d+)(?:\/(\d+))?\s+)?([a-z ]+?)s?$/i.exec(value.trim());
+        const ticks = match && Number(match[1] ?? 1) * M.units[match[3].toLowerCase()] / Number(match[2] ?? 1);
+        M.need(M.integer(ticks,1,techniqueMetre.bar),'Enter a note length such as semiquaver, 2 quavers or 1/3 crotchet.');
+        return ticks;
+    }
+
+    function techniqueOnset(ticks) {
+        const count = M.onsetLabel(ticks,techniqueMetre);
+        return count.replace(/\+\d+t$/,() => ' + ' + crotchetFraction(ticks % techniqueMetre.beat));
+    }
+
+    function techniqueNoteName(interval) {
+        const pitch = techniqueReferencePitch+interval;
+        return M.pitchName(pitch,'C') + (Math.floor(pitch/12)-1);
+    }
+
+    const fingerOverrides = note => Object.entries(note.fingeringByRoot || {}).map(([root,finger]) => root+' '+finger).join(', ');
+
     function editTechnique(item) {
         return input('name','Name',item.name) + input('category','Category',item.category) +
-            ['description','instructions','purpose','applicability','reference'].map(k=>area(k,k,item[k] || '')).join('') +
+            [['description','Description'],['instructions','Playing instructions'],['purpose','Purpose'],
+                ['applicability','When to use it'],['reference','Reference']].map(([key,label])=>area(key,label,item[key] || '')).join('') +
             area('hint','Chart hint (optional)',item.hint || '') +
             sel('lesson','Example lesson',pairs(current().lessons),item.lesson) +
             sel('hand','Hand',[['RH','Right hand'],['LH','Left hand']],item.hand) +
-            input('ticks','Duration in ticks',item.ticks,'number') +
-            area('qualities','Compatible chord qualities (JSON array)',JSON.stringify(item.qualities)) +
-            area('inversions','Compatible inversions (JSON array)',JSON.stringify(item.inversions)) +
-            check('allowCustom','Allow custom voicings',item.allowCustom) +
-            area('notes','Relative notes (JSON: offset, ticks, interval, optional finger)',JSON.stringify(item.notes,null,2));
+            input('techniqueLength','Total length',techniqueLength(item.ticks)) +
+            `<details class="technique-compatibility"><summary>Chords and inversions</summary>
+                <fieldset id="techniqueQualities"><legend>Chord types</legend>
+                    ${Object.keys(M.qualities).map(quality => check(quality,techniqueQualities[quality],item.qualities.includes(quality))).join('')}
+                </fieldset>
+                <fieldset id="techniqueInversions"><legend>Inversions</legend>
+                    ${techniqueInversions.map((label,index) => check(index,label,item.inversions.includes(index))).join('')}
+                </fieldset>
+                ${check('allowCustom','Allow custom voicings',item.allowCustom)}
+            </details>
+            <h3>Notes to play</h3>
+            <p class="muted">Use C4 as the example chord root. Piano Practice Studio moves the notes to fit the chord you use.
+                Count starts as 1 e &amp; a, 2 e &amp; a. Notes with the same start play together.
+                Enter lengths such as semiquaver or 2 quavers.</p>
+            <div class="technique-notes">${item.notes.map((note,index) => `<fieldset data-technique-note>
+                <legend>Note ${index+1}</legend>
+                <div class="studio-grid">
+                    ${input('onset','Starts at',techniqueOnset(note.offset))}
+                    ${input('pitch','Note',techniqueNoteName(note.interval),'text','autocapitalize="off" spellcheck="false"')}
+                    ${input('length','Length',techniqueLength(note.ticks))}
+                    ${sel('finger','Finger (optional)',techniqueFingers,note.finger ?? '')}
+                </div>
+                <details ${fingerOverrides(note) ? 'open' : ''}><summary>Fingering by chord root</summary>
+                    ${input('fingerOverrides','Root and finger, e.g. C 5, F♯ 4',fingerOverrides(note))}
+                </details>
+                ${button('Remove note','technique-note-remove:'+index,true)}
+            </fieldset>`).join('')}</div>
+            ${button('Add note','technique-note-add',true)}`;
+    }
+
+    function readTechnique(host,item,omit = -1) {
+        take(host,item,['name','category','description','instructions','purpose','applicability','reference','hint','lesson','hand']);
+        item.allowCustom = fieldReader(host.querySelector('.technique-compatibility'),'allowCustom');
+        const checked = id => [...host.querySelectorAll('#'+id+' input:checked')].map(input => input.dataset.field);
+        const ticks = readTechniqueLength(fieldReader(host,'techniqueLength'));
+        const notes = [];
+        for (const [index,row] of [...host.querySelectorAll('[data-technique-note]')].entries()) {
+            if (index === omit) continue;
+            try {
+                const count = fieldReader(row,'onset').trim();
+                const fraction = /^(\d+)\s*\+\s*(\d+)\/(\d+)$/.exec(count);
+                const offset = fraction ? (Number(fraction[1])-1)*techniqueMetre.beat +
+                    Number(fraction[2])*techniqueMetre.beat/Number(fraction[3]) :
+                    timedNoteOnset(count,{start:0,end:ticks,metre:techniqueMetre,location:'the technique'});
+                const length = readTechniqueLength(fieldReader(row,'length'));
+                M.need(M.integer(offset,0,ticks-1) && offset+length <= ticks,'The note must fit within the total length.');
+                const interval = M.parseNote(fieldReader(row,'pitch'),true)-techniqueReferencePitch;
+                M.need(M.integer(interval,-96,96),'Choose a note within eight octaves of C4.');
+                const finger = fieldReader(row,'finger');
+                const overrides = fieldReader(row.querySelector('details'),'fingerOverrides').trim();
+                const note = {...item.notes[index],offset,ticks:length,interval};
+                if (finger) note.finger = Number(finger);
+                else delete note.finger;
+                if (overrides !== fingerOverrides(item.notes[index] || {})) {
+                    if (overrides) note.fingeringByRoot = Object.fromEntries(overrides.split(',').map(entry => {
+                        const match = /^\s*([A-G][#♯b♭]?)\s+([1-5])\s*$/i.exec(entry);
+                        M.need(match,'Enter a chord root and finger, for example C 5, F♯ 4.');
+                        return [M.parseNote(match[1]).name,Number(match[2])];
+                    }));
+                    else delete note.fingeringByRoot;
+                }
+                notes.push(note);
+            } catch (error) {
+                throw Error('Note '+(index+1)+' · '+error.message);
+            }
+        }
+        item.ticks = ticks;
+        item.notes = notes;
+        const qualities = checked('techniqueQualities');
+        const inversions = checked('techniqueInversions').map(Number);
+        item.qualities = [...item.qualities.filter(quality => qualities.includes(quality)),...qualities.filter(quality => !item.qualities.includes(quality))];
+        item.inversions = [...item.inversions.filter(inversion => inversions.includes(inversion)),...inversions.filter(inversion => !item.inversions.includes(inversion))];
     }
 
     const rhythmActions = [['play','Play'],['hold','Hold'],['rest','Rest']];
@@ -2092,6 +2205,11 @@ const Studio = (() => {
         updateChartEditor();
         refreshTimedNotes();
         host.onchange = event => {
+            if (kind === 'techniques') {
+                try { readEditor(); msg(''); }
+                catch (error) { msg(error); }
+                return;
+            }
             if (kind === 'rhythms' && event.target.dataset.field === 'slots') {
                 readEditor();
                 if (M.integer(item.slots,1,maxRhythmSlots)) {
@@ -2220,6 +2338,11 @@ const Studio = (() => {
             }
         };
         host.oninput = event => {
+            if (kind === 'techniques') {
+                // Keep the last valid musical values while a field is being typed.
+                try { readEditor(); } catch {}
+                return;
+            }
             if (event.target.closest('#editorMusicalPreview, #studioPreview')) return;
             if (event.target.matches('[data-pedal-field=onset]')) return editPedalControl(event.target,false);
             if (event.target.matches('[data-chord-picker] input')) {
@@ -2356,13 +2479,7 @@ const Studio = (() => {
         const {kind,item} = editor;
         const host = $('studioFields');
         if (kind === 'allowances') return take(host,item,Object.keys(M.allowances));
-        if (kind === 'techniques') {
-            take(host,item,['name','category','description','instructions','purpose','applicability','reference','hint','lesson','hand','ticks','allowCustom']);
-            item.qualities = JSON.parse(fieldReader(host,'qualities'));
-            item.inversions = JSON.parse(fieldReader(host,'inversions'));
-            item.notes = JSON.parse(fieldReader(host,'notes'));
-            return;
-        }
+        if (kind === 'techniques') return readTechnique(host,item);
         if (kind === 'rhythms') {
             take(host,item,['name','description','hint','hand','metre','unit','slots','holdToChordEnd']);
             const tokens = [...$('rhythmSlots').children].map(row => {
@@ -3814,7 +3931,25 @@ const Studio = (() => {
             if (confirm('Discard unsaved changes?')) return context()?.applyOnSave || resourceKind === 'songs' && context()?.kind === 'songs' ? returnResource(false) : show(returnView);
             return;
         }
+        if (command === 'technique-note-remove') {
+            readTechnique($('studioFields'),item,i);
+            draw();
+            const rows = $('studioFields').querySelectorAll('[data-technique-note]');
+            (rows[Math.min(i,rows.length-1)]?.querySelector('input') ??
+                $('studioFields').querySelector('[data-action="technique-note-add"]')).focus();
+            return;
+        }
         readEditor();
+        if (command === 'technique-note-add') {
+            M.need(item.notes.length < 64,'A technique can contain up to 64 notes.');
+            const last = item.notes.at(-1);
+            const next = last ? last.offset+last.ticks : 0;
+            const offset = next < item.ticks ? next : last.offset;
+            item.notes.push({offset,ticks:Math.min(M.units.semiquaver,item.ticks-offset),interval:0});
+            draw();
+            $('studioFields').querySelector('[data-technique-note]:last-child [data-field="pitch"]').focus();
+            return;
+        }
         if (kind === 'rhythms' && ['save','save-exit','preview'].includes(command)) {
             for (const [index,row] of [...$('rhythmSlots').children].entries()) {
                 if (index >= item.slots) break;
@@ -4053,6 +4188,12 @@ const Studio = (() => {
             return selectResource('techniques','',compatible,t=>event.techniques.push({id:uid(),technique:t.id,hand:t.hand,offset:event.techniqueOffset || 0,ticks:t.ticks}));
         }
         if (command === 'save' || command === 'save-exit') {
+            if (kind === 'techniques') {
+                M.need(item.qualities.length,'Choose at least one chord type.');
+                M.need(item.inversions.length,'Choose at least one inversion.');
+                M.need(item.notes.length,'Add at least one note.');
+                M.validateTechnique(item);
+            }
             if (kind === 'lessons') {
                 requireCompleteTimedNotes();
                 const fillIssue = $('barFills')?.querySelector('[data-existing-fill][open] #fillIssue');
@@ -4363,7 +4504,7 @@ const Studio = (() => {
                 ? [...$('studioFields').querySelectorAll('textarea,input:not([type=checkbox])')]
                     .map((control,index) => [index,control.value]) : draft.recoveryControls || [];
             const controlLayout = activeEditor ?
-                ({lessons:'custom-phrases',rhythms:'rhythm-slots'}[kind] ?? draft.controlLayout) : draft.controlLayout;
+                ({lessons:'custom-phrases',rhythms:'rhythm-slots',techniques:'technique-notes'}[kind] ?? draft.controlLayout) : draft.controlLayout;
             return [recoveryId,{kind,resourceKind:draft.resourceKind,item,base,recoveryId,variation,part,area,chartBar,layoutDraft,pending,controls,controlLayout,
                 recoveredSongId:draft.recoveredSongId,recoveredSongBase:draft.recoveredSongBase}];
         }));
@@ -4408,7 +4549,7 @@ const Studio = (() => {
         }
         draw();
         // Positional input snapshots apply only to the layout that created them.
-        const layout = {lessons:'custom-phrases',rhythms:'rhythm-slots'}[draft.kind];
+        const layout = {lessons:'custom-phrases',rhythms:'rhythm-slots',techniques:'technique-notes'}[draft.kind];
         if (layout && draft.controlLayout !== layout) return;
         const inputs = $('studioFields').querySelectorAll('textarea,input:not([type=checkbox])');
         for (const [index,value] of controls) if (inputs[index]) inputs[index].value = value;
@@ -5251,7 +5392,15 @@ const Studio = (() => {
             if(state.phase==='running'){transport?.pause();state.phase='paused';controls();}
             const dialog=document.createElement('dialog');
             dialog.className='chart-reference-dialog';
-            dialog.innerHTML='<h2>'+esc(technique.name)+'</h2>'+[technique.description,technique.purpose,technique.instructions,technique.applicability,technique.reference].filter(Boolean).map(v=>'<p>'+esc(v)+'</p>').join('')+((technique.notes||[]).some(n=>n.finger||n.fingeringByRoot)?'<h3>Authored fingering</h3><p>'+esc((technique.notes||[]).map(n=>n.offset+': '+(n.finger||'–')+(n.fingeringByRoot?' '+JSON.stringify(n.fingeringByRoot):'')).join('; '))+'</p>':'')+'<button type="button">Return to passage</button>';
+            const fingering = technique.notes.filter(note => note.finger || fingerOverrides(note));
+            dialog.innerHTML = `<h2>${esc(technique.name)}</h2>
+                ${[technique.description,technique.purpose,technique.instructions,technique.applicability,technique.reference]
+                    .filter(Boolean).map(value=>'<p>'+esc(value)+'</p>').join('')}
+                ${fingering.length ? '<h3>Suggested fingering</h3><ul>'+fingering.map(note =>
+                    '<li>'+esc(techniqueOnset(note.offset)+' · '+techniqueNoteName(note.interval)+' (over C)'+
+                        (note.finger ? ' · Finger '+note.finger : '')+
+                        (fingerOverrides(note) ? ' · By chord root: '+fingerOverrides(note) : ''))+'</li>').join('')+'</ul>' : ''}
+                <button type="button">Return to passage</button>`;
             dialog.querySelector('button').onclick=()=>dialog.close();
             dialog.onclose=()=>dialog.remove();
             document.body.append(dialog);dialog.showModal();

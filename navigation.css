@@ -126,6 +126,19 @@ label > input:is([type=checkbox],[type=radio]) { width:auto; flex:none; margin:0
 }
 .practice-actions > label + button { margin-top:12px; }
 
+.technique-compatibility { margin-block:1rem; }
+.technique-compatibility fieldset {
+    display:grid; grid-template-columns:repeat(auto-fit,minmax(10rem,1fr)); gap:0 1rem;
+}
+.technique-compatibility fieldset label { margin:0; }
+.technique-notes { display:grid; gap:.75rem; margin-bottom:.75rem; }
+.technique-notes fieldset { min-width:0; }
+.technique-notes .studio-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.technique-notes details { margin-block:.5rem; }
+@media(min-width:720px) {
+    .technique-notes .studio-grid { grid-template-columns:repeat(4,minmax(0,1fr)); }
+}
+
 /* Lesson builder */
 #studioEditor .builder-tabs { margin-block: 0 12px; }
 #studioEditor .builder-tabs button,
