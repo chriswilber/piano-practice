@@ -2993,7 +2993,7 @@ const Studio = (() => {
             guide.hidden = false;
             ChordChart.prepareGuidance(chart,true);
             chart.bassWarnings = M.slashBassWarnings(chart.score);
-            guide.lastElementChild.innerHTML = ChordChart.guidance(chart,editor.chartBar);
+            guide.lastElementChild.innerHTML = ChordChart.guidance(chart,editor.chartBar,true,true,true);
             paintSelectedPedal();
         }
         editor.chartHints = hints;
@@ -3575,6 +3575,134 @@ const Studio = (() => {
         }
     }
 
+    function nearestStop(value,available) {
+        const index = available.findIndex(tick => tick >= value);
+        if (index < 0) return available.at(-1);
+        if (index === 0) return available[0];
+        const next = available[index], previous = available[index-1];
+        return value-previous <= next-value ? previous : next;
+    }
+
+    async function prepareScrubAudio() {
+        try {
+            ac ||= new (window.AudioContext || window.webkitAudioContext)();
+            if (ac.state !== 'running') await ac.resume();
+            return ac;
+        } catch {
+            return null;
+        }
+    }
+    function releaseScrubAudio(gesture,tick) {
+        gesture.voices = (gesture.voices || []).filter(voice => {
+            if (tick !== undefined && voice.from <= tick && tick < voice.to) return true;
+            voice.release?.();
+            return false;
+        });
+    }
+    async function soundScrubAudio(gesture,tick,score,pedal,isCurrent) {
+        try {
+            const context = await gesture.audio;
+            if (!context || !isCurrent() || gesture.tick !== tick) return;
+            gesture.instrument ||= PianoInstrument.prepare(context,() => {});
+            const instrument = await gesture.instrument;
+            if (!isCurrent() || gesture.tick !== tick) return;
+            gesture.notes ||= M.soundingHits(score);
+            const previous = gesture.audioTick;
+            gesture.audioTick = tick;
+            const from = previous ?? gesture.start;
+            const forward = tick >= from;
+            releaseScrubAudio(gesture,tick);
+            const attacks = gesture.notes.filter(hit => {
+                if (hit.tick === tick) return true;
+                if (forward) return hit.tick > from && hit.tick < tick || previous === undefined && hit.tick === from;
+                return false;
+            });
+            const at = context.currentTime+.01;
+            for (const hit of attacks) {
+                const end = pedal ? hit.soundEnd ?? hit.end : hit.end;
+                // A fast swipe may pass a complete note between pointer events.
+                const duration = Math.max(.04,(end-Math.max(tick,hit.tick))*score.secondsPerTick);
+                for (const pitch of hit.notes) {
+                    const release = instrument.note(pitch,at,at+duration,.06);
+                    if (end > tick) gesture.voices.push({from:hit.tick,to:end,release});
+                }
+            }
+        } catch {
+            // Inspection remains available if the instrument cannot start.
+        }
+    }
+
+    function bindPassagePlayhead(control, {stops, beat, move, finish}) {
+        let gesture;
+        const begin = () => ({start:control.valueAsNumber,audio:prepareScrubAudio()});
+        const end = () => {
+            if (!gesture) return;
+            releaseScrubAudio(gesture);
+            gesture = undefined;
+            finish?.();
+        };
+        control.onpointerdown = event => {
+            if (event.isPrimary && event.button === 0) gesture = begin();
+        };
+        control.oninput = () => {
+            const tick = gesture ? nearestStop(control.valueAsNumber,stops()) : control.valueAsNumber;
+            if (tick === undefined) return;
+            control.value = tick;
+            if (gesture?.tick === tick) return;
+            const current = gesture;
+            if (current) current.tick = tick;
+            move(tick,current,() => gesture === current && control.isConnected);
+        };
+        control.onpointerup = () => {
+            const current = gesture;
+            setTimeout(() => { if (gesture === current) end(); },0);
+        };
+        control.onchange = control.onpointercancel = control.onlostpointercapture = end;
+        control.onkeydown = event => {
+            const {key} = event;
+            if (!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End','PageUp','PageDown'].includes(key)) return;
+            event.preventDefault();
+            const available = stops();
+            const current = control.valueAsNumber;
+            let next;
+            if (key === 'Home') next = available[0];
+            else if (key === 'End') next = available.at(-1);
+            else if (key === 'PageUp' || key === 'PageDown')
+                next = nearestStop(current+(key === 'PageUp' ? beat() : -beat()),available);
+            else if (key === 'ArrowRight' || key === 'ArrowUp') next = available.find(tick => tick > current);
+            else next = available.findLast(tick => tick < current);
+            if (next === undefined || next === current) return;
+            control.value = next;
+            move(next);
+            finish?.();
+        };
+    }
+
+    function paintBarGuidance(node,tick,inspecting) {
+        let currentRow;
+        for (const row of node.querySelectorAll('[data-guidance-start]')) {
+            const active = Number(row.dataset.guidanceStart) <= tick && tick < Number(row.dataset.guidanceEnd);
+            row.classList.toggle('is-active',active);
+            if (active) currentRow = row;
+        }
+        for (const group of node.querySelectorAll('[data-from][data-to]'))
+            group.classList.toggle('is-active',Number(group.dataset.from) <= tick && tick < Number(group.dataset.to));
+        for (const button of node.querySelectorAll('[data-inspect-tick]')) {
+            const selected = String(inspecting && Number(button.dataset.inspectTick) === tick);
+            if (button.getAttribute('aria-pressed') !== selected) button.setAttribute('aria-pressed',selected);
+        }
+        return currentRow;
+    }
+
+    function bindBarGuidance(node,inspect,openTechnique) {
+        node.onclick = event => {
+            const ref = event.target.closest('[data-technique-ref]');
+            const timing = event.target.closest('[data-inspect-tick]');
+            if (ref && openTechnique) openTechnique(ref.dataset.techniqueRef);
+            else if (timing) inspect(Number(timing.dataset.inspectTick));
+        };
+    }
+
     function passageTimeline(id, playback = false) {
         return `<div id="${id}" role="group" aria-label="${playback ? 'Playback passage' : 'Preview passage'}">
             <div class="demo-range-labels">
@@ -3583,7 +3711,7 @@ const Studio = (() => {
             </div>
             <div class="demo-range">
                 <input type="range" data-demo-start aria-label="${playback ? 'Start bar' : 'Preview start'}" min="0" step="1" value="0">
-                ${playback ? '' : '<input type="range" data-demo-seek aria-label="Playback position" min="0" step="1" value="0">'}
+                <input type="range" data-demo-seek aria-label="Playback position" min="0" step="1" value="0">
                 <input type="range" data-demo-end aria-label="${playback ? 'End bar' : 'Preview end'}" min="0" step="1">
             </div>
             ${playback ? '' : `<div id="builderFineRange" role="group" aria-label="Fine adjustment within bars">
@@ -3681,8 +3809,6 @@ const Studio = (() => {
         let position = -count;
         let shownBar = editor.chartBar;
         let scrub;
-        let pointerControl;
-        let notes;
         loop.checked = Boolean(editor.demoLoop);
         demo.disabled = restart.disabled = seek.disabled = loop.disabled = false;
         const metre = chart.score.metre;
@@ -3707,7 +3833,8 @@ const Studio = (() => {
         };
         rangeStart.disabled = rangeEnd.disabled = false;
         rangeStart.min = rangeEnd.min = seek.min = visibleStart;
-        rangeStart.max = rangeEnd.max = seek.max = visibleEnd;
+        rangeStart.max = rangeEnd.max = visibleEnd;
+        seek.max = visibleEnd-1;
         syncRange();
         PianoInstrument.connectVolumes(panel);
 
@@ -3747,18 +3874,14 @@ const Studio = (() => {
             control.setAttribute('aria-valuetext',beat);
         }
 
-        function paintGuide(tick,index) {
+        function paintGuide(tick,index,inspecting = false) {
             if (!guide?.isConnected) return;
             if (shownBar !== index) {
                 shownBar = index;
-                guide.lastElementChild.innerHTML = ChordChart.guidance(chart,index);
+                guide.lastElementChild.innerHTML = ChordChart.guidance(chart,index,true,true,true);
                 if (index === editor.chartBar) paintSelectedPedal();
             }
-            for (const group of guide.querySelectorAll('[data-from][data-to]')) {
-                const from = Number(group.dataset.from);
-                const to = Number(group.dataset.to);
-                group.classList.toggle('is-sounding',tick >= from && tick < to);
-            }
+            paintBarGuidance(guide,tick,inspecting);
         }
 
         function clearHighlight() {
@@ -3773,7 +3896,6 @@ const Studio = (() => {
         }
 
         function stopScrub() {
-            if (scrub?.instrument) PianoInstrument.stop();
             scrub = undefined;
         }
 
@@ -3815,7 +3937,7 @@ const Studio = (() => {
             if (!chord && editor.demoRange) editor.demoRange.tick = tick;
             const index = Math.floor(tick/chart.score.metre.bar);
             const chartTop = followBuilderBar(chart,index);
-            paintGuide(tick,index);
+            paintGuide(tick,index,!live);
             if (chartTop !== undefined) keepBuilderChartPosition(chartTop);
             for (const segment of chart.measures[index].segments) {
                 if (tick >= segment.from && tick < segment.to)
@@ -3881,24 +4003,19 @@ const Studio = (() => {
         stop.onclick = () => reset(undefined,true);
         restart.onclick = () => { reset(undefined,true); play(); };
         function sliderStops(control) {
-            const min = control === rangeStart ? visibleStart : control === rangeEnd ? from+1 : from;
-            const max = control === rangeEnd ? visibleEnd : to-1;
+            const min = control === rangeEnd ? from+1 : visibleStart;
+            const max = control === rangeEnd ? visibleEnd : control === seek ? visibleEnd-1 : to-1;
             const available = (control === seek ? stops : barStops).filter(tick => tick >= min && tick <= max);
-            if (control === seek && available[0] !== from) available.unshift(from);
+            if (control === seek && !available.includes(from)) {
+                available.push(from);
+                available.sort((a,b) => a-b);
+            }
             return available;
-        }
-
-        function nearestStop(value,available) {
-            const index = available.findIndex(tick => tick >= value);
-            if (index < 0) return available.at(-1);
-            if (index === 0) return available[0];
-            const next = available[index], previous = available[index-1];
-            return value-previous <= next-value ? previous : next;
         }
 
         function updateScrub(control, fineEndpoint) {
             const raw = fineEndpoint ? fineEndpoint.stops[fineEndpoint.control.valueAsNumber] : control.valueAsNumber;
-            const snap = !fineEndpoint && (control !== seek || control === pointerControl);
+            const snap = !fineEndpoint && control !== seek;
             const value = snap ? nearestStop(raw,sliderStops(control)) : raw;
             if (value === undefined) {
                 syncRange();
@@ -3918,37 +4035,15 @@ const Studio = (() => {
                 syncRange(fineEndpoint);
             }
             const next = control === seek ? value : control === rangeStart && atStart ? from : absolute;
-            seek.value = Math.max(from,Math.min(to-1,next));
-            position = Number(seek.value)-from;
+            seek.value = control === seek ? next : Math.max(from,Math.min(to-1,next));
+            const playheadTick = Number(seek.value);
+            position = playheadTick >= from && playheadTick < to ? playheadTick-from : -count;
             const offset = Number(seek.value);
             paint(offset);
-            if (control === seek && scrub.resume && ac) void soundScrub(offset,scrub);
-        }
-
-        async function soundScrub(tick,gesture) {
-            notes ||= M.soundingHits(chart.score);
-            const pitches = [...new Set(notes.filter(hit => hit.tick <= tick && tick < (hit.soundEnd ?? hit.end))
-                .flatMap(hit => hit.notes))].sort((a,b) => a-b);
-            const signature = pitches.join(',');
-            if (gesture.signature === signature) return;
-            gesture.signature = signature;
-            gesture.pitches = pitches;
-            PianoInstrument.stop();
-            if (!pitches.length) return;
-            gesture.instrument ||= PianoInstrument.prepare(ac,() => {});
-            try {
-                const instrument = await gesture.instrument;
-                if (scrub !== gesture || gesture.pitches !== pitches || !panel.isConnected) return;
-                const at = ac.currentTime+.01;
-                for (const pitch of pitches) instrument.note(pitch,at,at+.10,.06);
-            } catch {
-                // The guide can still track the playhead if audio is unavailable.
-            }
         }
 
         function finishScrub(control) {
             if (!scrub) return;
-            pointerControl = undefined;
             const {resume} = scrub;
             stopScrub();
             paint(Number(seek.value));
@@ -3956,7 +4051,7 @@ const Studio = (() => {
             stop.disabled = pause.disabled = false;
             pause.textContent = 'Resume';
             if (control !== seek && !resume && position === 0) position = -count;
-            if (resume) play(false);
+            if (resume && Number(seek.value) >= from && Number(seek.value) < to) play(false);
         }
 
         for (const endpoint of fineEndpoints) {
@@ -3966,9 +4061,21 @@ const Studio = (() => {
             control.onchange = control.onpointercancel = () => finishScrub(handle);
         }
 
-        for (const control of [seek,rangeStart,rangeEnd]) {
-            control.onpointerdown = () => { pointerControl = control; };
-            control.onpointerup = control.onlostpointercapture = () => { pointerControl = undefined; };
+        bindPassagePlayhead(seek,{
+            stops:() => sliderStops(seek),beat:() => metre.beat,
+            move(tick,gesture,isCurrent) {
+                updateScrub(seek);
+                if (gesture) void soundScrubAudio(gesture,tick,chart.score,true,isCurrent);
+                else finishScrub(seek);
+            },
+            finish:() => finishScrub(seek)
+        });
+        if (guide) bindBarGuidance(guide,tick => {
+            seek.value = tick;
+            updateScrub(seek);
+            finishScrub(seek);
+        });
+        for (const control of [rangeStart,rangeEnd]) {
             control.oninput = () => updateScrub(control);
             control.onchange = () => {
                 if (!scrub) updateScrub(control);
@@ -3976,20 +4083,18 @@ const Studio = (() => {
             };
             control.onpointercancel = () => {
                 if (scrub) control.onchange();
-                pointerControl = undefined;
             };
             control.onkeydown = event => {
                 const key = event.key;
                 if (!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End','PageUp','PageDown'].includes(key)) return;
                 event.preventDefault();
-                pointerControl = undefined;
                 const available = sliderStops(control);
                 const current = control.valueAsNumber;
                 let next;
                 if (key === 'Home') next = available[0];
                 else if (key === 'End') next = available.at(-1);
                 else if (key === 'PageUp' || key === 'PageDown')
-                    next = nearestStop(current+(key === 'PageUp' ? 1 : -1)*(control === seek ? metre.beat : metre.bar),available);
+                    next = nearestStop(current+(key === 'PageUp' ? 1 : -1)*metre.bar,available);
                 else if (key === 'ArrowRight' || key === 'ArrowUp') next = available.find(tick => tick > current);
                 else next = available.findLast(tick => tick < current);
                 if (next === undefined || next === current) return;
@@ -5194,6 +5299,7 @@ const Studio = (() => {
         const timeline = $('practiceTimeline');
         const rangeStart = timeline?.querySelector('[data-demo-start]');
         const rangeEnd = timeline?.querySelector('[data-demo-end]');
+        const playhead = timeline?.querySelector('[data-demo-seek]');
         const guidanceNode = $('studioGuidance'), status = $('studioPosition');
         const guidanceDetails = $('studioGuideDetails');
         const keyboardPanel = $('studioKeyboardPanel');
@@ -5233,7 +5339,7 @@ const Studio = (() => {
             });
         }
 
-        let inspectionOnsets;
+        let inspectionOnsets, playheadStops;
         function inspectionSlots(beatStart) {
             const end = beatStart+score.metre.beat;
             return [beatStart,...(inspectionOnsets.get(beatStart) || []),end];
@@ -5305,6 +5411,9 @@ const Studio = (() => {
             const local = tick-offset;
             const sounding = !done && !countIn && state.phase !== 'stopped' && slice;
             paintKeyboard(inspecting ? score : sounding || score,inspecting ? tick : sounding ? local : -1,prefs.pedal !== false,!inspecting || prefs.pedal !== false);
+            playhead.value = Math.floor(tick);
+            const label = 'Bar '+(barIndex+1)+' · Beat '+M.onsetLabel(Math.floor(within),score.metre);
+            if (playhead.getAttribute('aria-valuetext') !== label) playhead.setAttribute('aria-valuetext',label);
             if (!showGuidance()) return;
             if (guidanceBar !== barIndex) {
                 guidanceBar = barIndex;
@@ -5312,12 +5421,7 @@ const Studio = (() => {
                 if (!chart.measures[0].groups) ChordChart.prepareGuidance(chart);
                 guidanceNode.innerHTML = ChordChart.guidance(chart,barIndex,prefs.pedal !== false,false,true);
             }
-            let currentRow;
-            guidanceNode.querySelectorAll('[data-guidance-start]').forEach(row => {
-                const current = !countIn && Number(row.dataset.guidanceStart) <= tick && tick < Number(row.dataset.guidanceEnd);
-                row.classList.toggle('is-active',current);
-                if (current) currentRow = row;
-            });
+            const currentRow = paintBarGuidance(guidanceNode,countIn ? -1 : tick,inspecting);
             if (currentRow !== activeGuidanceRow) {
                 activeGuidanceRow = currentRow;
                 if (currentRow) {
@@ -5327,12 +5431,7 @@ const Studio = (() => {
                     else if (row.bottom > viewport.bottom) guidanceNode.scrollTop += Math.min(row.top-viewport.top,row.bottom-viewport.bottom);
                 }
             }
-            guidanceNode.querySelectorAll('[data-from]').forEach(group => group.classList.toggle(
-                'is-active',!countIn && Number(group.dataset.from) <= tick && tick < Number(group.dataset.to)));
-            guidanceNode.querySelectorAll('[data-inspect-tick]').forEach(button => {
-                const selected = String(inspecting && Number(button.dataset.inspectTick) === tick);
-                if (button.getAttribute('aria-pressed') !== selected) button.setAttribute('aria-pressed',selected);
-            });
+
         }
 
         function applyDisplay() {
@@ -5380,6 +5479,9 @@ const Studio = (() => {
                     ...score.harmonies.map(harmony => harmony.start),
                     ...(score.pedal || []).map(cue => cue.tick)
                 ]);
+                playhead.max = Math.max(0,score.ticks-1);
+                for (let tick = 0; tick < score.ticks; tick += beat) onsets.add(tick);
+                playheadStops = [...onsets].filter(tick => tick >= 0 && tick < score.ticks).sort((a,b) => a-b);
                 inspectionOnsets = new Map();
                 for (const tick of [...onsets].sort((left,right) => left-right)) {
                     const beatStart = Math.floor(tick/beat)*beat;
@@ -5449,54 +5551,6 @@ const Studio = (() => {
             const slots = inspectionSlots(measure.start+Math.floor(within/beat)*beat);
             return slots.findLast(tick => tick <= position);
         }
-        async function prepareSwipeAudio() {
-            try {
-                ac ||= new (window.AudioContext || window.webkitAudioContext)();
-                if (ac.state !== 'running') await ac.resume();
-                return ac;
-            } catch {
-                return null;
-            }
-        }
-        function releaseSwipe(gesture,tick) {
-            gesture.voices = (gesture.voices || []).filter(voice => {
-                if (tick !== undefined && voice.from <= tick && tick < voice.to) return true;
-                voice.release?.();
-                return false;
-            });
-        }
-        async function soundSwipe(gesture,tick) {
-            try {
-                const context = await gesture.audio;
-                if (!context || drag !== gesture || gesture.tick !== tick || !host.isConnected) return;
-                gesture.instrument ||= PianoInstrument.prepare(context,() => {});
-                const instrument = await gesture.instrument;
-                if (drag !== gesture || gesture.tick !== tick || !host.isConnected) return;
-                gesture.notes ||= M.soundingHits(score);
-                const previous = gesture.audioTick;
-                gesture.audioTick = tick;
-                const from = previous ?? chartTickAt(gesture.anchor,gesture.x);
-                const forward = tick >= from;
-                releaseSwipe(gesture,tick);
-                const attacks = gesture.notes.filter(hit => {
-                    if (hit.tick === tick) return true;
-                    if (forward) return hit.tick > from && hit.tick < tick || previous === undefined && hit.tick === from;
-                    return false;
-                });
-                const at = context.currentTime+.01;
-                for (const hit of attacks) {
-                    const end = prefs.pedal !== false ? hit.soundEnd ?? hit.end : hit.end;
-                    // A fast swipe may pass a complete note between pointer events.
-                    const duration = Math.max(.04,(end-Math.max(tick,hit.tick))*score.secondsPerTick);
-                    for (const pitch of hit.notes) {
-                        const release = instrument.note(pitch,at,at+duration,.06);
-                        if (end > tick) gesture.voices.push({from:hit.tick,to:end,release});
-                    }
-                }
-            } catch {
-                // Inspection remains available if the instrument cannot start.
-            }
-        }
         function chartBarAt(event) {
             const bar = document.elementFromPoint(event.clientX,event.clientY)?.closest('[data-chart-bar]');
             return bar && chartNode.contains(bar) ? Number(bar.dataset.chartBar) : undefined;
@@ -5509,7 +5563,7 @@ const Studio = (() => {
             gesture.tick = tick;
             selectionLine ??= chartLines.indexOf(activeBar.parentElement);
             inspectTick(tick,true);
-            void soundSwipe(gesture,tick);
+            void soundScrubAudio(gesture,tick,score,prefs.pedal !== false,() => drag === gesture && host.isConnected);
         }
         function openTechnique(id) {
             const technique=M.get(item.techniqueDefinitions || current().techniques || [],id);
@@ -5532,6 +5586,15 @@ const Studio = (() => {
             document.body.append(dialog);dialog.showModal();
         }
         if (chartNode) {
+            bindPassagePlayhead(playhead,{
+                stops:() => playheadStops,beat:() => score.metre.beat,
+                move(tick,gesture,isCurrent) {
+                    if (!canSelect()) return;
+                    const next = nearestStop(tick,playheadStops);
+                    inspectTick(next);
+                    if (gesture) void soundScrubAudio(gesture,next,score,prefs.pedal !== false,isCurrent);
+                }
+            });
             timeline.oninput = event => {
                 if (!canSelect()) return;
                 if (event.target === rangeStart)
@@ -5549,7 +5612,7 @@ const Studio = (() => {
                     event.target.closest('[data-technique-ref]')) return;
                 event.preventDefault();
                 const anchor = Number(bar.dataset.chartBar);
-                drag = {pointer:event.pointerId,anchor,x:event.clientX,y:event.clientY,audio:prepareSwipeAudio()};
+                drag = {pointer:event.pointerId,anchor,x:event.clientX,y:event.clientY,start:chartTickAt(anchor,event.clientX),audio:prepareScrubAudio()};
                 chartNode.setPointerCapture(event.pointerId);
             };
             chartNode.onpointermove = event => {
@@ -5560,7 +5623,7 @@ const Studio = (() => {
             chartNode.onpointerup = event => {
                 if (drag?.pointer !== event.pointerId) return;
                 const {anchor,x,tick} = drag;
-                releaseSwipe(drag);
+                releaseScrubAudio(drag);
                 drag = undefined;
                 if (tick === undefined) inspectTick(chartTickAt(anchor,x));
                 else {
@@ -5570,7 +5633,7 @@ const Studio = (() => {
             };
             chartNode.onlostpointercapture = () => {
                 if (!drag) return;
-                releaseSwipe(drag);
+                releaseScrubAudio(drag);
                 drag = undefined;
             };
             chartNode.onkeydown = event => {
@@ -5585,12 +5648,7 @@ const Studio = (() => {
                 }
             };
         }
-        if (guidanceNode) guidanceNode.onclick = event => {
-            const ref = event.target.closest('[data-technique-ref]');
-            const timing = event.target.closest('[data-inspect-tick]');
-            if (ref) openTechnique(ref.dataset.techniqueRef);
-            else if (timing) inspectTick(Number(timing.dataset.inspectTick));
-        };
+        if (guidanceNode) bindBarGuidance(guidanceNode,inspectTick,openTechnique);
         if (!previewState && state.result.position > 0) {
             position = state.result.position;
             state.phase = 'paused';

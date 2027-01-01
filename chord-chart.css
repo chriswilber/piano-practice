@@ -239,15 +239,10 @@
 #builderBarPanes .studio-grid > *, #builderBarPanes fieldset { min-width: 0; }
 #builderGuidePane .chart-guidance { overflow-x: auto; }
 #builderGuidePane .chart-guidance th:first-child { min-width: 3.1em; }
-#builderBarPanes [aria-pressed="true"], #builderGuidance .is-selected {
+#builderBarPanes [aria-pressed="true"]:not(.chart-inspect), #builderGuidance .is-selected {
     outline: 2px solid currentColor;
     outline-offset: -2px;
     border-radius: .3rem;
-}
-#builderGuidance .is-sounding {
-    background: #f2cb72;
-    color: #242013;
-    border-radius: .25rem;
 }
 @media (max-width: 690px) {
     #builderBarPanes { grid-template-columns: minmax(0, 1fr); }
@@ -282,7 +277,7 @@
 }
 #studioChart, #studioGuideDetails { overflow-anchor:none; }
 
-#studioPlayer .chart-inspect {
+:is(#studioPlayer, #builderGuidance) .chart-inspect {
     margin:0;
     padding:0 .2em;
     min-width:1.25em;
@@ -293,8 +288,8 @@
     text-decoration:underline dotted;
     text-underline-offset:.15em;
 }
-#studioPlayer .chart-text-labels .chart-inspect { position:absolute; }
-#studioPlayer .chart-inspect[aria-pressed="true"] {
+:is(#studioPlayer, #builderGuidance) .chart-text-labels .chart-inspect { position:absolute; }
+:is(#studioPlayer, #builderGuidance) .chart-inspect[aria-pressed="true"] {
     background:#d5e9ff;
     color:#174779;
     outline:1px solid #3785db;
