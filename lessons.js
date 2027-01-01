@@ -3649,31 +3649,19 @@ const Studio = (() => {
             const row = bar.closest('.chart-line');
             const {top,bottom} = bar.getBoundingClientRect();
             const middle = (top+bottom)/2;
-            const targets = [...row.querySelectorAll('[data-chart-bar]')].flatMap(node => {
+            return [...row.querySelectorAll('[data-chart-bar]')].flatMap(node => {
                 const rect = node.getBoundingClientRect();
                 return rect.width && middle >= rect.top && middle < rect.bottom ?
                     [{index:Number(node.dataset.chartBar),left:rect.left,right:rect.right}] : [];
             });
-            return {top,bottom,targets};
         }
 
-        function barUnderPointer(event,gesture) {
-            const {clientX:x,clientY:y} = event;
-            const {lane} = gesture;
-            if (y < lane.top-12 || y > lane.bottom+24) {
-                const hit = document.elementFromPoint(x,y)?.closest('[data-chart-bar]');
-                if (hit && host.contains(hit)) gesture.lane = chartLane(hit);
-            }
-            // Outside a bar, project onto the matching column of the current visual row.
-            // If neither edge contains the pointer, keep the last inspected position.
-            const target = gesture.lane.targets.find(({left,right}) => x >= left && x < right);
-            return target && host.querySelector(`[data-chart-bar="${target.index}"]`);
-        }
-
-        function update(event,gesture) {
-            const bar = barUnderPointer(event,gesture);
+        function update(x,gesture) {
+            // Scrubbing follows horizontal movement across the visual row where it started.
+            const target = gesture.lane.find(({left,right}) => x >= left && x < right);
+            const bar = target && host.querySelector(`[data-chart-bar="${target.index}"]`);
             if (!bar) return;
-            const tick = tickAt(bar,event.clientX);
+            const tick = tickAt(bar,x);
             if (gesture.tick === tick) return;
             gesture.tick = tick;
             move(tick,gesture,() => drag === gesture && host.isConnected);
@@ -3704,7 +3692,7 @@ const Studio = (() => {
                 drag.scrubbing = suppressClick = true;
                 host.setPointerCapture(event.pointerId);
             }
-            update(event,drag);
+            update(event.clientX,drag);
         };
         host.onpointerup = event => {
             if (drag?.pointer !== event.pointerId) return;

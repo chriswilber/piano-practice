@@ -358,7 +358,6 @@ async function run() {
         await page.mouse.up();
         assert.equal(await editableBar.getAttribute('data-inspected-onset'),'3');
         assert.equal(await editRange.locator('[data-demo-range-summary]').textContent(),'Bars 1–2');
-        assert.equal(await editRange.locator('[data-demo-range-summary]').textContent(),'Bars 1–2');
         await editPlayhead.press('Home');
         await fineStart.press('ArrowRight');
         assert.doesNotMatch(await fineStart.getAttribute('aria-valuetext'),/la|li/);
@@ -1179,6 +1178,18 @@ async function run() {
         assert.deepEqual(await practiceGeometry(),initialGeometry);
         assert.deepEqual(await visibleLineIndices(),[1,2,3,4]);
         assert.equal(await chartLines.nth(2).locator('[aria-current=true]').count(),1);
+        const startRowBar = await nextLine.boundingBox();
+        const lowerRowBar = await chartLines.nth(3).locator('[data-chart-bar]').first().boundingBox();
+        const scrubX = startRowBar.x+startRowBar.width*.65;
+        await page.mouse.move(startRowBar.x+startRowBar.width*.1,startRowBar.y+12);
+        await page.mouse.down();
+        await page.mouse.move(scrubX,startRowBar.y+12);
+        const onsetBeforeDrift = await nextLine.getAttribute('data-inspected-onset');
+        assert(onsetBeforeDrift);
+        await page.mouse.move(scrubX,lowerRowBar.y+12);
+        await page.mouse.up();
+        assert.equal(await nextLine.getAttribute('data-inspected-onset'),onsetBeforeDrift);
+        assert.equal(await chartLines.nth(3).locator('[aria-current=true]').count(),0);
         assert.equal(await chartNode.locator('[data-in-passage]').count(),await bars.count());
         await settings.locator('summary').click();
         await fullChart.check();
