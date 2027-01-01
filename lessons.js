@@ -541,9 +541,13 @@ const Studio = (() => {
             return M.estimate(lesson.stages.map(stage => ({stage,lesson,rhythms:current().rhythms})),current().allowances);
         });
         const tab = editor.area || 'music';
-        return `<div class="row builder-tabs" aria-label="Lesson builder areas">${['Music','Presentation','Practice'].map(name =>
+        return `<div class="studio-grid">
+            ${input('name','Lesson name',item.name)}
+            ${variation && item.type !== 'unstructured' ? `<label>Arrangement <select id="builderArrangement">${options(
+                item.variations.map((choice,i) => [i,choice.name]),editor.variation)}</select></label>` : ''}
+            </div>
+            <div class="row builder-tabs" aria-label="Lesson builder areas">${['Music','Presentation','Practice'].map(name =>
             `<button data-action="builder-area:${name.toLowerCase()}" aria-pressed="${tab === name.toLowerCase()}" class="${tab === name.toLowerCase() ? '' : 'alt'}">${name}</button>`).join('')}</div>
-            <div class="studio-grid">${input('name','Lesson name',item.name)}</div>
             ${tab === 'music' && item.type !== 'unstructured' ? `
                 <button type="button" class="alt" data-action="builder-help" aria-haspopup="dialog">Which tool should I use?</button>
                 <dialog id="builderHelp" class="chart-reference-dialog" aria-labelledby="builderHelpTitle">
@@ -571,10 +575,9 @@ const Studio = (() => {
             ${input('octave','Default right-hand octave',item.octave,'number','min="0" max="8"')}
             ${input('bassOctave','Left-hand root octave',item.bassOctave,'number','min="0" max="6"')}
             </div>
-            </details><div ${tab === 'music' ? '' : 'hidden'}><details><summary>Arrangements</summary>
-            <div class="row">${item.variations.map((choice,i) => button(choice.name,'variation:' + i,i !== editor.variation)).join('')}
-            ${button('Add variation','add-variation',true)}
-            ${variation ? button('Duplicate variation','copy-variation',true) : ''}</div>
+            </details><div ${tab === 'music' ? '' : 'hidden'}><details><summary>Manage arrangements</summary>
+            <div class="row">${button('Add arrangement','add-variation',true)}
+            ${variation ? button('Duplicate arrangement','copy-variation',true) : ''}</div>
             </details></div>`}
             ${item.type === 'unstructured' ? '</details>' : ''}
             ${item.type !== 'unstructured' && variation && tab !== 'practice' ? variationForm(item,variation,part) : ''}
@@ -596,8 +599,6 @@ const Studio = (() => {
     function variationForm(item, variation, part) {
         const presentation = editor.area === 'presentation';
         return `<article id="variationForm">
-            ${item.variations.length > 1 ? `<label>Arrangement <select id="builderArrangement">${options(
-                item.variations.map((choice,i) => [i,choice.name]),editor.variation)}</select></label>` : ''}
             ${presentation ? '' : arrangementSettings(variation)}
             <div id="builderSectionControls">${builderSectionControls(variation,part,presentation)}</div>
             <div id="editorChart">

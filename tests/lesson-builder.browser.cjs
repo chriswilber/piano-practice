@@ -55,6 +55,8 @@ async function run() {
             const hintChord = hintLesson.variations[0].sections[0].events[1];
             hintChord.voicing = {rh:[55,59,64]};
             hintChord.chord = {root:'E',quality:'m'};
+            hintLesson.variations.push({...Music.copy(hintLesson.variations[0]),id:'hint-level-2',name:'Level 2'});
+            hintLesson.variations[1].sections[0].chartHints = [{id:'level-2-only',offset:0,text:'Level 2 cue'}];
             bundle.lessons.push(template,placements,inspection,hintLesson);
             const music = ContentLibrary.merge(data.music,ContentLibrary.inspect(bundle,data.music),false);
             const history = [{id:'past-practice',sections:[{duration:10}],sectionAudio:['data:audio/wav;base64,UklGRg=='],
@@ -83,7 +85,18 @@ async function run() {
         assert.deepEqual(await stored(),stateBefore,'opening and saving stored lessons must preserve the full snapshot');
 
         await open('Chart hint fixture');
+        const arrangement = page.getByRole('combobox',{name:'Arrangement',exact:true});
+        assert.equal(await arrangement.inputValue(),'0');
         await action('builder-area:presentation').click();
+        assert.equal(await arrangement.inputValue(),'0');
+        await arrangement.selectOption('1');
+        assert.equal(await action('builder-area:presentation').getAttribute('aria-pressed'),'true');
+        await page.locator('#editorChartBody .chart-hint').filter({hasText:'Level 2 cue'}).waitFor();
+        await action('builder-area:music').click();
+        assert.equal(await arrangement.inputValue(),'1');
+        await action('builder-area:presentation').click();
+        await arrangement.selectOption('0');
+        assert.equal(await page.locator('#editorChartBody .chart-hint').filter({hasText:'Level 2 cue'}).count(),0);
         const hintBar = page.locator('#editorChartBody [data-chart-bar="1"]');
         await hintBar.click();
         const inversion = page.locator('.chart-hint-editor').filter({has:page.getByRole('button',{name:'Approve hint',exact:true})});
@@ -110,6 +123,7 @@ async function run() {
         await page.evaluate(initial => commitData(initial),stateBefore);
 
         await open('Test fill and held bass');
+        assert.equal(await arrangement.locator('option').count(),1,'the current arrangement is named even when there is only one');
         const addBarChord = page.locator('#barAddChord');
         await addBarChord.locator('summary').click();
         const beat = addBarChord.getByRole('textbox',{name:'Starts at'});
