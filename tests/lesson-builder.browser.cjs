@@ -108,8 +108,16 @@ async function run() {
         const labels = ['Add arrangement','Duplicate arrangement','Delete arrangement'];
         const selectedName = () => songArrangement.locator('option:checked').textContent();
         assert(await songArrangement.isVisible());
-        for (const label of labels) assert(await arrangementActions.getByRole('button',{name:label,exact:true}).isVisible());
-        await action('builder-area:presentation').click();
+        for (const label of labels) {
+            const control = arrangementActions.getByRole('button',{name:label,exact:true});
+            assert(await control.isVisible());
+            assert.equal(await control.textContent(),label.split(' ')[0]);
+        }
+        await page.getByRole('tab',{name:'Music',exact:true}).press('ArrowRight');
+        const presentationTab = page.getByRole('tab',{name:'Presentation',exact:true});
+        assert.equal(await presentationTab.getAttribute('aria-selected'),'true');
+        assert.equal(await presentationTab.evaluate(tab => tab === document.activeElement),true);
+        assert(await page.getByRole('tabpanel',{name:'Presentation',exact:true}).isVisible());
         assert(await songArrangement.isVisible());
         for (const label of labels) assert(await arrangementActions.getByRole('button',{name:label,exact:true}).isVisible());
         assert.equal(await page.getByText('Manage arrangements',{exact:true}).count(),0);
@@ -125,7 +133,7 @@ async function run() {
         assert.equal(await songArrangement.locator('option').count(),count);
         await arrangementActions.getByRole('button',{name:'Add arrangement'}).click();
         assert.equal(await songArrangement.locator('option').count(),count+1);
-        assert.equal(await action('builder-area:presentation').getAttribute('aria-pressed'),'true');
+        assert.equal(await action('builder-area:presentation').getAttribute('aria-selected'),'true');
         await action('cancel').click();
         await page.getByRole('heading',{name:'Practice stages',exact:true}).waitFor();
         assert.equal(await page.locator('#lessonSong').inputValue(),linkedSong.id);
@@ -138,7 +146,7 @@ async function run() {
         await action('builder-area:presentation').click();
         assert.equal(await arrangement.inputValue(),'0');
         await arrangement.selectOption('1');
-        assert.equal(await action('builder-area:presentation').getAttribute('aria-pressed'),'true');
+        assert.equal(await action('builder-area:presentation').getAttribute('aria-selected'),'true');
         await page.locator('#editorChartBody .chart-hint').filter({hasText:'Level 2 cue'}).waitFor();
         await action('builder-area:music').click();
         assert.equal(await arrangement.inputValue(),'1');

@@ -144,8 +144,19 @@ label > input:is([type=checkbox],[type=radio]) { width:auto; flex:none; margin:0
 .builder-arrangement > label { margin:12px 0 4px; line-height:1.25; }
 .builder-arrangement > label > select { display:block; margin-top:4px; min-height:44px; }
 .builder-arrangement > .row { margin:8px 0 4px; }
-#studioEditor .builder-tabs { margin-block: 0 12px; }
-#studioEditor .builder-tabs button,
+.builder-arrangement [data-action="remove-variation"] { margin-inline-start:auto; }
+.builder-tabs { display:flex; flex-wrap:wrap; gap:4px; margin-top:12px; padding-left:8px; }
+.builder-tabs [role="tab"] {
+    position:relative; margin:0 0 -1px; min-height:44px; padding:7px clamp(10px,2vw,18px);
+    border:1px solid #acbab2; border-radius:9px 9px 0 0; background:#e3e9e3; color:#20332e;
+}
+.builder-tabs [aria-selected="true"] { background:#fdfdfc; border-bottom-color:#fdfdfc; font-weight:600; }
+#builder-panel {
+    background:#fdfdfc; border:1px solid #acbab2; border-radius:9px;
+    padding:clamp(10px,2vw,20px);
+}
+#builder-panel > #variationForm { margin:0; padding:0; border:0; background:transparent; }
+#builder-panel > details { margin-block:12px; }
 #studioEditor #variationForm button,
 #editorChartBody [data-chart-bar] { min-height: 44px; }
 .bar-add-label { display: flex; align-items: center; gap: .5rem; }

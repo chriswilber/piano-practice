@@ -708,15 +708,21 @@ const Studio = (() => {
                 ${variation ? `<label>Arrangement <select id="builderArrangement">${options(
                     item.variations.map((choice,i) => [i,choice.name]),editor.variation)}</select></label>` : ''}
                 <div class="row" role="group" aria-label="Arrangement actions">
-                    ${button('Add arrangement','add-variation',true)}
-                    ${variation ? `${button('Duplicate arrangement','copy-variation',true)}
-                        <button type="button" class="alt" data-action="remove-variation"
-                            ${item.variations.length < 2 ? 'disabled' : ''}>Delete arrangement</button>` : ''}
+                    <button type="button" class="alt" data-action="add-variation" aria-label="Add arrangement">Add</button>
+                    ${variation ? `<button type="button" class="alt" data-action="copy-variation" aria-label="Duplicate arrangement">Duplicate</button>
+                        <button type="button" class="alt" data-action="remove-variation" aria-label="Delete arrangement"
+                            ${item.variations.length < 2 ? 'disabled' : ''}>Delete</button>` : ''}
                 </div>
             </div>` : ''}
             </div>
-            <div class="row builder-tabs" aria-label="Lesson builder areas">${(song ? ['Music','Presentation'] : ['Music','Presentation','Practice']).map(name =>
-            `<button data-action="builder-area:${name.toLowerCase()}" aria-pressed="${tab === name.toLowerCase()}" class="${tab === name.toLowerCase() ? '' : 'alt'}">${name}</button>`).join('')}</div>
+            <div class="builder-tabs" role="tablist" aria-label="${song ? 'Arrangement editor' : 'Lesson builder'}">
+                ${(song ? ['Music','Presentation'] : ['Music','Presentation','Practice']).map(name => {
+                    const area = name.toLowerCase();
+                    return `<button type="button" role="tab" id="builder-tab-${area}" data-action="builder-area:${area}"
+                        aria-controls="builder-panel" aria-selected="${tab === area}" tabindex="${tab === area ? 0 : -1}">${name}</button>`;
+                }).join('')}
+            </div>
+            <div id="builder-panel" role="tabpanel" aria-labelledby="builder-tab-${tab}" tabindex="0">
             <details id="lessonSettings" ${item.type === 'unstructured' ? 'open' : ''} ${tab !== 'music' ? 'hidden' : ''}><summary>${song ? 'Song settings' : 'Lesson settings'}</summary>
             ${song ? '' : `<div class="studio-grid">${sel('type','Lesson type',Object.entries(typeNames),item.type,true)}</div>`}
             ${(song ? [['description','Description'],['category','Category'],['reference','Reference']] : descriptionFields).map(([key,title]) => ['category','reference'].includes(key) ? input(key,title,item[key]) : area(key,title,item[key])).join('')}
@@ -740,7 +746,8 @@ const Studio = (() => {
             <h3>Default practice stages</h3><p id="studioEstimate">${esc(estimate)}</p>
             ${stageList(item,item.stages)}
             ${button('Add practice stage','add-stage')}
-            <div id="studioPreview"></div></div>`}`;
+            <div id="studioPreview"></div></div>`}
+            </div>`;
     }
 
     function variationForm(item, variation, part) {
@@ -2418,6 +2425,16 @@ const Studio = (() => {
                 !event.relatedTarget.matches('[data-action="event-insert"]')) closeChordChoices(picker);
         };
         host.onkeydown = event => {
+            if (event.target.matches('.builder-tabs [role="tab"]') &&
+                ['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) {
+                event.preventDefault();
+                const tabs = [...event.target.parentElement.children];
+                const index = tabs.indexOf(event.target);
+                const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length-1 :
+                    (index + (event.key === 'ArrowLeft' ? -1 : 1) + tabs.length) % tabs.length;
+                tabs[next].click();
+                return;
+            }
             if (chordPickerKey(event)) return;
             if (event.key === 'Enter' && event.target.matches('[data-chord-onset], [data-hint-field="position"]')) {
                 event.preventDefault();
@@ -3984,7 +4001,14 @@ const Studio = (() => {
             return openEditor('songs',M.copy(song));
         }
         if (command === 'builder-help') return $('builderHelp').showModal();
-        if (command === 'builder-area') { editor.area = first; return draw(); }
+        if (command === 'builder-area') {
+            if ((editor.area || 'music') !== first) {
+                editor.area = first;
+                draw();
+            }
+            $('builder-tab-'+first)?.focus({preventScroll:true});
+            return;
+        }
         if (command === 'builder-bar') {
             if (first === 'select') {
                 editor.pauseBuilderDemo?.();
