@@ -280,21 +280,6 @@
     box-shadow:inset 0 -3px #245c4c;
     pointer-events:none;
 }
-#studioPlayer .practice-range-edge {
-    position:absolute;
-    z-index:1;
-    bottom:0;
-    margin:0;
-    padding:0;
-    width:26px;
-    height:26px;
-    border-radius:6px;
-    touch-action:none;
-    line-height:1;
-}
-.practice-range-edge[data-range-edge="start"] { left:0; }
-.practice-range-edge[data-range-edge="end"] { right:0; }
-
 #studioChart, #studioGuideDetails { overflow-anchor:none; }
 
 #studioPlayer .chart-inspect {

@@ -34,6 +34,7 @@ const Studio = (() => {
     }
     function leaveEditors() {
         if ((editing() || contexts.length) && !confirm('Discard all open unsaved drafts? Saved resources will remain.')) return false;
+        if ($('studioSongPlayback')) stopTransport();
         contexts.length = 0; editor = undefined; return true;
     }
     function back() {
@@ -246,7 +247,7 @@ const Studio = (() => {
                 <div class="library-copy"><h3>${esc(item.name)}${item.archived ? ' · archived' : ''}</h3>
                 <p>${esc(kind === 'lessons' ? [typeNames[item.type],item.category].filter(Boolean).join(' · ') :
                     kind === 'rhythms' ? [item.hand,item.metre,item.notation].join(' · ') : item.description)}</p>${kind === 'lessons' && item.preamble ? `<p>${esc(item.preamble)}</p>` : ''}</div><div class="library-actions">
-                ${selecting ? `<label><input style="width:auto" type="radio" name="resource" data-resource="${index}" ${ctx.selected === item.id ? 'checked' : ''}> Select</label>` : kind === 'plans' ? button('Start practice','start:' + index) : kind === 'lessons' && !item.archived ? button('Practise','practise:' + index) : kind === 'rhythms' || kind === 'songs' ? button(kind === 'songs' ? 'Edit arrangements' : 'Edit','edit:' + index) : ''}
+                ${selecting ? `<label><input style="width:auto" type="radio" name="resource" data-resource="${index}" ${ctx.selected === item.id ? 'checked' : ''}> Select</label>` : kind === 'plans' ? button('Start practice','start:' + index) : kind === 'lessons' && !item.archived ? button('Practise','practise:' + index) : kind === 'songs' ? button('Play','play-song:' + index) + button('Edit arrangements','edit:' + index,true) : kind === 'rhythms' ? button('Edit','edit:' + index) : ''}
                 ${copyRhythms ? button('Copy','duplicate:' + index,true) : ''}
                 <button class="alt overflow-trigger" type="button" aria-label="More actions for ${esc(item.name)}" aria-expanded="false" aria-haspopup="menu">⋮</button><div class="overflow-menu" role="menu" hidden>${button('View','view:' + index,true)} ${selecting || !['rhythms','songs'].includes(kind) ? button('Edit','edit:' + index,true) : ''} ${copyRhythms ? '' : button('Duplicate','duplicate:' + index,true)}
                 ${kind !== 'plans' ? button(item.archived ? 'Restore' : 'Archive', 'archive:' + index,true) : ''}
@@ -284,6 +285,7 @@ const Studio = (() => {
                 if (command === 'duplicate') return openEditor(kind,{...M.copy(item),id:uid(),name:item.name + ' (copy)',archived:false});
                 if (command === 'start') return startPlan(item);
                 if (command === 'practise') return startLesson(item);
+                if (command === 'play-song') return playSong(item);
                 if (command === 'export') return exportContent(kind,[item]);
                 if (command === 'export-all') return exportContent(kind,items);
                 if (command === 'allowances') return openEditor('allowances',M.copy(current().allowances));
@@ -1525,14 +1527,16 @@ const Studio = (() => {
 
     function changeBar(operation) {
         requireCompleteTimedNotes();
-        const {item,part:section} = editor;
+        const {item} = editor;
         const variation = item.variations[editor.variation];
-        const original = variation.sections[section];
-        const part = {...original,events:[...original.events]};
         const score = editorTimeline(true);
         const barTicks = score.metre.bar;
-        const {first:index,last:lastBar} = operation === 'add' ?
-            {first:editor.chartBar || 0,last:editor.chartBar || 0} : selectedBuilderBars();
+        const selection = operation === 'add' ?
+            {first:editor.chartBar || 0,last:editor.chartBar || 0,section:editor.part} : selectedBuilderBars(score);
+        M.need(!selection.issue,selection.issue);
+        const {first:index,last:lastBar,section} = selection;
+        const original = variation.sections[section];
+        const part = {...original,events:[...original.events]};
         const start = index*barTicks;
         const end = (lastBar+1)*barTicks;
         const length = end-start;
@@ -1709,12 +1713,13 @@ const Studio = (() => {
             if (layout.endings) layout.endings = layout.endings.map(ending => ({...ending,bar:remap(ending.bar)})).filter(ending=>ending.bar).sort((a,b) => a.bar-b.bar);
             editor.layoutDraft = undefined;
         }
-        if (transfer) editor.part = targetIndex;
+        editor.part = transfer ? targetIndex : section;
         editor.chartBar = appending ? Math.floor(sectionEnd/barTicks) : transfer ? transferStart/barTicks :
             moving ? destination : operation === 'delete' ? Math.min(index,Math.ceil((sectionEnd-length)/barTicks)-1) : lastBar+1;
-        editor.barSelection = editor.barSelection && operation !== 'add' && operation !== 'delete' ?
-            {anchor:editor.chartBar,end:editor.chartBar+lastBar-index} : undefined;
-        editor.demoRange = undefined;
+        const updatedLength = editorTimeline().sections.at(-1).end;
+        const from = editor.chartBar*barTicks;
+        editor.demoRange = operation !== 'add' && operation !== 'delete' ?
+            {variation:editor.variation,length:updatedLength,from,to:from+length} : undefined;
         draw();
     }
 
@@ -2660,28 +2665,41 @@ const Studio = (() => {
         return {metre,events,sections,barCount:Math.ceil(end/metre.bar)};
     }
 
-    function selectedBuilderBars() {
-        const {anchor,end} = editor.barSelection ?? {anchor:editor.chartBar || 0,end:editor.chartBar || 0};
-        return {first:Math.min(anchor,end),last:Math.max(anchor,end)};
+    function selectedBuilderBars(score) {
+        const timeline = $('builderTimeline');
+        const from = timeline?.querySelector('[data-demo-start]').valueAsNumber;
+        const to = timeline?.querySelector('[data-demo-end]').valueAsNumber;
+        const bar = score.metre.bar;
+        if (!Number.isInteger(from) || !Number.isInteger(to) || from >= to || from % bar || to % bar)
+            return {issue:'Select whole bars to duplicate, delete or move them.'};
+        const section = score.sections.find(span => from >= span.start && to <= span.end);
+        if (!section) return {issue:'Select whole bars within one section to edit them.'};
+        return {first:from/bar,last:to/bar-1,section:section.section};
+    }
+
+    function updateBuilderBarActions(score) {
+        const status = $('builderBarSelection');
+        if (!status) return;
+        const {issue,section} = selectedBuilderBars(score);
+        for (const action of ['copy','delete','earlier','later','transfer']) {
+            const control = $('editorChartBody').querySelector('[data-action="builder-bar:'+action+'"]');
+            control.disabled = Boolean(issue);
+        }
+        status.textContent = issue || '';
+        const destinations = $('builderMoveSection');
+        if (!issue && destinations.dataset.source !== String(section)) {
+            destinations.dataset.source = section;
+            destinations.innerHTML = options([['','Choose a section'],...editor.item.variations[editor.variation].sections
+                .flatMap((part,index) => index === section ? [] : [[index,part.name]]),['@new','New section']],'');
+        }
     }
 
     function markEditorBars(host) {
-        const {first,last} = selectedBuilderBars();
-        const selecting = Boolean(editor.barSelection);
         for (const bar of host.querySelectorAll('[data-chart-bar]')) {
             const index = Number(bar.dataset.chartBar);
             bar.dataset.builderNumber = index+1;
             if (index === editor.chartBar) bar.setAttribute('aria-current','true');
             else bar.removeAttribute('aria-current');
-            if (selecting) bar.setAttribute('aria-pressed',String(index >= first && index <= last));
-            else bar.removeAttribute('aria-pressed');
-        }
-        const toggle = host.querySelector('[data-action="builder-bar:select"]');
-        if (toggle) {
-            toggle.setAttribute('aria-pressed',String(selecting));
-            host.querySelector('#builderBarSelection').textContent = selecting ?
-                (first === last ? 'Bar '+(first+1)+' selected. Tap another bar in this section to select the range.' :
-                    'Bars '+(first+1)+'–'+(last+1)+' selected.') : '';
         }
     }
 
@@ -2689,7 +2707,6 @@ const Studio = (() => {
         const variation = editor.item.variations[editor.variation];
         const destinations = variation.sections.flatMap((part,index) => index === editor.part ? [] : [[index,part.name]]);
         return `<div class="row">
-            <button type="button" class="alt" data-action="builder-bar:select" aria-pressed="false">Select multiple bars</button>
             ${button('Add bar','builder-bar:add',true)} ${button('Duplicate selected','builder-bar:copy',true)}
             ${button('Delete selection','builder-bar:delete',true)} ${button('Move selection earlier','builder-bar:earlier',true)}
             ${button('Move selection later','builder-bar:later',true)}
@@ -2781,10 +2798,6 @@ const Studio = (() => {
         const start = index*metre.bar;
         const spans = sections.filter(section => section.start < start+metre.bar && section.end > start);
         const sameSection = spans.some(span => span.section === editor.part);
-        if (editor.barSelection) {
-            if (sameSection) editor.barSelection.end = index;
-            else editor.barSelection = undefined;
-        }
         if (spans.length && !sameSection) {
             editor.part = spans[0].section;
             draw();
@@ -2875,9 +2888,20 @@ const Studio = (() => {
             if (editor.area !== 'presentation' && !host.querySelector('[data-action="builder-bar:delete"]'))
                 host.insertAdjacentHTML('beforeend',barOperations());
             if (!$('builderTimeline')) host.querySelector('.chart-lines').insertAdjacentHTML('afterend',passageTimeline('builderTimeline'));
-            for (const control of $('builderTimeline').querySelectorAll('input')) control.disabled = true;
+            const timeline = $('builderTimeline');
+            const length = score.sections.at(-1)?.end ?? 0;
+            const draftRange = editor.demoRange;
+            const keepRange = draftRange?.variation === editor.variation && draftRange.length === length;
+            const from = keepRange ? draftRange.from : editor.chartBar*score.metre.bar;
+            const to = keepRange ? draftRange.to : Math.min(length,from+score.metre.bar);
+            timeline.querySelector('[data-demo-start]').max = timeline.querySelector('[data-demo-end]').max = length;
+            timeline.querySelector('[data-demo-start]').value = from;
+            timeline.querySelector('[data-demo-end]').value = to;
+            for (const control of timeline.querySelectorAll('input')) control.disabled = true;
+            if (previous) paintPassage(host,previous.measures,from,to,score.metre.bar);
             if (!$('editorMusicalPreview')) host.insertAdjacentHTML('beforeend',builderTransport(previous));
             for (const control of $('editorMusicalPreview').querySelectorAll('button,input,select')) control.disabled = true;
+            updateBuilderBarActions(score);
             if ($('builderGuidance')) $('builderGuidance').hidden = !previous;
             markEditorBars(host);
             showSelectedChords({score});
@@ -2971,7 +2995,6 @@ const Studio = (() => {
             const {item} = editor;
             const variation = item.variations[editor.variation];
             editor.part = sections[0].section;
-            editor.barSelection = undefined;
             const part = variation.sections[editor.part];
             $('builderSectionControls').innerHTML = builderSectionControls(variation,part);
             panel.outerHTML = partForm(item,part);
@@ -3535,16 +3558,16 @@ const Studio = (() => {
         }
     }
 
-    function passageTimeline(id) {
-        return `<div id="${id}" role="group" aria-label="Preview passage">
+    function passageTimeline(id, playback = false) {
+        return `<div id="${id}" role="group" aria-label="${playback ? 'Playback passage' : 'Preview passage'}">
             <div class="demo-range-labels">
                 <span>Start <span data-demo-start-label></span></span>
                 <span>End <span data-demo-end-label></span></span>
             </div>
             <div class="demo-range">
-                <input type="range" data-demo-start aria-label="Preview start" min="0" step="1" value="0">
-                <input type="range" data-demo-seek aria-label="Playback position" min="0" step="1" value="0">
-                <input type="range" data-demo-end aria-label="Preview end" min="0" step="1">
+                <input type="range" data-demo-start aria-label="${playback ? 'Start bar' : 'Preview start'}" min="0" step="1" value="0">
+                ${playback ? '' : '<input type="range" data-demo-seek aria-label="Playback position" min="0" step="1" value="0">'}
+                <input type="range" data-demo-end aria-label="${playback ? 'End bar' : 'Preview end'}" min="0" step="1">
             </div>
         </div>`;
     }
@@ -3667,6 +3690,7 @@ const Studio = (() => {
                 control.setAttribute('aria-valuetext',label);
                 timeline.querySelector('[data-demo-'+kind+'-label]').textContent = label;
             }
+            if ($('builderBarSelection')) updateBuilderBarActions(editorTimeline());
         }
 
         function paintGuide(tick,index) {
@@ -3919,7 +3943,6 @@ const Studio = (() => {
         variation.sections = sections;
         editor.part = index;
         editor.chartBar = bar;
-        editor.barSelection = undefined;
         editor.demoRange = undefined;
         editor.previewSelectedSection = true;
         draw();
@@ -4004,14 +4027,7 @@ const Studio = (() => {
             $('builder-tab-'+first)?.focus({preventScroll:true});
             return;
         }
-        if (command === 'builder-bar') {
-            if (first === 'select') {
-                editor.pauseBuilderDemo?.();
-                editor.barSelection = editor.barSelection ? undefined : {anchor:editor.chartBar || 0,end:editor.chartBar || 0};
-                return markEditorBars($('editorChartBody'));
-            }
-            return changeBar(first);
-        }
+        if (command === 'builder-bar') return changeBar(first);
         if (command === 'edit-rhythm-error') {
             const {events,metre} = editorTimeline();
             const event = events.find(event => event.start === i);
@@ -4327,7 +4343,6 @@ const Studio = (() => {
             const variation = item.variations[editor.variation];
             const part = variation?.sections[editor.part];
             if (command === 'variation') {
-                editor.barSelection = undefined;
                 editor.variation = i;
                 editor.part = 0;
                 editor.chartBar = 0;
@@ -4348,7 +4363,6 @@ const Studio = (() => {
                     {...M.copy(variation),id:uid(),name:variation.name + ' (copy)'};
                 if (command === 'add-variation' && resourceKind === 'songs') addition.name = 'Arrangement '+(item.variations.length+1);
                 item.variations.push(addition);
-                editor.barSelection = undefined;
                 editor.variation = item.variations.length - 1;
                 editor.part = 0;
                 editor.chartBar = 0;
@@ -4368,7 +4382,6 @@ const Studio = (() => {
                 if (!confirm('Delete arrangement “'+variation.name+'”?')) return;
                 item.variations.splice(editor.variation,1);
                 if (item.defaultVariation === variation.id) item.defaultVariation = item.variations[0].id;
-                editor.barSelection = undefined;
                 editor.variation = 0;
                 editor.part = 0;
                 editor.chartBar = 0;
@@ -4397,7 +4410,6 @@ const Studio = (() => {
             if (command === 'remove-part') {
                 if (!confirm('Remove this section and its music?')) return;
                 variation.sections.splice(editor.part,1);
-                editor.barSelection = undefined;
                 editor.part = 0;
                 editor.chartBar = 0;
                 editor.demoRange = undefined;
@@ -4939,6 +4951,21 @@ const Studio = (() => {
         startPlan(plan,false);
     }
 
+    function playSong(song) {
+        const item = withTechniques(song);
+        const stage = {...M.stageDefaults(item),reps:1};
+        const section = {studio:{lesson:item,stage,rhythms:references(item)}};
+        M.need(M.resolve(stage,item,section.studio.rhythms).ticks,'This arrangement has no music to play.');
+        const state = {section,result:{settings:M.copy(stage)},songPlayback:true,click:false};
+        stopTransport();
+        $('view').innerHTML = '<div id="studioSongPlayback">'+playerMarkup(section,state)+
+            '<button type="button" id="viewItemBack" class="alt">Back to Song library</button></div>';
+        $('viewItemBack').onclick = () => { stopTransport(); listView('songs'); };
+        syncBack();
+        connectPlayer(state);
+        window.scrollTo(0,0);
+    }
+
     function startPlan(plan,remember = true) {
         const selection = M.planStages(plan,current());
         const estimate = M.estimate(selection,current().allowances);
@@ -5034,9 +5061,10 @@ const Studio = (() => {
             'min="30" max="240"' + (targetTempo ? ' aria-describedby="studioTargetTempo"' : ''));
         const transportControls = `<div class="row">${item.type === 'unstructured' ? '' : button('Demo','demo')}${button('Play','start')}${previewState ? '' : button('Play & record','record')}
             ${button('Pause','pause',true)}${button('Stop','stop',true)}</div>`;
-        return `<article id="studioPlayer"><h3>${esc(item.name)} · ${esc(prescribed.name)}</h3>
+        return `<article id="studioPlayer"><h3>${esc(item.name)}${state.songPlayback ? '' : ' · '+esc(prescribed.name)}</h3>
+            ${state.songPlayback ? sel('variation','Arrangement',pairs(item.variations),variation?.id) : ''}
             ${!previewState && active?.studioPlan?.instructions ? `<p>${esc(active.studioPlan.instructions)}</p>` : ''}
-            ${item.reference ? `<p><a href="${esc(item.reference)}" target="_blank" rel="noopener noreferrer">Open lesson reference</a></p>` : ''}
+            ${item.reference ? `<p><a href="${esc(item.reference)}" target="_blank" rel="noopener noreferrer">Open ${state.songPlayback ? 'song' : 'lesson'} reference</a></p>` : ''}
             ${item.type !== 'unstructured' ? `<details id="studioPlaybackSettings"><summary>Playback settings</summary>
                 <div class="row playback-toggles">
                     ${check('click','Metronome',state.click)}
@@ -5055,8 +5083,8 @@ const Studio = (() => {
                 ${sel('handMode','Hands to practise',[['lh','LH only'],['rh','RH only'],['lh-user','LH user, RH machine'],['rh-user','RH user, LH machine'],['both','LH & RH']],state.handMode)}
                 ${sel('count','Count-in',[[0,'Off'],[1,'One bar'],[2,'Two bars']],stage.count)}
                 ${targetTempo ? `<div>${tempoInput}<small class="muted" id="studioTargetTempo">Lesson target · ${esc(targetTempo)} BPM</small></div>` : tempoInput}
-                ${sel('key','Key',item.keys.map(key => [key,key]),stage.key) +
-                    variationChoice()}
+                ${sel('key','Key',item.keys.map(key => [key,key]),stage.key)}
+                ${state.songPlayback ? '' : variationChoice()}
                 </div></details>` : `<details><summary>Metronome settings</summary><div class="studio-grid">
                 ${check('timedClick','Play metronome during practice',state.timedClick)}
                 ${sel('clickMetre','Metre',metrePairs,state.clickMetre)}
@@ -5069,7 +5097,7 @@ const Studio = (() => {
                     ${[variation.objective,variation.considerations].filter(Boolean).map(note => `<p>${formatVoicings(note)}</p>`).join('')}
                 </details>` : ''}
                 <div id="studioChart" class="chart-lines" aria-label="Practice chord chart"></div>
-                ` : ''}
+                ${passageTimeline('practiceTimeline',true)}` : ''}
             ${transportControls}
             ${item.type === 'unstructured' ? '<p id="studioPosition" role="status" hidden></p>' : ''}
             ${item.type !== 'unstructured' ? `<div id="studioKeyboardPanel">${builderKeyboard('studioKeyboard')}</div>` : ''}
@@ -5092,6 +5120,9 @@ const Studio = (() => {
         const scoreFor = () => M.resolve(stage,item,rhythms);
         const prefs = state.display ||= lessonDisplay(item);
         const chartNode = $('studioChart');
+        const timeline = $('practiceTimeline');
+        const rangeStart = timeline?.querySelector('[data-demo-start]');
+        const rangeEnd = timeline?.querySelector('[data-demo-end]');
         const guidanceNode = $('studioGuidance'), status = $('studioPosition');
         const guidanceDetails = $('studioGuideDetails');
         const keyboardPanel = $('studioKeyboardPanel');
@@ -5110,12 +5141,17 @@ const Studio = (() => {
 
         function paintRange(first,last) {
             paintPassage(chartNode,chart.measures,chart.measures[first].start,chart.measures[last].end,score.metre.bar);
-            for (const kind of ['start','end']) {
-                const index = kind === 'start' ? first : last;
-                const handle = chartNode.querySelector('[data-range-edge="'+kind+'"]');
-                if (handle.parentElement !== measures[index]) measures[index].append(handle);
-                handle.setAttribute('aria-label',(kind === 'start' ? 'Start' : 'End')+' bar '+(index+1));
+            for (const [kind,handle,value,label] of [
+                ['start',rangeStart,first,'Bar '+(first+1)],['end',rangeEnd,last+1,'Bar '+(last+1)]
+            ]) {
+                handle.max = measures.length;
+                handle.value = value;
+                handle.setAttribute('aria-valuetext',label);
+                timeline.querySelector('[data-demo-'+kind+'-label]').textContent = label;
             }
+            const rail = rangeStart.parentElement;
+            rail.style.setProperty('--range-start',100*first/measures.length+'%');
+            rail.style.setProperty('--range-end',100*(last+1)/measures.length+'%');
         }
 
         function showChartContext(measure) {
@@ -5251,7 +5287,7 @@ const Studio = (() => {
                     ['completed','confirmed'].includes(name) ? state.activity === 'demo' || running || paused || (chart && (state.first !== 0 || state.last !== measures.length-1)) :
                     ['showKeyboard','showGuidance','hintLevel','pedalGuidance','fullChart'].includes(name) ? false : running || (paused && !['tempo','clickTempo','repetitions','loop'].includes(name));
             });
-            chartNode?.querySelectorAll('[data-range-edge]').forEach(handle => {
+            timeline?.querySelectorAll('input').forEach(handle => {
                 handle.disabled = running || Boolean(!previewState && capture);
             });
             if (!previewState && capture) host.querySelectorAll('[data-field]').forEach(el => {
@@ -5289,9 +5325,6 @@ const Studio = (() => {
                 activeBar = activeChord = guidanceBar = undefined;
                 state.first = Math.min(state.first,measures.length-1);
                 state.last = Math.max(state.first,Math.min(state.last ?? measures.length-1,measures.length-1));
-                measures[0].insertAdjacentHTML('beforeend',
-                    '<button type="button" class="practice-range-edge" data-range-edge="start">‹</button>'+
-                    '<button type="button" class="practice-range-edge" data-range-edge="end">›</button>');
                 paintRange(state.first,state.last);
                 offset = chart.measures[state.first].start;
                 if (!reset && state.phase === 'paused') {
@@ -5318,10 +5351,9 @@ const Studio = (() => {
             } else display();
         }
         const canSelect = () => state.phase !== 'running' && (previewState || !capture);
-        function selectRange(first,last,adjusting = false) {
+        function selectRange(first,last) {
             const top = chartNode.getBoundingClientRect().top;
-            // Moving either handle should keep both visible endpoints in the same chart window.
-            const keepSelectionView = adjusting && !prefs.fullChart &&
+            const keepSelectionView = !prefs.fullChart &&
                 !measures[first].parentElement.hidden && !measures[last].parentElement.hidden;
             if (keepSelectionView) selectionLine ??= chartLines.indexOf(activeBar.parentElement);
             state.first = first;
@@ -5332,8 +5364,6 @@ const Studio = (() => {
         }
         function inspectTick(tick, scrubbing = false) {
             if (!canSelect()) return;
-            const index = Math.floor(tick/score.metre.bar);
-            if (!scrubbing && (index < state.first || index > state.last)) selectRange(index,index);
             if (!scrubbing) selectionLine = undefined;
             inspectedTick = tick;
             paint(score,tick,false,0,true);
@@ -5431,6 +5461,13 @@ const Studio = (() => {
             document.body.append(dialog);dialog.showModal();
         }
         if (chartNode) {
+            timeline.oninput = event => {
+                if (!canSelect()) return;
+                if (event.target === rangeStart)
+                    selectRange(Math.min(rangeStart.valueAsNumber,state.last),state.last);
+                else if (event.target === rangeEnd)
+                    selectRange(state.first,Math.max(state.first,rangeEnd.valueAsNumber-1));
+            };
             chartNode.onclick = event => {
                 const ref = event.target.closest('[data-technique-ref]');
                 if (ref) openTechnique(ref.dataset.techniqueRef);
@@ -5441,60 +5478,36 @@ const Studio = (() => {
                     event.target.closest('[data-technique-ref]')) return;
                 event.preventDefault();
                 const anchor = Number(bar.dataset.chartBar);
-                drag = {pointer:event.pointerId,anchor,x:event.clientX,y:event.clientY,
-                    edge:event.target.closest('[data-range-edge]')?.dataset.rangeEdge};
-                if (!drag.edge) drag.audio = prepareSwipeAudio();
+                drag = {pointer:event.pointerId,anchor,x:event.clientX,y:event.clientY,audio:prepareSwipeAudio()};
                 chartNode.setPointerCapture(event.pointerId);
             };
             chartNode.onpointermove = event => {
                 if (drag?.pointer !== event.pointerId) return;
-                if (!drag.edge) {
-                    if (drag.tick !== undefined || Math.hypot(event.clientX-drag.x,event.clientY-drag.y) >= 4)
-                        scrubChart(event,drag);
-                    return;
-                }
-                const index = chartBarAt(event);
-                if (index === undefined || (index === drag.anchor && !drag.range)) return;
-                drag.range = drag.edge === 'start' ? [Math.min(index,state.last),state.last] :
-                    [state.first,Math.max(index,state.first)];
-                paintRange(...drag.range);
+                if (drag.tick !== undefined || Math.hypot(event.clientX-drag.x,event.clientY-drag.y) >= 4)
+                    scrubChart(event,drag);
             };
             chartNode.onpointerup = event => {
                 if (drag?.pointer !== event.pointerId) return;
-                const {range,anchor,edge,x,tick} = drag;
+                const {anchor,x,tick} = drag;
                 releaseSwipe(drag);
                 drag = undefined;
-                if (range) selectRange(...range,true);
-                else if (!edge) {
-                    void prepareSwipeAudio();
-                    if (tick === undefined) inspectTick(chartTickAt(anchor,x));
-                    else {
-                        const index = chartBarAt(event);
-                        inspectTick(index === undefined ? tick : chartTickAt(index,event.clientX),true);
-                    }
+                if (tick === undefined) inspectTick(chartTickAt(anchor,x));
+                else {
+                    const index = chartBarAt(event);
+                    inspectTick(index === undefined ? tick : chartTickAt(index,event.clientX),true);
                 }
             };
             chartNode.onlostpointercapture = () => {
                 if (!drag) return;
                 releaseSwipe(drag);
                 drag = undefined;
-                paintRange(state.first,state.last);
             };
             chartNode.onkeydown = event => {
                 if (!canSelect() || event.target.closest('[data-technique-ref]')) return;
                 const bar = event.target.closest('[data-chart-bar]');
                 if (!bar) return;
                 const index = Number(bar.dataset.chartBar);
-                const edge = event.target.dataset.rangeEdge;
-                const step = {ArrowLeft:-1,ArrowRight:1}[event.key];
-                if (edge && (step || ['Home','End'].includes(event.key))) {
-                    event.preventDefault();
-                    const next = event.key === 'Home' ? 0 : event.key === 'End' ? measures.length-1 :
-                        Math.max(0,Math.min(index+step,measures.length-1));
-                    selectRange(edge === 'start' ? Math.min(next,state.last) : state.first,
-                        edge === 'end' ? Math.max(next,state.first) : state.last,true);
-                    chartNode.querySelector('[data-range-edge="'+edge+'"]').focus({preventScroll:true});
-                } else if (!edge && ['Enter',' '].includes(event.key)) {
+                if (['Enter',' '].includes(event.key)) {
                     event.preventDefault();
                     inspectTick(chart.measures[index].start);
                     measures[index].focus({preventScroll:true});
@@ -5606,7 +5619,9 @@ const Studio = (() => {
                     .map(bar => bar.end-chart.measures[state.first].start) : [];
                 const full = !chart || (state.first === 0 && state.last === measures.length-1);
                 const demo = state.activity === 'demo';
-                const sound = demo ? state.rhythmHand || 'both' : state.handMode === 'lh-user' ? 'rh' : state.handMode === 'rh-user' ? 'lh' : 'metronome';
+                const accompaniment = {'lh-user':'rh','rh-user':'lh'}[state.handMode];
+                const sound = demo ? state.rhythmHand || 'both' :
+                    accompaniment || (state.songPlayback ? state.handMode : 'metronome');
                 const prescription = score.ticks && (state.repetitions || !full || demo) ? {...stage,completion:'reps',reps:state.repetitions || 1} : stage;
                 const initial = resume ? position : undefined;
                 if (!demo) {

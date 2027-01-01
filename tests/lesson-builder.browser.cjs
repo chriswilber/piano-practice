@@ -148,6 +148,17 @@ async function run() {
         await action('cancel').click();
         assert.deepEqual(await stored(),stateBefore);
 
+        await page.evaluate(() => go('Song library'));
+        await page.locator('.library-list article').filter({has:page.getByRole('heading',{name:linkedSong.name,exact:true})})
+            .getByRole('button',{name:'Play',exact:true}).click();
+        const songPlayer = page.locator('#studioSongPlayback');
+        assert(await songPlayer.getByRole('combobox',{name:'Arrangement',exact:true}).isVisible());
+        assert(await songPlayer.getByRole('slider',{name:'Start bar',exact:true}).isVisible());
+        assert(await songPlayer.getByRole('button',{name:'Play',exact:true}).isEnabled());
+        await songPlayer.getByRole('button',{name:'Back to Song library'}).click();
+        assert.deepEqual(await stored(),stateBefore,'opening song playback must not create a lesson or practice session');
+        await page.evaluate(() => go('Lesson library'));
+
         await open('Chart hint fixture');
         const arrangement = page.getByRole('combobox',{name:'Arrangement',exact:true});
         assert.equal(await arrangement.inputValue(),'0');
@@ -301,6 +312,23 @@ async function run() {
         await action('cancel').click();
         assert.deepEqual(await stored(),stateBefore);
 
+        await open('Test fill and held bass');
+        const editRange = page.locator('#builderTimeline');
+        const editEnd = editRange.getByRole('slider',{name:'Preview end'});
+        const editActions = ['copy','delete','earlier','later','transfer'].map(command => action('builder-bar:'+command));
+        assert.equal(await page.getByText('Select multiple bars',{exact:true}).count(),0);
+        await editEnd.press('ArrowLeft');
+        for (const edit of editActions) assert(await edit.isDisabled());
+        assert.match(await page.locator('#builderBarSelection').textContent(),/Select whole bars/);
+        assert(await action('audition-bar').isEnabled());
+        await editEnd.fill('768');
+        for (const edit of editActions) assert(await edit.isEnabled());
+        assert.deepEqual(await page.locator('#editorChartBody [data-in-passage]').evaluateAll(bars => bars.map(bar => bar.dataset.chartBar)),['0','1']);
+        await action('builder-bar:copy').click();
+        assert.equal(await page.locator('#editorChartBody [data-chart-bar]').count(),6);
+        await action('builder-bar:delete').click();
+        assert.equal(await page.locator('#editorChartBody [data-chart-bar]').count(),4);
+        await action('cancel').click();
         await open('Test fill and held bass');
         await page.locator('[data-chart-bar="1"]').click();
         const currentBar = page.locator('#editorChartBody [aria-current="true"]');
@@ -850,22 +878,24 @@ async function run() {
         const pianoSlider = volumeRow.getByRole('slider',{name:'Piano volume'});
         const clickSlider = volumeRow.getByRole('slider',{name:'Metronome volume'});
         const chartNode = practice.locator('#studioChart');
-        const startBar = chartNode.locator('[data-range-edge=start]');
-        const endBar = chartNode.locator('[data-range-edge=end]');
-        const [chart,play,toggles,piano,metronome] = await Promise.all([
+        const playbackSlider = practice.getByRole('group',{name:'Playback passage'});
+        const startBar = playbackSlider.getByRole('slider',{name:'Start bar',exact:true});
+        const endBar = playbackSlider.getByRole('slider',{name:'End bar',exact:true});
+        const [chart,timelineBox,play,toggles,piano,metronome] = await Promise.all([
             chartNode.boundingBox(),
+            playbackSlider.boundingBox(),
             practice.getByRole('button',{name:'Play',exact:true}).boundingBox(),
             toggleRow.boundingBox(),pianoSlider.boundingBox(),clickSlider.boundingBox()
         ]);
-        assert(toggles.y < piano.y && piano.y < chart.y && chart.y+chart.height <= play.y);
+        assert(toggles.y < piano.y && piano.y < chart.y && chart.y+chart.height <= timelineBox.y && timelineBox.y < play.y);
         const bars = chartNode.locator('[data-chart-bar]');
         const totalBars = await bars.count();
         await endBar.press('ArrowLeft');
-        assert.equal(await endBar.getAttribute('aria-label'),'End bar '+(totalBars-1));
+        assert.equal(await endBar.getAttribute('aria-valuetext'),'Bar '+(totalBars-1));
         assert.equal(await chartNode.locator('[data-in-passage]').count(),totalBars-1);
         await endBar.press('End');
         await startBar.press('ArrowRight');
-        assert.equal(await startBar.getAttribute('aria-label'),'Start bar 2');
+        assert.equal(await startBar.getAttribute('aria-valuetext'),'Bar 2');
         assert.equal(await chartNode.locator('[aria-current="true"]').getAttribute('data-chart-bar'),'1');
         await endBar.press('Home');
         await settings.locator('summary').click();
@@ -874,27 +904,13 @@ async function run() {
         const chartTop = () => chartNode.evaluate(node => node.getBoundingClientRect().top);
         const topBeforeDrag = await chartTop();
         await bars.nth(1).evaluate(node => { node.dataset.selectionProbe = 'present'; });
-        const point = async index => {
-            const box = await bars.nth(index).boundingBox();
-            return {x:Math.round(box.x+box.width/2),y:Math.round(box.y+box.height/2)};
-        };
-        const centre = async control => {
-            const box = await control.boundingBox();
-            return {x:Math.round(box.x+box.width/2),y:Math.round(box.y+box.height/2)};
-        };
-        const from = await centre(endBar), to = await point(4);
-        await page.mouse.move(from.x,from.y);
-        await page.mouse.down();
-        await page.mouse.move(to.x,to.y,{steps:5});
-        await page.mouse.up();
-        assert.equal(await startBar.getAttribute('aria-label'),'Start bar 2');
-        assert.equal(await endBar.getAttribute('aria-label'),'End bar 5');
+        await endBar.fill('5');
+        assert.equal(await startBar.getAttribute('aria-valuetext'),'Bar 2');
+        assert.equal(await endBar.getAttribute('aria-valuetext'),'Bar 5');
         const touch = await page.context().newCDPSession(page);
-        await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[await centre(startBar)]});
-        await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[await point(2)]});
-        await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
-        assert.equal(await startBar.getAttribute('aria-label'),'Start bar 3');
-        assert.equal(await endBar.getAttribute('aria-label'),'End bar 5');
+        await startBar.press('ArrowRight');
+        assert.equal(await startBar.getAttribute('aria-valuetext'),'Bar 3');
+        assert.equal(await endBar.getAttribute('aria-valuetext'),'Bar 5');
         assert.equal(await bars.nth(1).getAttribute('data-selection-probe'),'present');
         assert(Math.abs(await chartTop()-topBeforeDrag) <= 1,'selecting a passage keeps the chart in place');
         await startBar.press('Home');
@@ -1088,21 +1104,11 @@ async function run() {
         await settings.locator('summary').click();
         assert.deepEqual(await visibleLineIndices(),[1,2,3,4]);
         assert.equal(await chartNode.locator('[data-in-passage]').count(),1);
-        const dragHandleTo = async (handle,bar) => {
-            await bar.scrollIntoViewIfNeeded();
-            const from = await handle.boundingBox();
-            const to = await bar.boundingBox();
-            await page.mouse.move(from.x+from.width/2,from.y+from.height/2);
-            await page.mouse.down();
-            await page.mouse.move(to.x+to.width/2,to.y+to.height/2,{steps:5});
-            await page.mouse.up();
-        };
-        await dragHandleTo(endBar,lineBar(4));
-        const expectedEnd = await endBar.getAttribute('aria-label');
-        await dragHandleTo(startBar,lineBar(1));
-        assert.deepEqual(await visibleLineIndices(),[1,2,3,4]);
+        await endBar.fill(String(Number(await lineBar(4).getAttribute('data-chart-bar'))+1));
+        const expectedEnd = await endBar.getAttribute('aria-valuetext');
+        await startBar.fill(await lineBar(1).getAttribute('data-chart-bar'));
         assert(await endBar.isVisible());
-        assert.equal(await endBar.getAttribute('aria-label'),expectedEnd);
+        assert.equal(await endBar.getAttribute('aria-valuetext'),expectedEnd);
         assert.equal(await chartNode.locator('[data-in-passage]').first().getAttribute('data-chart-bar'),
             await lineBar(1).getAttribute('data-chart-bar'));
         await page.evaluate(() => go('Lesson library'));
