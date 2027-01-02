@@ -320,7 +320,7 @@ const Studio = (() => {
 
     function newEvent(item) {
         return {chord:M.parseChord(item.key),inversion:0,custom:null,octave:item.octave,ticks:M.metres[item.metre].bar,
-            rh:'',lh:'',bassPart:{notes:[]},phase:'continue',carry:false,instructions:''};
+            rh:'@block',lh:'@block',bassPart:{notes:[]},phase:'continue',carry:false,instructions:''};
     }
 
     const newPart = item => ({id:uid(),name:'Section',instructions:'',events:[newEvent(item)]});
