@@ -33,7 +33,10 @@ Home is the launcher. Open a dedicated module and use Home to change tasks. An u
    **Build an accompaniment pulse**. Choose **New lesson** to write an
    exercise or song, or create a timed lesson with written instructions.
 2. In a structured lesson, set the key, metre, tempo, and count-in. Add
-   voicing variations and sections, then enter chords in order. Give each
+   stages for different exercises or keys, and sections to divide a stage into passages.
+   Use **Add stage with new music** for a separate exercise, or duplicate a stage
+   in **Practice** to reuse its music in another key. Song arrangements are edited
+   from the **Song library**. Enter chords in order and give each
    chord a duration in bars, tempo beats, note values, or ticks. Enter a
    slash chord such as `G/B` to fill the Bass field with B. The right-hand
    inversion stays independent. Leave Bass blank to use the chord root.
@@ -46,9 +49,10 @@ Home is the launcher. Open a dedicated module and use Home to change tasks. An u
    `O` for the octave above the bass.
 4. Give the lesson default practice stages and preview them. In **Practice
    planner**, add the lesson with its default stages, then choose the
-   repetitions or time, tempo, variation, section or chord range, and rhythm
+   repetitions or time, tempo, section or chord range, and rhythm
    for each stage. The estimate includes count-ins, retries, and learning
-   time. The planner flags sessions that exceed your target.
+   time. The planner flags sessions that exceed your target. Use the **Stage**
+   selector during practice to jump between exercises and keep separate results.
 
 Open **Timed notes and fills** on a chord to enter a hand, onset, length
 in tempo beats and pitches. **Add** plays alongside the accompaniment and
