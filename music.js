@@ -525,7 +525,9 @@ const Music = (() => {
     }
 
     function effectiveVariation(lesson, stage) {
-        return get(lesson.variations || [],stage.variation || lesson.defaultVariation || lesson.variations?.[0]?.id);
+        const arrangements = lesson.variations || [];
+        return stage.variation ? get(arrangements,stage.variation) :
+            get(arrangements,lesson.defaultVariation) || arrangements[0];
     }
 
     function defaultRhythm(lesson, variation, hand) {

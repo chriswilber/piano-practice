@@ -320,7 +320,7 @@ const Studio = (() => {
 
     function newEvent(item) {
         return {chord:M.parseChord(item.key),inversion:0,custom:null,octave:item.octave,ticks:M.metres[item.metre].bar,
-            rh:'',lh:'',bassPart:{notes:[]},phase:'continue',carry:false,instructions:''};
+            rh:'@block',lh:'@block',bassPart:{notes:[]},phase:'continue',carry:false,instructions:''};
     }
 
     const newPart = item => ({id:uid(),name:'Section',instructions:'',events:[newEvent(item)]});
@@ -693,10 +693,23 @@ const Studio = (() => {
 
     const arrangementNameOrder = new Intl.Collator(undefined,{numeric:true,sensitivity:'base'});
 
+    function sortedArrangements(item) {
+        return [...item.variations].sort((a,b) => arrangementNameOrder.compare(a.name,b.name));
+    }
+
+    function songStages(state,songId) {
+        const linked = state.lessons.filter(lesson => lesson.songId === songId);
+        const ids = new Set(linked.map(lesson => lesson.id));
+        return [...linked.flatMap(lesson => lesson.stages),...state.plans.flatMap(plan =>
+            plan.activities.filter(activity => ids.has(activity.lesson)).flatMap(activity => activity.stages))];
+    }
+
+    function hasArrangementRange(stage) {
+        return Boolean(stage.section || stage.firstChord || stage.lastChord);
+    }
+
     function arrangementOptions(item) {
-        const choices = item.variations.map((choice,i) => [i,choice.name]);
-        choices.sort((a,b) => arrangementNameOrder.compare(a[1],b[1]));
-        return options(choices,editor.variation);
+        return options(sortedArrangements(item).map(choice => [item.variations.indexOf(choice),choice.name]),editor.variation);
     }
 
     function selectBuilderStage(item, stage) {
@@ -728,7 +741,10 @@ const Studio = (() => {
                 ${variation ? `<label>Arrangement <select id="builderArrangement">${arrangementOptions(item)}</select></label>` : ''}
                 <div class="row" role="group" aria-label="Arrangement actions">
                     <button type="button" class="alt" data-action="add-variation" aria-label="Add arrangement">Add</button>
-                    ${variation ? `<button type="button" class="alt" data-action="copy-variation" aria-label="Duplicate arrangement">Duplicate</button>
+                    ${variation ? `<button type="button" class="alt" data-action="default-arrangement"
+                            ${M.effectiveVariation(item,{}) === variation ? 'disabled' : ''}>${M.effectiveVariation(item,{}) === variation ?
+                                'Default arrangement' : 'Set as default'}</button>
+                        <button type="button" class="alt" data-action="copy-variation" aria-label="Duplicate arrangement">Duplicate</button>
                         <button type="button" class="alt" data-action="remove-variation" aria-label="Delete arrangement"
                             ${item.variations.length < 2 ? 'disabled' : ''}>Delete</button>` : ''}
                 </div>
@@ -2176,7 +2192,7 @@ const Studio = (() => {
             const defaults = newItem('lessons');
             item = {...defaults,...item,variations:item.variations?.length ? item.variations : defaults.variations};
         }
-        const variation = kind === 'lessons' ? item.variations?.findIndex(choice => choice.id === item.defaultVariation) : 0;
+        const variation = kind === 'lessons' ? item.variations?.indexOf(M.effectiveVariation(item,{})) : 0;
         editor = {kind,resourceKind,item,variation:Math.max(0,variation || 0),part:0,
             recoveryId:uid(),base:JSON.stringify(existing ?? null)};
         if (kind === 'lessons') migrateLessonPedal(item);
@@ -4670,7 +4686,16 @@ const Studio = (() => {
             else {
                 let saved = kind === 'lessons' ? cleanLesson(item) : M.copy(item);
                 if (kind === 'lessons' && !item.songId) registerLessonRhythms(saved);
-                if (resourceKind === 'songs') delete saved.stages;
+                if (resourceKind === 'songs') {
+                    delete saved.stages;
+                    const previousDefault = existing && M.effectiveVariation(existing,{});
+                    if (previousDefault && previousDefault.id !== M.effectiveVariation(saved,{}).id) {
+                        // A fixed passage keeps its original music when the song's opening choice changes.
+                        for (const stage of songStages(next,item.id)) {
+                            if (!stage.variation && hasArrangementRange(stage)) stage.variation = previousDefault.id;
+                        }
+                    }
+                }
                 if (editor.recoveredSongId) {
                     const song = M.get(next.songs,editor.recoveredSongId);
                     M.need(editor.recoveredSongBase === JSON.stringify(song),
@@ -4811,20 +4836,25 @@ const Studio = (() => {
                 editor.demoRange = undefined;
                 editor.layoutDraft = undefined;
             }
+            if (command === 'default-arrangement' && resourceKind === 'songs') {
+                item.defaultVariation = variation.id;
+                return draw();
+            }
             if (command === 'remove-variation') {
                 M.need(item.variations.length > 1,'Keep at least one arrangement.');
                 if (resourceKind === 'songs') {
-                    const lessons = current().lessons.filter(lesson => lesson.songId === item.id);
-                    const used = (stage,lesson) => M.effectiveVariation(M.lessonWithSong(lesson,current()),stage)?.id === variation.id;
-                    M.need(!lessons.some(lesson => lesson.stages.some(stage => used(stage,lesson)) ||
-                        current().plans.some(plan => plan.activities.some(activity =>
-                            activity.lesson === lesson.id && activity.stages.some(stage => used(stage,lesson))))),
-                        'This arrangement is used in a lesson or practice plan. Choose another arrangement there first.');
+                    const saved = M.get(current().songs,item.id);
+                    const previousDefault = saved && M.effectiveVariation(saved,{});
+                    const used = stage => stage.variation === variation.id ||
+                        (!stage.variation && hasArrangementRange(stage) && previousDefault?.id === variation.id);
+                    M.need(!songStages(current(),item.id).some(used),
+                        'A lesson or practice plan uses this arrangement or a fixed passage in it. Choose another arrangement there before deleting it.');
                 }
                 if (!confirm('Delete arrangement “'+variation.name+'”?')) return;
+                const defaultArrangement = M.effectiveVariation(item,{});
                 item.variations.splice(editor.variation,1);
-                if (item.defaultVariation === variation.id) item.defaultVariation = item.variations[0].id;
-                editor.variation = 0;
+                if (defaultArrangement === variation) item.defaultVariation = sortedArrangements(item)[0].id;
+                editor.variation = item.variations.indexOf(M.effectiveVariation(item,{}));
                 editor.part = 0;
                 editor.chartBar = 0;
                 editor.demoRange = undefined;
@@ -5493,7 +5523,7 @@ const Studio = (() => {
         const transportControls = `<div class="row">${item.type === 'unstructured' ? '' : button('Demo','demo')}${button('Play','start')}${previewState ? '' : button('Play & record','record')}
             ${button('Pause','pause',true)}${button('Stop','stop',true)}</div>`;
         return `<article id="studioPlayer"><h3>${esc(item.name)}${state.songPlayback ? '' : ' · '+esc(prescribed.name)}</h3>
-            ${state.songPlayback ? sel('variation','Arrangement',pairs(item.variations),variation?.id) : ''}
+            ${state.songPlayback ? sel('variation','Arrangement',pairs(sortedArrangements(item)),variation?.id) : ''}
             ${!state.songPlayback && variation?.sections.length > 1 && !prescribed.section &&
                 !prescribed.firstChord && !prescribed.lastChord ?
                 sel('section','Section',empty(pairs(variation.sections),'Whole stage'),stage.section) : ''}
