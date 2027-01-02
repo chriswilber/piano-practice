@@ -535,14 +535,11 @@ const Studio = (() => {
         const target = event || stage;
         const allowedField = hand+'Allowed';
         const restricted = variation?.[allowedField]?.length ? variation[allowedField] : null;
-        const [source,id] = [
-            ['arrangement',variation?.[hand]],
-            ['lesson',item[hand]]
-        ].find(([,value]) => value) || [];
-        const fallback = id ? (rhythm(id)?.name || id)+' ('+source+' default)' :
-            event && (event.voicing?.[hand] || (hand === 'lh' && (event.bassPart || event.rawLHVoicing !== undefined)) ||
-                (hand === 'rh' && event.rawInversion === 'custom')) ? 'Play all voicing notes once (built-in)' :
-            hand === 'lh' ? 'Held bass note (built-in)' : 'Block chord (built-in)';
+        // Older scores can inherit a saved rhythm. Show it as the same choice
+        // as an explicit assignment, while leaving the stored score intact.
+        const inherited = event && (hand === 'rh' || !event.bassPart)
+            ? M.defaultRhythm(item,variation,hand) : '';
+        const value = target[hand] || (event ? inherited || '@block' : '');
         const fits = pattern => {
             if (pattern.hand !== hand.toUpperCase() || (pattern.metre !== item.metre && pattern.id !== 'lh-silence')) return false;
             if (!event) return true;
@@ -553,7 +550,7 @@ const Studio = (() => {
             }
             catch { return false; }
         };
-        const choices = current().rhythms.filter(pattern => pattern.id === target[hand] ||
+        const choices = current().rhythms.filter(pattern => pattern.id === value ||
             (!pattern.archived && fits(pattern)));
         const apply = id => {
             registerAssignedRhythm(item,hand,id,restricted);
@@ -562,11 +559,11 @@ const Studio = (() => {
             }
             target[hand] = id;
         };
-        return {value:target[hand] || '',fallback,fits,choices,apply,block:Boolean(event)};
+        return {value,fits,choices,apply,block:Boolean(event)};
     }
 
     function lessonRhythmOptions(binding) {
-        return options([['',binding.fallback], ...(binding.block ? [['@block','Play all voicing notes once']] : []),
+        return options([binding.block ? ['@block','Play all voicing notes once'] : ['','Use chord rhythms'],
             ...pairs(binding.choices)],binding.value) +
             '<option data-browse-rhythm>Browse or copy rhythms…</option><option data-create-rhythm>Create new rhythm…</option>';
     }
@@ -585,7 +582,7 @@ const Studio = (() => {
     function refreshRhythmPermissionList(hand,source) {
         const {item} = editor;
         const field = hand+'Allowed';
-        const select = $('builderPractice').querySelector('select[data-field="'+field+'"]');
+        const select = $('builderPractice')?.querySelector('select[data-field="'+field+'"]');
         if (!select || select === source) return;
         select.innerHTML = optionsFor(item,hand).map(pattern => `<option value="${esc(pattern.id)}"
             ${item[field].includes(pattern.id) ? 'selected' : ''}>${esc(pattern.name)}${pattern.archived ? ' (archived)' : ''}</option>`).join('');
@@ -616,7 +613,7 @@ const Studio = (() => {
         const selected = control.selectedOptions[0];
         if (selected?.hasAttribute('data-browse-rhythm')) {
             return selectResource('rhythms',binding.value,pattern => !pattern.archived && binding.fits(pattern),
-                pattern => binding.apply(pattern?.id || ''),prepare,control.dataset.lessonRhythm);
+                pattern => binding.apply(pattern?.id || (binding.block ? '@block' : '')),prepare,control.dataset.lessonRhythm);
         }
         if (selected?.hasAttribute('data-create-rhythm'))
             return createLessonRhythm(prepare,control.dataset.lessonRhythm,binding.fits,binding.apply);
